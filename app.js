@@ -1,0 +1,542 @@
+/* Campo de Batalha — site de ingressos de airsoft. Dados e login: Supabase. */
+const SUPABASE_URL = 'https://cfofwpyaeotdecbractt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1'; // chave pública; o acesso é controlado pelas regras do banco
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const MODALIDADES = ['SAR', 'Pré-SAR', 'MilSim', 'CQB', 'Skirmish', 'Speedsoft', 'Treino', 'Outro'];
+const STATUS_EVENTO = { rascunho: 'Rascunho', publicado: 'Publicado', encerrado: 'Encerrado', cancelado: 'Cancelado' };
+const STATUS_INGRESSO = {
+  aguardando_pagamento: ['Aguardando pagamento', 'alerta'], pago: ['Pago', 'ok'],
+  utilizado: ['Utilizado', 'cinza'], cancelado: ['Cancelado', 'vermelho'],
+};
+const PAPEIS = { cliente: 'Cliente', gerente: 'Gerente', admin: 'Admin Master' };
+
+const app = document.getElementById('app');
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBR = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const paraInput = (d) => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const chipStatus = (s) => `<span class="chip ${STATUS_INGRESSO[s][1]}">${STATUS_INGRESSO[s][0]}</span>`;
+const opcoes = (lista, atual) => lista.map((o) => `<option${o === atual ? ' selected' : ''}>${esc(o)}</option>`).join('');
+
+let user = null, perfil = null, ehColaborador = false, leitorAtivo = null, avisoTimer = null;
+const ehAdmin = () => perfil?.papel === 'admin';
+const ehGerente = () => perfil?.papel === 'gerente' || ehAdmin();
+const temPainel = () => ehGerente() || ehColaborador;
+
+function aviso(texto, erro = false) {
+  const el = document.getElementById('aviso');
+  el.innerHTML = `<div class="${erro ? 'erro' : ''}">${esc(texto)}</div>`;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { el.innerHTML = ''; }, 5000);
+}
+const falha = (e) => aviso(e?.message || 'Algo deu errado. Tente de novo.', true);
+// Executa uma chamada ao Supabase e lança o erro, se houver
+async function q(promessa) { const { data, error } = await promessa; if (error) throw error; return data; }
+const ir = (hash) => { if (location.hash === hash) rotear(); else location.hash = hash; };
+
+async function carregarSessao() {
+  const { data: { session } } = await sb.auth.getSession();
+  user = session?.user || null; perfil = null; ehColaborador = false;
+  if (user) {
+    perfil = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null);
+    const col = await q(sb.from('evento_colaboradores').select('evento_id').eq('user_id', user.id).limit(1)).catch(() => []);
+    ehColaborador = col.length > 0;
+  }
+  renderNav();
+}
+
+function renderNav() {
+  const h = location.hash || '#/';
+  const link = (href, txt) => `<a href="${href}"${h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
+  let html = link('#/', 'Eventos') + link('#/campos', 'Campos');
+  if (user) {
+    html += link('#/ingressos', 'Meus ingressos');
+    if (temPainel()) html += link('#/painel', 'Painel');
+    html += '<button type="button" id="sair">Sair</button>';
+  } else html += link('#/entrar', 'Entrar');
+  $('#nav').innerHTML = html;
+  $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+}
+
+function exigirLogin() {
+  if (user) return true;
+  sessionStorage.setItem('voltar', location.hash);
+  ir('#/entrar');
+  return false;
+}
+const negado = (txt = 'Você não tem acesso a esta área.') => { app.innerHTML = `<div class="caixa"><h2>Acesso restrito</h2><p>${esc(txt)}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; };
+
+/* ---------------- Páginas públicas ---------------- */
+
+function cartaoEvento(e) {
+  const esgotado = e.vagas_restantes <= 0;
+  return `<a class="cartao" href="#/evento/${e.id}">
+    <span class="chip">${esc(e.modalidade)}</span>
+    <h3>${esc(e.titulo)}</h3>
+    <div class="meta"><span>${esc(e.campo_nome)}</span><span>${dataBR(e.data_inicio)}</span></div>
+    <div class="linha"><span class="preco">${brl(e.preco_centavos)}</span>
+    <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
+  </a>`;
+}
+
+async function home() {
+  const eventos = await q(sb.from('eventos_publicos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio'));
+  app.innerHTML = `
+    <section class="hero">
+      <img src="assets/logo.png" alt="Campo de Batalha" width="720" height="602">
+      <div class="hero-texto">
+        <h1>Encontre eventos de <em>airsoft</em></h1>
+        <p class="sub">Escolha o campo, garanta sua vaga e apresente o QR Code na portaria.</p>
+        ${user ? '<a class="btn" href="#/ingressos">Meus ingressos</a>' : '<a class="btn" href="#/cadastro">Cadastrar-se</a>'}
+      </div>
+    </section>
+    <h2>Próximos eventos</h2>
+    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto no momento.</p>'}`;
+}
+
+async function campos() {
+  const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
+  app.innerHTML = `<h1>Campos</h1>
+    ${lista.length ? `<div class="grade">${lista.map((c) => `<a class="cartao" href="#/campo/${c.id}">
+      <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(c.endereco || c.cidade || '')}</span></div>
+      <p>${esc(c.descricao || '')}</p></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
+}
+
+async function campo(id) {
+  const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
+  if (!c) return negado('Campo não encontrado.');
+  const eventos = await q(sb.from('eventos_publicos').select('*').eq('campo_id', id).eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio'));
+  app.innerHTML = `<a class="voltar" href="#/campos">← Todos os campos</a>
+    <h1>${esc(c.nome)}</h1>
+    <p class="sub">${esc(c.descricao || '')}</p>
+    ${c.endereco ? `<p>${esc(c.endereco)}${c.cidade ? ' · ' + esc(c.cidade) : ''}</p>` : ''}
+    <h2>Eventos neste campo</h2>
+    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto neste campo.</p>'}`;
+}
+
+async function evento(id) {
+  const e = await q(sb.from('eventos_publicos').select('*').eq('id', id).maybeSingle());
+  if (!e) return negado('Evento não encontrado.');
+  const aberto = e.status === 'publicado' && new Date(e.data_inicio) > new Date() && e.vagas_restantes > 0;
+  let compra;
+  if (!aberto) compra = `<p><span class="chip vermelho">${e.vagas_restantes <= 0 ? 'Vagas esgotadas' : 'Vendas encerradas'}</span></p>`;
+  else if (!user) compra = '<p>Entre na sua conta para garantir a vaga.</p><button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>';
+  else compra = `<form id="comprar">
+      <label class="inline"><input type="radio" name="forma" value="pix" id="forma-pix" checked> Pix (pague agora, o organizador confirma)</label>
+      <label class="inline"><input type="radio" name="forma" value="dinheiro" id="forma-dinheiro"> Dinheiro (pague na portaria)</label>
+      <button class="btn grande" type="submit">Garantir minha vaga</button>
+    </form>`;
+  app.innerHTML = `<a class="voltar" href="#/">← Todos os eventos</a>
+    <span class="chip">${esc(e.modalidade)}</span>
+    <h1>${esc(e.titulo)}</h1>
+    <div class="meta"><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${e.campo_endereco ? ' · ' + esc(e.campo_endereco) : ''}<br>${dataBR(e.data_inicio)}</div>
+    <div class="caixa">
+      <div class="linha"><span class="preco">${brl(e.preco_centavos)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>
+      ${compra}
+    </div>
+    ${e.descricao ? `<div class="caixa"><h2>Sobre o jogo</h2><p class="regras">${esc(e.descricao)}</p></div>` : ''}
+    ${e.regras ? `<div class="caixa"><h2>Regras</h2><p class="regras">${esc(e.regras)}</p></div>` : ''}`;
+  $('#entrar-comprar')?.addEventListener('click', exigirLogin);
+  $('#comprar')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const botao = $('button', ev.target); botao.disabled = true;
+    try {
+      await q(sb.rpc('comprar_ingresso', { p_evento: id, p_forma: $('input[name=forma]:checked').value }));
+      aviso('Vaga reservada. Veja o pagamento e o QR Code em Meus ingressos.');
+      ir('#/ingressos');
+    } catch (err) { falha(err); botao.disabled = false; }
+  });
+}
+
+/* ---------------- Conta ---------------- */
+
+function entrar() {
+  if (user) return ir('#/');
+  app.innerHTML = `<div class="caixa estreita"><h1>Entrar</h1>
+    <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="email"></label>
+    <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
+    <button class="btn" type="submit">Entrar</button></form>
+    <p>Ainda não tem conta? <a href="#/cadastro">Cadastre-se</a></p></div>`;
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#senha').value });
+    if (error) return aviso(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message === 'Email not confirmed' ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : error.message, true);
+    await carregarSessao();
+    const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
+    ir(voltar || '#/');
+  });
+}
+
+function cadastro() {
+  if (user) return ir('#/');
+  app.innerHTML = `<div class="caixa estreita"><h1>Criar conta</h1>
+    <form id="f"><label>Nome completo<input id="nome" required autocomplete="name"></label>
+    <label>Telefone (WhatsApp)<input type="tel" id="telefone" required autocomplete="tel" placeholder="(34) 90000-0000"></label>
+    <label>E-mail<input type="email" id="email" required autocomplete="email"></label>
+    <label>Senha (mínimo 6 caracteres)<input type="password" id="senha" required minlength="6" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Criar conta</button></form>
+    <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const { data, error } = await sb.auth.signUp({
+      email: $('#email').value.trim(), password: $('#senha').value,
+      options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim() } },
+    });
+    if (error) return falha(error);
+    if (!data.session) { app.innerHTML = '<div class="caixa estreita"><h1>Confirme seu e-mail</h1><p>Enviamos um link de confirmação para o seu e-mail. Abra o link e depois entre com sua senha.</p><a class="btn" href="#/entrar">Ir para o login</a></div>'; return; }
+    await carregarSessao();
+    const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
+    ir(voltar || '#/');
+  });
+}
+
+async function ingressos() {
+  if (!exigirLogin()) return;
+  const lista = await q(sb.from('ingressos').select('*, evento:eventos(titulo, data_inicio, modalidade, campo:campos(nome, endereco, pix_chave, pix_favorecido))').eq('cliente_id', user.id).order('created_at', { ascending: false }));
+  app.innerHTML = `<h1>Meus ingressos</h1>
+    ${lista.length ? lista.map((i) => {
+      const c = i.evento.campo;
+      const mostraQr = i.status === 'pago' || i.status === 'aguardando_pagamento' || i.status === 'utilizado';
+      let pagamento = '';
+      if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
+        pagamento = c.pix_chave
+          ? `<div class="pix"><b>Pague ${brl(i.valor_centavos)} via Pix</b><span>Chave: <code>${esc(c.pix_chave)}</code></span>
+             ${c.pix_favorecido ? `<span>Favorecido: ${esc(c.pix_favorecido)}</span>` : ''}
+             <button class="btn sec mini" type="button" data-copiar="${esc(c.pix_chave)}">Copiar chave Pix</button>
+             <span>Depois de pagar, envie o comprovante ao organizador. O ingresso é liberado quando o pagamento for confirmado.</span></div>`
+          : '<div class="pix">O organizador ainda não cadastrou a chave Pix deste campo. Fale com ele para combinar o pagamento.</div>';
+      } else if (i.status === 'aguardando_pagamento') {
+        pagamento = `<div class="pix">Leve ${brl(i.valor_centavos)} em dinheiro e pague na portaria, mostrando este QR Code.</div>`;
+      }
+      return `<div class="caixa ingresso">
+        ${mostraQr ? `<div class="qr" data-qr="${i.codigo}" role="img" aria-label="QR Code do ingresso"></div>` : ''}
+        <div class="ingresso-info">
+          ${chipStatus(i.status)}
+          <h3>${esc(i.evento.titulo)}</h3>
+          <div class="meta"><span>${esc(c.nome)}${c.endereco ? ' · ' + esc(c.endereco) : ''}</span><span>${dataBR(i.evento.data_inicio)}</span>
+          <span>${brl(i.valor_centavos)} · ${i.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'}</span></div>
+          ${pagamento}
+          ${i.status === 'aguardando_pagamento' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar reserva</button>` : ''}
+        </div></div>`;
+    }).join('') : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/">Ver eventos</a>'}`;
+  $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
+  $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Chave Pix copiada.'); } catch { aviso('Não foi possível copiar. Selecione a chave e copie manualmente.', true); }
+  }));
+  $$('[data-cancelar]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Toque de novo para cancelar'; return; }
+    try { await q(sb.rpc('cancelar_ingresso', { p_ingresso: b.dataset.cancelar })); aviso('Reserva cancelada.'); rotear(); } catch (e) { falha(e); }
+  }));
+}
+
+/* ---------------- Painel ---------------- */
+
+async function painel() {
+  if (!exigirLogin()) return;
+  if (!temPainel()) return negado('O painel é para organizadores e colaboradores. Peça ao organizador para liberar o seu acesso.');
+  let html = '<h1>Painel</h1>';
+  if (ehGerente()) {
+    const meus = ehAdmin()
+      ? await q(sb.from('campos').select('*').order('nome'))
+      : (await q(sb.from('campo_gerentes').select('campo:campos(*)').eq('user_id', user.id))).map((r) => r.campo).filter(Boolean);
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a>' : ''}</div>
+      ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
+        <div class="meta"><span>${c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
+      <div class="caixa"><h3>Cadastrar novo campo</h3>
+      <form id="novo-campo" class="campos-form"><label>Nome do campo<input id="nc-nome" required></label><button class="btn" type="submit">Cadastrar campo</button></form></div>`;
+  }
+  const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
+  const visiveis = escalas.filter((x) => x.evento);
+  if (visiveis.length) {
+    html += `<h2>Eventos em que sou colaborador</h2><div class="grade">${visiveis.map((x) => `<a class="cartao" href="#/painel/evento/${x.evento.id}">
+      <span class="chip">${esc(x.funcao)}</span><h3>${esc(x.evento.titulo)}</h3>
+      <div class="meta"><span>${esc(x.evento.campo?.nome || '')}</span><span>${dataBR(x.evento.data_inicio)}</span>
+      <span>${x.pode_ler_qr ? 'Leitura de QR Code liberada' : 'Sem leitura de QR Code'}</span></div></a>`).join('')}</div>`;
+  }
+  app.innerHTML = html;
+  $('#novo-campo')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const c = await q(sb.from('campos').insert({ nome: $('#nc-nome').value.trim(), created_by: user.id }).select().single());
+      aviso('Campo cadastrado. Complete os dados e a chave Pix.'); ir('#/painel/campo/' + c.id);
+    } catch (e) { falha(e); }
+  });
+}
+
+async function painelCampo(id) {
+  if (!exigirLogin()) return;
+  if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
+  const c = await q(sb.from('campos').select('*').eq('id', id).single());
+  const eventos = await q(sb.from('eventos_publicos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
+  let gerentesHtml = '';
+  if (ehAdmin()) {
+    const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
+    gerentesHtml = `<div class="caixa"><h2>Gerentes deste campo</h2>
+      ${gs.length ? `<div class="tabela-box"><table><tbody>${gs.map((g) => `<tr><td>${esc(g.user?.nome || '')}</td><td>${esc(g.user?.email || '')}</td>
+        <td><button class="btn sec mini" type="button" data-rm-gerente="${g.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum gerente neste campo.</p>'}
+      <form id="add-gerente" class="campos-form"><label>E-mail do gerente (já cadastrado no site)<input type="email" id="ag-email" required></label><button class="btn" type="submit">Liberar campo para este gerente</button></form></div>`;
+  }
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${esc(c.nome)}</h1>
+    <div class="caixa"><h2>Eventos</h2>
+      ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Evento</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
+        ${eventos.map((e) => `<tr><td><a href="#/painel/evento/${e.id}">${esc(e.titulo)}</a></td><td>${dataBR(e.data_inicio)}</td>
+        <td>${STATUS_EVENTO[e.status]}</td><td>${e.vagas - e.vagas_restantes} / ${e.vagas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum evento neste campo.</p>'}
+      <h3>Novo evento</h3>
+      <form id="novo-evento"><div class="campos-form">
+        <label>Título<input id="ne-titulo" required></label>
+        <label>Modalidade<select id="ne-mod">${opcoes(MODALIDADES)}</select></label>
+        <label>Data e hora<input type="datetime-local" id="ne-data" required></label>
+        <label>Preço (R$)<input type="number" id="ne-preco" min="0" step="0.01" required></label>
+        <label>Limite de vagas<input type="number" id="ne-vagas" min="1" step="1" required></label>
+      </div><button class="btn" type="submit">Criar evento (rascunho)</button></form>
+    </div>
+    <div class="caixa"><h2>Dados do campo</h2>
+      <form id="editar-campo"><div class="campos-form">
+        <label>Nome<input id="c-nome" required value="${esc(c.nome)}"></label>
+        <label>Endereço<input id="c-endereco" value="${esc(c.endereco || '')}"></label>
+        <label>Cidade<input id="c-cidade" value="${esc(c.cidade || '')}"></label>
+        <label>Chave Pix para receber<input id="c-pix" value="${esc(c.pix_chave || '')}"></label>
+        <label>Nome do favorecido do Pix<input id="c-fav" value="${esc(c.pix_favorecido || '')}"></label>
+      </div>
+      <label>Descrição<textarea id="c-desc">${esc(c.descricao || '')}</textarea></label>
+      <label class="inline"><input type="checkbox" id="c-ativo"${c.ativo ? ' checked' : ''}> Mostrar este campo no site</label>
+      <button class="btn" type="submit">Salvar dados do campo</button></form>
+    </div>${gerentesHtml}`;
+  $('#novo-evento').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const e = await q(sb.from('eventos').insert({
+        campo_id: id, titulo: $('#ne-titulo').value.trim(), modalidade: $('#ne-mod').value,
+        data_inicio: new Date($('#ne-data').value).toISOString(),
+        preco_centavos: Math.round(parseFloat($('#ne-preco').value) * 100), vagas: parseInt($('#ne-vagas').value, 10), created_by: user.id,
+      }).select().single());
+      aviso('Evento criado como rascunho. Complete as regras e publique.'); ir('#/painel/evento/' + e.id);
+    } catch (e) { falha(e); }
+  });
+  $('#editar-campo').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null,
+        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked }).eq('id', id));
+      aviso('Dados do campo salvos.');
+    } catch (e) { falha(e); }
+  });
+  $('#add-gerente')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#ag-email').value }));
+      if (!u) return aviso('Nenhum cadastro com este e-mail. A pessoa precisa criar a conta no site primeiro.', true);
+      const p = await q(sb.from('profiles').select('papel').eq('id', u.id).single());
+      if (p.papel === 'cliente') await q(sb.rpc('definir_papel', { p_user: u.id, p_papel: 'gerente' }));
+      await q(sb.from('campo_gerentes').upsert({ campo_id: id, user_id: u.id }));
+      aviso('Campo liberado para ' + (u.nome || u.email) + '.'); rotear();
+    } catch (e) { falha(e); }
+  });
+  $$('[data-rm-gerente]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.from('campo_gerentes').delete().eq('campo_id', id).eq('user_id', b.dataset.rmGerente)); aviso('Gerente removido deste campo.'); rotear(); } catch (e) { falha(e); }
+  }));
+}
+
+async function painelEvento(id) {
+  if (!exigirLogin()) return;
+  const [gerencia, lerQr] = await Promise.all([q(sb.rpc('gerencia_evento', { p_evento: id })), q(sb.rpc('pode_ler_qr', { p_evento: id }))]);
+  const e = await q(sb.from('eventos').select('*, campo:campos(id, nome)').eq('id', id).maybeSingle());
+  const minha = (await q(sb.from('evento_colaboradores').select('funcao').eq('evento_id', id).eq('user_id', user.id)))[0];
+  if (!e || (!gerencia && !minha)) return negado('Este evento não está liberado para o seu login.');
+  let html = `<a class="voltar" href="${gerencia ? '#/painel/campo/' + e.campo.id : '#/painel'}">← ${esc(e.campo.nome)}</a>
+    <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
+    <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
+    ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Leitura de QR Code</a>` : '<p class="vazio">A leitura de QR Code não está liberada para o seu login neste evento.</p>'}`;
+  if (gerencia) {
+    const [ings, cols] = await Promise.all([
+      q(sb.from('ingressos').select('*, cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at')),
+      q(sb.from('evento_colaboradores').select('*, user:profiles!evento_colaboradores_user_id_fkey(nome, email)').eq('evento_id', id).order('created_at')),
+    ]);
+    const validos = ings.filter((i) => i.status !== 'cancelado');
+    const pagos = ings.filter((i) => i.status === 'pago' || i.status === 'utilizado');
+    html += `<div class="stats">
+        <div class="stat"><b>${validos.length} / ${e.vagas}</b><span>Vagas ocupadas</span></div>
+        <div class="stat"><b>${pagos.length}</b><span>Pagos</span></div>
+        <div class="stat"><b>${ings.filter((i) => i.status === 'aguardando_pagamento').length}</b><span>Aguardando</span></div>
+        <div class="stat"><b>${ings.filter((i) => i.status === 'utilizado').length}</b><span>Entradas na portaria</span></div>
+        <div class="stat"><b>${brl(pagos.reduce((s, i) => s + i.valor_centavos, 0))}</b><span>Recebido</span></div>
+        <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
+      </div>
+      <div class="caixa"><h2>Ingressos</h2>
+      ${ings.length ? `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>
+        ${ings.map((i) => `<tr><td>${esc(i.cliente?.nome || '')}</td><td>${esc(i.cliente?.telefone || '')}<br>${esc(i.cliente?.email || '')}</td>
+          <td>${i.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'} · ${brl(i.valor_centavos)}</td><td>${chipStatus(i.status)}</td>
+          <td><div class="acoes">${i.status === 'aguardando_pagamento' ? `<button class="btn mini" type="button" data-pagar="${i.id}">Confirmar pagamento</button>` : ''}
+          ${i.status === 'aguardando_pagamento' || i.status === 'pago' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar</button>` : ''}</div></td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="vazio">Nenhum ingresso vendido ainda.</p>'}</div>
+      <div class="caixa"><h2>Colaboradores do evento</h2>
+      ${cols.length ? `<div class="tabela-box"><table><thead><tr><th>Nome</th><th>Função</th><th>Ler QR Code</th><th>Receber dinheiro</th><th></th></tr></thead><tbody>
+        ${cols.map((c) => `<tr><td>${esc(c.user?.nome || '')}<br>${esc(c.user?.email || '')}</td><td>${esc(c.funcao)}</td>
+          <td><input type="checkbox" aria-label="Liberar leitura de QR Code" data-perm="pode_ler_qr" data-user="${c.user_id}"${c.pode_ler_qr ? ' checked' : ''}></td>
+          <td><input type="checkbox" aria-label="Liberar recebimento em dinheiro" data-perm="pode_receber_dinheiro" data-user="${c.user_id}"${c.pode_receber_dinheiro ? ' checked' : ''}></td>
+          <td><button class="btn sec mini" type="button" data-rm-colab="${c.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum colaborador neste evento.</p>'}
+      <form id="add-colab"><div class="campos-form">
+        <label>E-mail do colaborador (já cadastrado no site)<input type="email" id="ac-email" required></label>
+        <label>Função<input id="ac-funcao" value="Portaria" required></label></div>
+        <label class="inline"><input type="checkbox" id="ac-qr" checked> Liberar leitura de QR Code</label>
+        <button class="btn" type="submit">Adicionar colaborador</button></form></div>
+      <div class="caixa"><h2>Dados do evento</h2>
+      <form id="editar-evento"><div class="campos-form">
+        <label>Título<input id="e-titulo" required value="${esc(e.titulo)}"></label>
+        <label>Modalidade<select id="e-mod">${opcoes(MODALIDADES.includes(e.modalidade) ? MODALIDADES : [e.modalidade, ...MODALIDADES], e.modalidade)}</select></label>
+        <label>Data e hora<input type="datetime-local" id="e-data" required value="${paraInput(e.data_inicio)}"></label>
+        <label>Preço (R$)<input type="number" id="e-preco" min="0" step="0.01" required value="${(e.preco_centavos / 100).toFixed(2)}"></label>
+        <label>Limite de vagas<input type="number" id="e-vagas" min="1" step="1" required value="${e.vagas}"></label>
+        <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      </div>
+      <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
+      <label>Regras (FPS, equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
+      <button class="btn" type="submit">Salvar evento</button></form></div>`;
+  }
+  app.innerHTML = html;
+  if (!gerencia) return;
+  $$('[data-pagar]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.pagar })); aviso('Pagamento confirmado.'); rotear(); } catch (err) { falha(err); }
+  }));
+  $$('[data-cancelar]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar cancelamento'; return; }
+    try { await q(sb.rpc('cancelar_ingresso', { p_ingresso: b.dataset.cancelar })); aviso('Ingresso cancelado.'); rotear(); } catch (err) { falha(err); }
+  }));
+  $$('[data-perm]').forEach((c) => c.addEventListener('change', async () => {
+    try { await q(sb.from('evento_colaboradores').update({ [c.dataset.perm]: c.checked }).eq('evento_id', id).eq('user_id', c.dataset.user)); aviso('Permissão atualizada.'); }
+    catch (err) { c.checked = !c.checked; falha(err); }
+  }));
+  $$('[data-rm-colab]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.from('evento_colaboradores').delete().eq('evento_id', id).eq('user_id', b.dataset.rmColab)); aviso('Colaborador removido.'); rotear(); } catch (err) { falha(err); }
+  }));
+  $('#add-colab').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#ac-email').value }));
+      if (!u) return aviso('Nenhum cadastro com este e-mail. A pessoa precisa criar a conta no site primeiro.', true);
+      await q(sb.from('evento_colaboradores').upsert({ evento_id: id, user_id: u.id, funcao: $('#ac-funcao').value.trim(), pode_ler_qr: $('#ac-qr').checked, adicionado_por: user.id }));
+      aviso((u.nome || u.email) + ' adicionado ao evento.'); rotear();
+    } catch (err) { falha(err); }
+  });
+  $('#editar-evento').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
+        preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), status: $('#e-status').value,
+        descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null }).eq('id', id));
+      aviso('Evento salvo.'); rotear();
+    } catch (err) { falha(err); }
+  });
+}
+
+/* ---------------- Portaria: leitura de QR Code ---------------- */
+
+async function pararLeitor() {
+  const l = leitorAtivo; leitorAtivo = null;
+  if (l) { try { await l.stop(); } catch { /* já parado */ } try { l.clear(); } catch { /* sem elemento */ } }
+}
+
+async function leitor(id) {
+  if (!exigirLogin()) return;
+  const [lerQr, receber] = await Promise.all([q(sb.rpc('pode_ler_qr', { p_evento: id })), q(sb.rpc('pode_receber', { p_evento: id }))]);
+  if (!lerQr) return negado('A leitura de QR Code não está liberada para o seu login neste evento.');
+  const e = await q(sb.from('eventos').select('titulo, campo:campos(nome)').eq('id', id).maybeSingle());
+  app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e?.titulo || 'Evento')}</a>
+    <h1>Leitura de QR Code</h1><p class="sub">${esc(e?.campo?.nome || '')} · aponte a câmera para o QR Code do ingresso.</p>
+    <div id="leitor"></div>
+    <div id="resultado" class="resultado" aria-live="assertive"><p class="vazio">Aguardando leitura…</p></div>
+    <form id="manual" class="campos-form"><label>Sem câmera? Digite o código do ingresso<input id="codigo-manual" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label><button class="btn sec" type="submit">Validar código</button></form>`;
+  const painelRes = $('#resultado');
+  let ocupado = false, ultimo = '', ultimoEm = 0;
+  const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.map((l) => `<p>${l}</p>`).join('')}${extra}`; };
+  async function validar(codigo) {
+    codigo = codigo.trim();
+    if (ocupado) return;
+    if (codigo === ultimo && Date.now() - ultimoEm < 4000) return;
+    ocupado = true; ultimo = codigo; ultimoEm = Date.now();
+    try {
+      if (!UUID.test(codigo)) return mostrar('negado', 'QR inválido', ['Este código não é um ingresso do Campo de Batalha.']);
+      const r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo }));
+      const quem = r.cliente ? `<b>${esc(r.cliente)}</b>` : '';
+      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem]);
+      else if (r.resultado === 'ja_utilizado') mostrar('negado', 'Já utilizado', [quem, 'Este ingresso entrou em ' + dataBR(r.checkin_em) + '.']);
+      else if (r.resultado === 'aguardando_pagamento') {
+        mostrar('pendente', 'Pagamento pendente', [quem, `${r.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'} · ${brl(r.valor_centavos)}`],
+          receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao gerente para confirmar o pagamento.</p>');
+        $('#receber')?.addEventListener('click', async () => {
+          try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })); ultimo = ''; await validar(codigo); } catch (err) { falha(err); }
+        });
+      } else if (r.resultado === 'outro_evento') mostrar('negado', 'Outro evento', ['Este ingresso é de outro evento.']);
+      else if (r.resultado === 'cancelado') mostrar('negado', 'Ingresso cancelado', [quem]);
+      else mostrar('negado', 'Não encontrado', ['Nenhum ingresso com este código.']);
+    } catch (err) { mostrar('negado', 'Erro', [esc(err.message || 'Falha na validação.')]); }
+    finally { ocupado = false; ultimoEm = Date.now(); }
+  }
+  $('#manual').addEventListener('submit', (ev) => { ev.preventDefault(); ultimo = ''; validar($('#codigo-manual').value); });
+  try {
+    const l = new Html5Qrcode('leitor');
+    await l.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => validar(texto), () => {});
+    leitorAtivo = l;
+  } catch (err) {
+    $('#leitor').innerHTML = '<p class="vazio" style="padding:16px">Não foi possível abrir a câmera. Libere o acesso à câmera no navegador ou digite o código abaixo.</p>';
+  }
+}
+
+/* ---------------- Admin Master: usuários ---------------- */
+
+async function usuarios() {
+  if (!exigirLogin()) return;
+  if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
+  const lista = await q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(500));
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Usuários e papéis</h1>
+    <label>Buscar por nome ou e-mail<input id="busca" type="search"></label>
+    <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Papel</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
+  const desenhar = () => {
+    const termo = $('#busca').value.trim().toLowerCase();
+    $('#linhas').innerHTML = lista.filter((u) => !termo || (u.nome + ' ' + u.email).toLowerCase().includes(termo)).map((u) => `<tr>
+      <td>${esc(u.nome)}</td><td>${esc(u.email || '')}<br>${esc(u.telefone || '')}</td>
+      <td><select aria-label="Papel de ${esc(u.nome)}" data-papel="${u.id}"${u.id === user.id ? ' disabled' : ''}>
+      ${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${k === u.papel ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('');
+    $$('[data-papel]').forEach((s) => s.addEventListener('change', async () => {
+      const u = lista.find((x) => x.id === s.dataset.papel);
+      try { await q(sb.rpc('definir_papel', { p_user: u.id, p_papel: s.value })); u.papel = s.value; aviso('Papel de ' + u.nome + ' atualizado.'); }
+      catch (err) { s.value = u.papel; falha(err); }
+    }));
+  };
+  $('#busca').addEventListener('input', desenhar);
+  desenhar();
+}
+
+/* ---------------- Rotas ---------------- */
+
+const ID = '([0-9a-f-]{36})';
+const rotas = [
+  [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos],
+  [/^\/painel$/, painel], [/^\/painel\/usuarios$/, usuarios],
+  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
+];
+let navegacao = 0;
+async function rotear() {
+  const atual = ++navegacao;
+  await pararLeitor();
+  renderNav();
+  const caminho = location.hash.slice(1) || '/';
+  for (const [re, fn] of rotas) {
+    const m = caminho.match(re);
+    if (!m) continue;
+    app.innerHTML = '<p class="carregando">Carregando…</p>';
+    try { await fn(...m.slice(1)); }
+    catch (err) { if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>Não foi possível carregar</h2><p>${esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
+    window.scrollTo(0, 0);
+    return;
+  }
+  app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="#/">Voltar ao início</a></div>';
+}
+
+window.addEventListener('hashchange', rotear);
+carregarSessao().then(rotear);
