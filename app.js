@@ -12,6 +12,9 @@ const STATUS_INGRESSO = {
 const PAPEIS = { cliente: 'Cliente', gerente: 'Gerente', admin: 'Admin Master' };
 
 const app = document.getElementById('app');
+// Três áreas: 'site' (clientes), 'equipe' (gerentes e colaboradores) e 'admin' (Admin Master)
+const AREA = document.body.dataset.area || 'site';
+const RAIZ = AREA === 'site' ? '' : '../';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,14 +55,24 @@ async function carregarSessao() {
 function renderNav() {
   const h = location.hash || '#/';
   const link = (href, txt) => `<a href="${href}"${h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
-  let html = link('#/', 'Eventos') + link('#/campos', 'Campos');
-  if (user) {
-    html += link('#/ingressos', 'Meus ingressos');
-    if (temPainel()) html += link('#/painel', 'Painel');
-    html += link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
-  } else html += link('#/entrar', 'Entrar');
+  let html;
+  if (AREA === 'site') {
+    html = link('#/', 'Eventos') + link('#/campos', 'Campos');
+    html += user ? link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>' : '<a class="btn mini" href="#/entrar">Login</a>';
+  } else {
+    html = `<span class="chip vermelho">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
+    if (user) html += link('#/', 'Painel') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
+    html += '<a href="../">Ver site</a>';
+  }
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+}
+const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || (ehColaborador && !ehAdmin()));
+function negadoArea() {
+  app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
+    <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para gerentes e colaboradores.'}</p>
+    ${AREA === 'equipe' && ehAdmin() ? '<a class="btn" href="../admin/">Ir para a área do Admin Master</a>' : ''}
+    <a class="btn sec" href="../">Ir para o site</a></div>`;
 }
 
 function exigirLogin() {
@@ -83,11 +96,18 @@ function cartaoEvento(e) {
   </a>`;
 }
 
+const cartaoCampo = (c) => `<a class="cartao" href="#/campo/${c.id}">
+  <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(c.endereco || c.cidade || '')}</span></div>
+  <p>${esc(c.descricao || '')}</p></a>`;
+
 async function home() {
-  const eventos = await q(sb.from('eventos_publicos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio'));
+  const [eventos, listaCampos] = await Promise.all([
+    q(sb.from('eventos_publicos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
+    q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
+  ]);
   app.innerHTML = `
     <section class="hero">
-      <img src="assets/logo.png" alt="Campo de Batalha" width="720" height="602">
+      <img src="${RAIZ}assets/logo.png" alt="Campo de Batalha" width="720" height="602">
       <div class="hero-texto">
         <h1>Encontre eventos de <em>airsoft</em></h1>
         <p class="sub">Escolha o campo, garanta sua vaga e apresente o QR Code na portaria.</p>
@@ -95,15 +115,15 @@ async function home() {
       </div>
     </section>
     <h2>Próximos eventos</h2>
-    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto no momento.</p>'}`;
+    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto no momento.</p>'}
+    <h2>Campos</h2>
+    ${listaCampos.length ? `<div class="grade">${listaCampos.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
 }
 
 async function campos() {
   const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
   app.innerHTML = `<h1>Campos</h1>
-    ${lista.length ? `<div class="grade">${lista.map((c) => `<a class="cartao" href="#/campo/${c.id}">
-      <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(c.endereco || c.cidade || '')}</span></div>
-      <p>${esc(c.descricao || '')}</p></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
+    ${lista.length ? `<div class="grade">${lista.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
 }
 
 async function campo(id) {
@@ -156,11 +176,11 @@ async function evento(id) {
 
 function entrar() {
   if (user) return ir('#/');
-  app.innerHTML = `<div class="caixa estreita"><h1>Entrar</h1>
+  app.innerHTML = `<div class="caixa estreita"><h1>${AREA === 'site' ? 'Entrar' : AREA === 'admin' ? 'Admin Master' : 'Área da equipe'}</h1>
     <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="email"></label>
     <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
     <button class="btn" type="submit">Entrar</button></form>
-    <p>Ainda não tem conta? <a href="#/cadastro">Cadastre-se</a></p></div>`;
+    ${AREA === 'site' ? '<p>Ainda não tem conta? <a href="#/cadastro">Cadastre-se</a></p>' : '<p class="vazio">Acesso só para logins liberados pelo organizador.</p>'}</div>`;
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#senha').value });
@@ -256,8 +276,7 @@ async function ingressos() {
 
 async function painel() {
   if (!exigirLogin()) return;
-  if (!temPainel()) return negado('O painel é para organizadores e colaboradores. Peça ao organizador para liberar o seu acesso.');
-  let html = '<h1>Painel</h1>';
+  let html = `<h1>${AREA === 'admin' ? 'Admin Master' : 'Painel da equipe'}</h1>`;
   if (ehGerente()) {
     const meus = ehAdmin()
       ? await q(sb.from('campos').select('*').order('nome'))
@@ -553,10 +572,12 @@ async function usuarios() {
 /* ---------------- Rotas ---------------- */
 
 const ID = '([0-9a-f-]{36})';
-const rotas = [
+const rotas = AREA === 'site' ? [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
-  [/^\/painel$/, painel], [/^\/painel\/usuarios$/, usuarios],
+] : [
+  [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
 let navegacao = 0;
@@ -566,6 +587,10 @@ async function rotear() {
   renderNav();
   const caminho = location.hash.slice(1) || '/';
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
+  if (AREA !== 'site') {
+    if (!user) { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
+    if (!autorizado() && caminho !== '/senha') { negadoArea(); return; }
+  }
   for (const [re, fn] of rotas) {
     const m = caminho.match(re);
     if (!m) continue;
