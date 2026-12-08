@@ -56,7 +56,7 @@ function renderNav() {
   if (user) {
     html += link('#/ingressos', 'Meus ingressos');
     if (temPainel()) html += link('#/painel', 'Painel');
-    html += '<button type="button" id="sair">Sair</button>';
+    html += link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   } else html += link('#/entrar', 'Entrar');
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
@@ -191,6 +191,25 @@ function cadastro() {
     await carregarSessao();
     const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
     ir(voltar || '#/');
+  });
+}
+
+async function senha() {
+  if (!exigirLogin()) return;
+  const primeiro = perfil?.precisa_trocar_senha;
+  app.innerHTML = `<div class="caixa estreita"><h1>${primeiro ? 'Crie sua senha' : 'Trocar senha'}</h1>
+    ${primeiro ? '<p>Este é o seu primeiro acesso. Troque a senha provisória por uma senha só sua para continuar.</p>' : ''}
+    <form id="f"><label>Nova senha (mínimo 6 caracteres)<input type="password" id="nova" required minlength="6" autocomplete="new-password"></label>
+    <label>Repita a nova senha<input type="password" id="nova2" required minlength="6" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Salvar nova senha</button></form></div>`;
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if ($('#nova').value !== $('#nova2').value) return aviso('As duas senhas não são iguais.', true);
+    const { error } = await sb.auth.updateUser({ password: $('#nova').value });
+    if (error) return aviso(/different from the old/i.test(error.message) ? 'A nova senha precisa ser diferente da provisória.' : error.message, true);
+    try { await q(sb.rpc('senha_trocada')); } catch (e) { return falha(e); }
+    await carregarSessao();
+    aviso('Senha alterada.'); ir('#/');
   });
 }
 
@@ -493,6 +512,15 @@ async function usuarios() {
   if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
   const lista = await q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(500));
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Usuários e papéis</h1>
+    <div class="caixa"><h2>Cadastrar usuário</h2>
+      <form id="novo-usuario"><div class="campos-form">
+        <label>Nome completo<input id="nu-nome" required></label>
+        <label>Telefone (WhatsApp)<input type="tel" id="nu-telefone"></label>
+        <label>E-mail<input type="email" id="nu-email" required autocomplete="off"></label>
+        <label>Senha provisória (mínimo 6 caracteres)<input type="text" id="nu-senha" required minlength="6" autocomplete="off"></label>
+        <label>Papel<select id="nu-papel">${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      </div><p class="vazio">A pessoa entra com esta senha e o site pede uma senha nova no primeiro acesso.</p>
+      <button class="btn" type="submit">Cadastrar usuário</button></form></div>
     <label>Buscar por nome ou e-mail<input id="busca" type="search"></label>
     <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Papel</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
   const desenhar = () => {
@@ -509,6 +537,17 @@ async function usuarios() {
   };
   $('#busca').addEventListener('input', desenhar);
   desenhar();
+  $('#novo-usuario').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const botao = $('button', ev.target); botao.disabled = true;
+    try {
+      const { data, error } = await sb.functions.invoke('criar-usuario', { body: {
+        nome: $('#nu-nome').value, telefone: $('#nu-telefone').value, email: $('#nu-email').value, senha: $('#nu-senha').value, papel: $('#nu-papel').value } });
+      if (error) throw error;
+      if (data?.erro) throw new Error(data.erro);
+      aviso('Usuário cadastrado. Passe o e-mail e a senha provisória para a pessoa.'); rotear();
+    } catch (err) { falha(err); botao.disabled = false; }
+  });
 }
 
 /* ---------------- Rotas ---------------- */
@@ -516,7 +555,7 @@ async function usuarios() {
 const ID = '([0-9a-f-]{36})';
 const rotas = [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
-  [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos],
+  [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/painel$/, painel], [/^\/painel\/usuarios$/, usuarios],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
@@ -526,6 +565,7 @@ async function rotear() {
   await pararLeitor();
   renderNav();
   const caminho = location.hash.slice(1) || '/';
+  if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   for (const [re, fn] of rotas) {
     const m = caminho.match(re);
     if (!m) continue;
