@@ -435,7 +435,7 @@ main > h1:first-child, main > .linha:first-child > h1 { padding-left: 14px; bord
 @keyframes cb-varrer { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(320%) skewX(-18deg); } }
 @keyframes cb-pulso { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 html.anima [data-rev] { opacity: 0; }
-html.anima [data-rev].visivel { animation: cb-subir .55s cubic-bezier(.2, .7, .2, 1) var(--atraso, 0ms) both; }
+html.anima [data-rev].visivel { animation: cb-subir .4s cubic-bezier(.2, .7, .2, 1) var(--atraso, 0ms) both; }
 .hero-foto { animation: cb-zoom-esp 9s cubic-bezier(.2, .6, .2, 1) both; }
 .capa-pagina img, .cabeca-detalhe > img, .acesso > img { animation: cb-zoom 6s cubic-bezier(.2, .6, .2, 1) both; }
 .capa-pagina img.espelhada { animation-name: cb-zoom-esp; }
