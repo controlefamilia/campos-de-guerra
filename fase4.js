@@ -176,7 +176,7 @@ async function missoesDoOperador() {
 // Página do evento: como o resultado é apurado e link para o resultado publicado
 async function blocoResultado(id) {
   const e = await q(sb.from('eventos').select('apuracao, cobertura, regras_apuracao, resultado_status').eq('id', id).maybeSingle());
-  if (!e || location.hash.slice(1) !== '/evento/' + id && window.ROTA_INICIAL !== '/evento/' + id) return;
+  if (!e || location.hash.slice(1) !== '/evento/' + id && ROTA_INICIAL !== '/evento/' + id) return;
   const pub = e.resultado_status === 'publicado' || e.resultado_status === 'retificado';
   app.insertAdjacentHTML('beforeend', `<div class="caixa"><h2>Apuração e resultados</h2><p><b>${APURACAO[e.apuracao]}</b> · ${COBERTURA[e.cobertura]}</p>${e.regras_apuracao ? `<p class="regras">${esc(e.regras_apuracao)}</p>` : ''}
     ${pub ? `<a class="btn" href="#/resultado/${id}">Ver resultado oficial</a>` : ''}</div>`);

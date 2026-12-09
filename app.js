@@ -23,8 +23,11 @@ const RAIZ = AREA === 'site' ? '' : '../';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataBR = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// Um só lugar para idioma, moeda e país: é o ponto de partida para abrir o site em outros países
+const LOCAL = { idioma: 'pt-BR', moeda: 'BRL', pais: 'BR', fuso: 'America/Sao_Paulo' };
+const ROTA_INICIAL = document.querySelector('meta[name="rota-inicial"]')?.content || '';
+const brl = (c) => (c / 100).toLocaleString(LOCAL.idioma, { style: 'currency', currency: LOCAL.moeda });
+const dataBR = (d) => new Date(d).toLocaleString(LOCAL.idioma, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const paraInput = (d) => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const diaBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const soma = (l) => l.reduce((t, x) => t + x.valor_centavos, 0);
@@ -96,7 +99,7 @@ function renderNav() {
   }
   $('#nav').innerHTML = html;
   if (user && AREA === 'site') contarAvisos().catch(() => {});
-  $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
 }
 const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {
@@ -356,7 +359,7 @@ async function painel() {
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
   if (ehAdmin() || meus.length || ehGerente()) {
-    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a><a class="btn sec mini" href="#/painel/parceiros">Patrocínio e lojas</a></div>' : ''}</div>
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a><a class="btn sec mini" href="#/painel/parceiros">Patrocínio e lojas</a><a class="btn sec mini" href="#/painel/metricas">Métricas</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
@@ -1167,7 +1170,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento],
 ];
 let navegacao = 0;
@@ -1175,7 +1178,7 @@ async function rotear() {
   const atual = ++navegacao;
   await pararLeitor();
   renderNav();
-  const caminho = location.hash.slice(1) || window.ROTA_INICIAL || '/';
+  const caminho = location.hash.slice(1) || ROTA_INICIAL || '/';
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }

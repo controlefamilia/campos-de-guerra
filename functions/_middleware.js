@@ -3,6 +3,10 @@
 // Entrega o mesmo site, mas já com título, descrição, dados estruturados e um resumo em HTML para buscadores e pré-visualizações de link.
 const SB = 'https://cfofwpyaeotdecbractt.supabase.co';
 const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
+// Mesmos cabeçalhos de segurança do arquivo _headers (que não vale para respostas geradas aqui)
+const SEGURANCA = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()', 'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cfofwpyaeotdecbractt.supabase.co; connect-src 'self' https://cfofwpyaeotdecbractt.supabase.co wss://cfofwpyaeotdecbractt.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (caminho, corpo) => {
@@ -85,8 +89,8 @@ export async function onRequest(context) {
 <meta property="og:type" content="website"><meta property="og:site_name" content="Campo de Batalha"><meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
 <meta property="og:url" content="${esc(canonica)}"><meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="${d?.imagem ? 'summary_large_image' : 'summary'}">
 ${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</g, '\\u003c')}</script>` : ''}
-<script>window.ROTA_INICIAL=${JSON.stringify(rota).replace(/</g, '\\u003c')};</script>`;
+<meta name="rota-inicial" content="${esc(rota)}">`;
   html = html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta name="description"[^>]*>/i, '').replace(/<head>/i, `<head>\n${cabeca}`);
   if (d) html = html.replace(/(<main[^>]*id="app"[^>]*>)/i, `$1<div class="caixa">${d.corpo}</div>`);
-  return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+  return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...SEGURANCA } });
 }

@@ -1,0 +1,8 @@
+-- Fase 7: ajustes da revisão de segurança, cache do Hall e métricas de produto.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com os nomes "fase7_seguranca_desempenho" e "fase7_invalidar_hall_correcao". Falta copiar o texto integral para cá.
+--
+-- lotes: privilégios padrão de visitante removidos (só leitura para visitante; escrita para logado, sob RLS);
+-- funções de gatilho deixam de ser chamáveis; hall_cache + hall_rapido (10 minutos) + invalidar_hall (eventos, temporadas, regras_xp);
+-- metricas_produto (só Admin Master)
