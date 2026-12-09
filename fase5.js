@@ -1,0 +1,105 @@
+/* Fase 5: XP, patentes, conquistas, temporadas, Hall dos Operadores e painel de gamificação do Admin Master. */
+
+const TIPOS_HALL = { xp: ['XP de carreira', 'XP'], pontos: ['Pontos da temporada', 'Pontos'], kd: ['K/D', 'K/D'], eliminacoes: ['Eliminações verificadas', 'Eliminações'], objetivos: ['Objetivos', 'Objetivos'],
+  especialistas: ['Especialistas (reanimações e ações)', 'Ações'], presenca: ['Presença', 'Jogos'], equipes: ['Unidades', 'Média'] };
+const RARIDADE = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária' };
+const PESOS_XP = [['presenca', 'Participação confirmada'], ['vitoria', 'Vitória'], ['eliminacao', 'Eliminação verificada'], ['objetivo', 'Objetivo confirmado'], ['reanimacao', 'Reanimação simulada'], ['especialista', 'Ação de especialista'], ['fair_play', 'Fair play']];
+const LIMITES_XP = [['eliminacoes', 'Eliminações que contam por partida'], ['objetivos', 'Objetivos por partida'], ['reanimacoes', 'Reanimações por partida'], ['especialista', 'Ações de especialista por partida']];
+const num = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+
+// Bloco de carreira: XP, patente, barra para a próxima e conquistas. Sem nickname = o próprio jogador.
+async function carreiraBloco(seletor, nickname) {
+  const alvo = $(seletor); if (!alvo) return;
+  const c = await q(sb.rpc('carreira', { p_nickname: nickname }));
+  if (!c || !$(seletor)) return;
+  const piso = c.piso || 0, teto = c.proxima?.xp_minimo, pct = teto ? Math.min(100, Math.round(((c.xp - piso) / (teto - piso)) * 100)) : 100;
+  alvo.innerHTML = `<div class="caixa"><div class="linha"><h2>${esc(c.patente || 'Recruta')}</h2><span class="preco">${num(c.xp)} XP</span></div>
+    <div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso para a próxima patente"><i style="width:${pct}%"></i></div>
+    <p class="vazio">${c.proxima ? `Faltam ${num(teto - c.xp)} XP para ${esc(c.proxima.nome)}.` : 'Patente máxima alcançada.'} Patente é simbólica: não dá autoridade nem vantagem em jogo.</p>
+    <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}"><b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
+    ${c.extrato ? `<details><summary>Extrato de XP</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Evento</th><th>Motivo</th><th>XP</th></tr></thead><tbody>
+      ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${l.motivo === 'ajuste' ? 'Ajuste por retificação ou nova regra' : 'Presença e resultado'} <span class="vazio">regra v${l.regra}</span></td><td>${sinal(l.xp * 100).replace(/R\$\s?/, '').replace(/,00/, '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
+      <p class="vazio">XP só nasce de presença registrada na portaria e de súmula publicada. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
+}
+
+async function hallPage() {
+  const temporadas = await q(sb.from('temporadas').select('*').neq('status', 'planejada').order('inicio', { ascending: false }));
+  const ano = new Date().getFullYear();
+  app.innerHTML = `<h1>Hall dos Operadores</h1><p class="sub">Rankings oficiais: só contam eventos com apuração e só aparecem operadores com perfil público.</p>
+    <div class="caixa"><div class="campos-form">
+      <label>Ranking<select id="hl-tipo">${Object.entries(TIPOS_HALL).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+      <label>Período<select id="hl-periodo"><option value="">Carreira</option><option value="ano:${ano}">${ano}</option><option value="ano:${ano - 1}">${ano - 1}</option>${temporadas.map((t) => `<option value="t:${t.id}">${esc(t.nome)}${t.status === 'encerrada' ? ' (encerrada)' : ''}</option>`).join('')}</select></label>
+      <label>Estado<select id="hl-uf"><option value="">Brasil</option>${opcoes(UFS)}</select></label>
+      <label>Modalidade<select id="hl-mod"><option value="">Todas</option>${opcoes(MODALIDADES)}</select></label></div>
+      <div id="hl-nota"></div><div class="tabela-box"><table><thead id="hl-cab"></thead><tbody id="hl-linhas"></tbody></table></div>
+      <p class="vazio" id="hl-rodape"></p></div>`;
+  const desenhar = async () => {
+    let tipo = $('#hl-tipo').value; const per = $('#hl-periodo').value, t = per.startsWith('t:') ? temporadas.find((x) => x.id === per.slice(2)) : null, anoSel = per.startsWith('ano:') ? +per.slice(4) : null;
+    const nota = $('#hl-nota');
+    if (tipo === 'pontos' && !t) { nota.innerHTML = '<p class="vazio">Pontos competitivos valem dentro de uma temporada. Escolha uma temporada no período.</p>'; $('#hl-cab').innerHTML = ''; $('#hl-linhas').innerHTML = ''; $('#hl-rodape').textContent = temporadas.length ? '' : 'Ainda não há temporada aberta.'; return; }
+    nota.innerHTML = t ? `<p><b>${esc(t.nome)}</b> · ${diaBR(t.inicio)} a ${diaBR(t.fim)} · mínimo de ${t.min_partidas} partidas válidas${t.modalidades?.length ? ' · ' + esc(t.modalidades.join(', ')) : ''}</p>${t.regulamento ? `<details><summary>Regulamento</summary><p class="regras">${esc(t.regulamento)}</p></details>` : ''}` : '';
+    if (tipo === 'equipes') {
+      const l = await q(sb.rpc('hall_equipes', { p_temporada: t?.id || null, p_ano: anoSel, p_limite: 100 }));
+      $('#hl-cab').innerHTML = '<tr><th>Pos.</th><th>Unidade</th><th>Média por participação</th><th>Pontos totais</th><th>Participações</th><th>Operadores</th></tr>';
+      $('#hl-linhas').innerHTML = l.map((e) => `<tr><td>${e.pos}</td><td><a href="#/unidade/${e.id}">${brasaoHtml(e)} ${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></a></td><td><b>${num(e.media)}</b></td><td>${num(e.pontos)}</td><td>${e.participacoes}</td><td>${e.operadores}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhuma unidade com a amostra mínima.</td></tr>';
+      $('#hl-rodape').textContent = 'A ordem é pela média de pontos por participação, para o tamanho da unidade não decidir sozinho. Vale a escalação do dia de cada evento. Mínimo de 5 participações. Desempate: pontos totais e nome.';
+      return;
+    }
+    const l = await q(sb.rpc('hall', { p_tipo: tipo, p_temporada: t?.id || null, p_ano: anoSel, p_uf: $('#hl-uf').value || null, p_campo: null, p_modalidade: $('#hl-mod').value || null, p_limite: 100 }));
+    $('#hl-cab').innerHTML = `<tr><th>Pos.</th><th>Operador</th><th>Patente</th><th>${TIPOS_HALL[tipo][1]}</th><th>${tipo === 'presenca' || tipo === 'xp' ? 'Jogos' : 'Partidas válidas'}</th></tr>`;
+    $('#hl-linhas').innerHTML = l.map((o) => `<tr><td>${o.pos}</td><td><a href="#/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)} ${esc(o.nickname)}</a>${o.equipe ? ` <span class="vazio">[${esc(o.equipe)}]</span>` : ''}</td><td>${esc(o.patente || '')}</td>
+      <td><b>${num(o.valor)}</b></td><td>${tipo === 'presenca' || tipo === 'xp' ? o.jogos : tipo === 'kd' ? `${o.partidas_kd} de ${o.partidas}` : o.partidas}</td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Ninguém neste ranking ainda.</td></tr>';
+    $('#hl-rodape').textContent = (tipo === 'kd' ? `K/D exige ao menos ${t ? t.min_partidas : 5} partidas com eliminações efetuadas e sofridas apuradas. ` : tipo === 'xp' ? 'XP é de carreira e não reinicia com a temporada; os filtros de período e modalidade não se aplicam a ele. ' : '')
+      + 'Desempate: valor, depois partidas válidas, depois nickname. Atualizado a cada resultado publicado.';
+  };
+  ['#hl-tipo', '#hl-periodo', '#hl-uf', '#hl-mod'].forEach((s) => $(s).addEventListener('change', () => desenhar().catch(falha)));
+  await desenhar();
+}
+
+/* ---------------- Admin Master: gamificação ---------------- */
+
+async function gamificacao() {
+  if (!ehAdmin()) return negado('Apenas o Admin Master configura a gamificação.');
+  const [regras, patentes, temporadas, anomalias] = await Promise.all([
+    q(sb.from('regras_xp').select('*').order('versao', { ascending: false })), q(sb.from('patentes').select('*').order('ordem')),
+    q(sb.from('temporadas').select('*').order('inicio', { ascending: false })), q(sb.rpc('anomalias_resultados')),
+  ]);
+  const r = regras.find((x) => x.ativa) || regras[0];
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Gamificação</h1>
+    <div class="caixa"><h2>Regras de XP <span class="vazio">versão ${r.versao} em vigor</span></h2>
+      <p class="sub">Os valores do documento são propostas: ajuste como quiser. Salvar cria uma nova versão; a anterior fica guardada. XP nunca vem de compra ou de dinheiro.</p>
+      <form id="gm-xp"><div class="campos-form">${PESOS_XP.map(([k, rot]) => `<label>${rot} (XP)<input type="number" min="0" max="9999" step="1" data-peso="${k}" value="${r.pesos[k] ?? 0}" required></label>`).join('')}
+        ${LIMITES_XP.map(([k, rot]) => `<label>${rot}<input type="number" min="0" max="999" step="1" data-lim="${k}" value="${r.limites[k] ?? 0}" required></label>`).join('')}
+        <label>Teto de XP por evento<input type="number" min="1" max="100000" step="1" id="gm-teto" value="${r.limite_por_evento}" required></label></div>
+        <p class="vazio">Objetivo e ação de especialista são colunas separadas na súmula: oriente quem lança a não anotar o mesmo feito nas duas. Fair play não pontua para quem teve penalidade.</p>
+        <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os eventos com a regra em vigor</button></div></form></div>
+    <div class="caixa"><h2>Patentes</h2><div class="tabela-box"><table><thead><tr><th>Ordem</th><th>Nome</th><th>XP mínimo</th><th></th></tr></thead><tbody>
+      ${patentes.map((p) => `<tr><td>${p.ordem}</td><td><input data-pt-nome="${p.ordem}" value="${esc(p.nome)}" maxlength="40" aria-label="Nome da patente ${p.ordem}"></td><td><input type="number" min="0" step="1" data-pt-xp="${p.ordem}" value="${p.xp_minimo}" aria-label="XP mínimo da patente ${p.ordem}"></td><td><button class="btn sec mini" type="button" data-pt-salvar="${p.ordem}">Salvar</button></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="caixa"><h2>Temporadas</h2>${temporadas.length ? temporadas.map((t) => `<div class="item-linha"><div><b>${esc(t.nome)}</b> <span class="chip ${t.status === 'ativa' ? 'ok' : t.status === 'encerrada' ? 'cinza' : 'alerta'}">${t.status}</span>
+        <p class="vazio">${diaBR(t.inicio)} a ${diaBR(t.fim)} · mínimo ${t.min_partidas} partidas · vitória ${t.pontos.vitoria}, empate ${t.pontos.empate}, objetivo ${t.pontos.objetivo} (até ${t.pontos.limite_objetivos} por partida), fair play ${t.pontos.fair_play}</p></div>
+        <div class="acoes">${t.status === 'planejada' ? `<button class="btn mini" type="button" data-tp-ativar="${t.id}">Abrir temporada</button>` : ''}${t.status !== 'encerrada' ? `<button class="btn sec mini" type="button" data-tp-encerrar="${t.id}">Encerrar e arquivar ranking</button>` : ''}</div></div>`).join('') : '<p class="vazio">Nenhuma temporada.</p>'}
+      <form id="gm-tp"><h3>Nova temporada</h3><div class="campos-form">
+        <label>Nome<input id="tp-nome" required minlength="3" maxlength="60"></label><label>Início<input type="date" id="tp-ini" required></label><label>Fim<input type="date" id="tp-fim" required></label>
+        <label>Mínimo de partidas válidas<input type="number" id="tp-min" min="1" max="100" value="5" required></label>
+        <label>Pontos por vitória<input type="number" id="tp-v" min="0" max="100" value="3" required></label><label>Por empate<input type="number" id="tp-e" min="0" max="100" value="1" required></label>
+        <label>Por objetivo<input type="number" id="tp-o" min="0" max="100" value="1" required></label><label>Objetivos que contam por partida<input type="number" id="tp-lo" min="0" max="100" value="5" required></label>
+        <label>Por fair play<input type="number" id="tp-f" min="0" max="100" value="1" required></label></div>
+        <label>Modalidades que valem (vazio = todas)<select id="tp-mods" multiple size="4">${opcoes(MODALIDADES)}</select></label>
+        <label>Regulamento público (critérios, desempates, premiação)<textarea id="tp-reg" maxlength="4000"></textarea></label>
+        <button class="btn" type="submit">Criar temporada</button></form>
+      <p class="vazio">Pontos de temporada usam só vitória, empate, objetivos e fair play de eventos com apuração. Eliminações ficam fora de propósito, para não premiar agressividade acima de objetivo e segurança. A pontuação reinicia a cada temporada; XP e patente não.</p></div>
+    <div class="caixa"><h2>Resultados para revisar</h2><p class="sub">Sinais automáticos. Não são acusação: só apontam o que merece uma conferida.</p>
+      ${anomalias.length ? anomalias.map((a) => `<div class="item-linha"><div><b>${esc(a.tipo)}</b><p class="vazio">${esc(a.evento)} · ${esc(a.detalhe || '')} · ${a.quando ? dataBR(a.quando) : ''}</p></div><div class="acoes"><a class="btn sec mini" href="#/painel/evento/${a.evento_id}/resultados">Abrir súmulas</a></div></div>`).join('') : '<p class="vazio">Nada para revisar.</p>'}</div>
+    <div class="caixa"><h2>Revogar conquista</h2><form id="gm-rev" class="campos-form"><label>Nickname<input id="rv-nick" required maxlength="20"></label>
+      <label>Conquista<select id="rv-chave">${(await q(sb.from('conquistas').select('chave, nome').order('ordem'))).map((c) => `<option value="${c.chave}">${esc(c.nome)}</option>`).join('')}</select></label>
+      <label>Motivo (fraude comprovada, erro de lançamento)<input id="rv-motivo" required maxlength="200"></label><button class="btn sec" type="submit">Revogar</button></form></div>`;
+  const acao = (fn, msg) => async (ev) => { ev?.preventDefault?.(); try { const x = await fn(ev); aviso(typeof msg === 'function' ? msg(x) : msg); rotear(); } catch (err) { falha(err); } };
+  $('#gm-xp').addEventListener('submit', acao(() => q(sb.rpc('nova_regra_xp', { p_pesos: Object.fromEntries($$('[data-peso]').map((i) => [i.dataset.peso, parseInt(i.value, 10)])), p_limites: Object.fromEntries($$('[data-lim]').map((i) => [i.dataset.lim, parseInt(i.value, 10)])), p_limite_evento: parseInt($('#gm-teto').value, 10) })), (v) => `Regra de XP versão ${v} em vigor. Ela vale para os próximos lançamentos; use o recálculo para aplicar ao que já foi lançado.`));
+  $('#gm-recalc').addEventListener('click', (ev) => { if (doisToques(ev.target, 'Confirmar recálculo geral')) acao(() => q(sb.rpc('recalcular_xp_tudo')), (n) => `Recálculo feito: ${n} ajustes lançados.`)(); });
+  $$('[data-pt-salvar]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('salvar_patente', { p_ordem: +b.dataset.ptSalvar, p_nome: $(`[data-pt-nome="${b.dataset.ptSalvar}"]`).value, p_xp: parseInt($(`[data-pt-xp="${b.dataset.ptSalvar}"]`).value, 10) })), 'Patente salva.')));
+  $('#gm-tp').addEventListener('submit', acao(() => q(sb.rpc('salvar_temporada', { p: { nome: $('#tp-nome').value, inicio: $('#tp-ini').value, fim: $('#tp-fim').value, min_partidas: parseInt($('#tp-min').value, 10), regulamento: $('#tp-reg').value,
+    modalidades: [...$('#tp-mods').selectedOptions].map((o) => o.value), pontos: { vitoria: +$('#tp-v').value, empate: +$('#tp-e').value, objetivo: +$('#tp-o').value, fair_play: +$('#tp-f').value, limite_objetivos: +$('#tp-lo').value } } })), 'Temporada criada como planejada.'));
+  $$('[data-tp-ativar]').forEach((b) => b.addEventListener('click', acao(async () => { const t = temporadas.find((x) => x.id === b.dataset.tpAtivar); return q(sb.rpc('salvar_temporada', { p: { ...t, status: 'ativa' } })); }, 'Temporada aberta.')));
+  $$('[data-tp-encerrar]').forEach((b) => b.addEventListener('click', () => { if (doisToques(b, 'Confirmar: encerrar de vez')) acao(() => q(sb.rpc('encerrar_temporada', { p_temporada: b.dataset.tpEncerrar })), (n) => `Temporada encerrada. ${n} posições arquivadas.`)(); }));
+  $('#gm-rev').addEventListener('submit', acao(() => q(sb.rpc('revogar_conquista', { p_nickname: $('#rv-nick').value, p_chave: $('#rv-chave').value, p_motivo: $('#rv-motivo').value, p_revogar: true })), 'Conquista revogada.'));
+}

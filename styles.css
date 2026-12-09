@@ -193,3 +193,9 @@ table.sumula input[type=number] { width: 64px; }
 table.sumula input, table.sumula select { min-width: 0; padding: 6px 8px; }
 tr.eu-linha td { background: rgba(181, 161, 129, .10); }
 details summary { cursor: pointer; color: var(--caqui-claro); }
+
+/* Fase 5: carreira */
+.barra-xp { height: 10px; border-radius: 999px; background: var(--painel-2); border: 1px solid var(--borda); overflow: hidden; }
+.barra-xp i { display: block; height: 100%; background: var(--caqui); border-radius: 999px; }
+.medalha { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--r-m); background: var(--painel-2); font-size: 13px; }
+.medalha.rara { border-color: var(--verde-claro); } .medalha.epica { border-color: var(--caqui); } .medalha.lendaria { border-color: var(--caqui-claro); box-shadow: 0 0 0 1px var(--caqui-claro) inset; }

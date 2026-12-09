@@ -118,3 +118,12 @@ Conferido no banco: 12/4 + 6/3 = 18/7 = 2,57; rascunho não conta; republicar se
 Ficou para depois: XP, pontuação competitiva, conquistas e patente (Fase 5); aviso ao jogador quando o resultado sai (Fase 6, notificações);
 álbum de fotos do evento e card de compartilhamento do relatório; relatório agregado por squad e por equipe;
 escolha de squad e função na inscrição.
+
+### Fase 5 — entregue (migração 0019, arquivo fase5.js)
+XP de carreira em ledger com lançamento compensatório, regras versionadas e teto por evento; 14 patentes configuráveis; 10 conquistas com
+critério objetivo e revogação; temporadas com pontos próprios, amostra mínima, regulamento e snapshot no encerramento; Hall dos Operadores
+com XP, pontos, K/D, eliminações, objetivos, especialistas, presença e unidades; sinais de anomalia para revisão.
+Conferido no banco: presença 100 XP; publicação 360 e 300 conforme a regra; retificação lança -60; recálculo geral sem mudança lança zero.
+
+Ficou para depois: filtro do Hall por cidade, campo e squad na tela; insígnias desenhadas para cada patente; banner e patrocinadores da
+temporada; ledger de fidelidade (Fase 6); contestação específica de posição no ranking.

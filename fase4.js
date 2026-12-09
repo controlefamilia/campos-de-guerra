@@ -126,14 +126,15 @@ async function aar(id) {
     <div class="caixa"><h2>Seu desempenho</h2>${L.length ? `<div class="stats">
         <div class="stat"><b>${L.filter((l) => l.resultado === 'vitoria').length}–${L.filter((l) => l.resultado === 'derrota').length}–${L.filter((l) => l.resultado === 'empate').length}</b><span>Vitórias–derrotas–empates</span></div>
         <div class="stat"><b>${nd(somaDe('eliminacoes'))}</b><span>Eliminações verificadas</span></div><div class="stat"><b>${kd ? esc(kd) : ND}</b><span>K/D</span></div>
-        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b>${ND}</b><span>XP e patente</span></div></div>
+        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>XP ganho neste evento</span></div></div>
       <div class="tabela-box"><table><thead><tr><th>Partida</th><th>Facção / lado</th><th>Resultado</th>${COLS_NUM.map((c) => `<th title="${c[2]}">${c[1]}</th>`).join('')}<th>Fair play</th></tr></thead><tbody>
         ${L.map((l) => `<tr><td>${esc(l.sumula_nome)}</td><td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${COLS_NUM.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}<td>${l.fair_play == null ? ND : l.fair_play ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="vazio">K/D é a soma das eliminações efetuadas dividida pela soma das sofridas, só nas partidas em que os dois números foram apurados. XP e patente entram com as temporadas.</p>`
+      <p class="vazio">K/D é a soma das eliminações efetuadas dividida pela soma das sofridas, só nas partidas em que os dois números foram apurados. O XP deste evento soma presença e resultado, conforme a regra em vigor.</p>`
       : '<p class="vazio">Sua presença está registrada, mas você não aparece na súmula publicada.</p>'}
       <div class="acoes"><a class="btn sec" href="#/resultado/${id}">Ver resultado completo</a><a class="btn sec" href="#/campo/${r.campo_id}">Avaliar o campo</a></div></div>
     <div class="caixa"><h2>Contestação</h2>${m.contestacoes.map((c) => `<p><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> ${esc(c.texto)}${c.resposta ? `<br><span class="vazio">Resposta: ${esc(c.resposta)}</span>` : ''}</p>`).join('')}
       ${aberta ? '' : new Date() <= prazo ? `<form id="aar-ct"><label>Algo está errado? Explique o que e em qual partida (prazo até ${dataBR(prazo.toISOString())})<textarea id="aar-texto" required minlength="10" maxlength="1000"></textarea></label><button class="btn sec" type="submit">Enviar contestação</button></form>` : '<p class="vazio">O prazo de contestação deste resultado terminou.</p>'}</div>`;
+  q(sb.from('xp_ledger').select('xp').eq('evento_id', id).eq('user_id', user.id)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.xp, 0) + ' XP'; }).catch(() => {});
   $('#aar-ct')?.addEventListener('submit', async (ev) => { ev.preventDefault(); try { await q(sb.rpc('contestar_resultado', { p_evento: id, p_texto: $('#aar-texto').value })); aviso('Contestação enviada para a organização.'); rotear(); } catch (err) { falha(err); } });
 }
 

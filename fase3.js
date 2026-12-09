@@ -11,7 +11,7 @@ const cartaoOperador = (o) => `<a class="cartao operador" href="#/operador/${enc
 const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Partidas com súmula publicada', s ? s.partidas : null],
   ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null], ['Eliminações verificadas', s ? s.eliminacoes : null],
   ['K/D', typeof kdTexto === 'function' ? kdTexto(s) : null], ['Objetivos', s ? s.objetivos : null], ['Campos diferentes', s ? s.campos : null],
-  ['Modalidades', s ? (s.modalidades.length ? s.modalidades.join(', ') : '—') : null], ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null], ['Patente e XP', null]];
+  ['Modalidades', s ? (s.modalidades.length ? s.modalidades.join(', ') : '—') : null], ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null]];
 
 // Recorta (quadrado para a skin, 3:1 para o banner), reduz e regrava a imagem: o arquivo novo sai sem EXIF nem localização
 async function imagemPerfil(arquivo, largura, altura, pasta) {
@@ -59,8 +59,8 @@ async function operador() {
       <div class="stats"><div class="stat"><b>${historico.length}</b><span>Jogos com presença</span></div>
         <div class="stat"><b>${new Set(historico.map((e) => e.campo?.nome)).size}</b><span>Campos</span></div>
         <div class="stat"><b>${segs.length}</b><span>Seguindo</span></div>
-        <div class="stat"><b>${ND}</b><span>Patente e XP</span></div></div>
-      <p class="vazio">Patente, XP, K/D e conquistas aparecem aqui quando os resultados oficiais dos eventos começarem a ser publicados. Até lá, o site não inventa número.</p></div>
+</div></div>
+    <div id="op-carreira"></div>
     <div class="duas">
       <div class="caixa"><h2>Próxima missão</h2>${missao ? `<h3>${esc(missao.titulo)}</h3><div class="meta"><span>${esc(missao.campo?.nome || '')}</span><span>${dataBR(missao.data_inicio)}</span></div>
         <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="#/evento/${missao.id}">Ver evento</a></div>
@@ -101,7 +101,7 @@ async function operador() {
         : `<form id="pf-excluir" class="campos-form"><label>Pedir exclusão da conta (motivo opcional)<input id="pf-motivo" maxlength="300"></label><button class="btn sec" type="submit">Pedir exclusão da conta</button></form>
         <p class="vazio">O pedido é analisado pela plataforma. Registros de ingressos e pagamentos podem ser mantidos pelo prazo exigido por lei. Ao pedir, seu perfil público é desligado na hora.</p>`}
       ${pedidos.filter((x) => x.status !== 'aberta').map((x) => `<p class="vazio">Pedido de ${dataBR(x.created_at)}: ${x.status}${x.resposta ? ' · ' + esc(x.resposta) : ''}</p>`).join('')}</div>`;
-  missoesDoOperador().catch(() => {});
+  missoesDoOperador().catch(() => {}); carreiraBloco('#op-carreira', null).catch(() => {});
   const dados = (extra = {}) => ({ nickname: $('#pf-nick').value.trim(), classe_preferida: $('#pf-classe').value, cidade: $('#pf-cidade').value, uf: $('#pf-uf').value, bio: $('#pf-bio').value,
     perfil_publico: $('#pf-publico').checked, mostrar_foto: $('#pf-foto').checked, mostrar_cidade: $('#pf-cidade-vis').checked, mostrar_estatisticas: $('#pf-stats').checked, mostrar_equipe: $('#pf-equipe').checked, ...extra });
   const salvar = async (extra, msg) => { await q(sb.rpc('salvar_perfil', { p: dados(extra) })); await carregarSessao(); aviso(msg); rotear(); };
@@ -173,10 +173,12 @@ async function perfilOperador(nick) {
               <button class="btn sec mini" type="button" id="po-bloquear">${o.bloqueei ? 'Desbloquear' : 'Bloquear'}</button>
               <button class="btn sec mini" type="button" id="po-denunciar">Denunciar</button>`
             : '<a class="btn mini" href="#/entrar">Entrar para seguir</a>'}</div></div></div></div>
+    <div id="po-carreira"></div>
     <div class="caixa"><h2>Estatísticas oficiais</h2>
       ${s ? `<div class="tabela-box"><table><tbody>${linhasEstat(s).map(([r, v]) => `<tr><td>${r}</td><td>${v == null ? ND : esc(String(v))}</td></tr>`).join('')}</tbody></table></div>
-        <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos. K/D usa apenas partidas com eliminações efetuadas e sofridas apuradas. Patente e XP entram com as temporadas.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
+        <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos. K/D usa apenas partidas com eliminações efetuadas e sofridas apuradas.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
     <div id="po-unidade"></div><div id="po-form"></div>`;
+  carreiraBloco('#po-carreira', o.nickname).catch(() => {});
   q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="#/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});
   $('#po-seguir')?.addEventListener('click', async () => { try { await q(sb.rpc('seguir_operador', { p_alvo: o.id, p_seguir: !o.sigo })); rotear(); } catch (err) { falha(err); } });
   $('#po-bloquear')?.addEventListener('click', async (ev) => {

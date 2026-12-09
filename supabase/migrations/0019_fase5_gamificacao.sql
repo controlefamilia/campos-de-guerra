@@ -1,0 +1,10 @@
+-- Fase 5: XP permanente com ledger idempotente, patentes, conquistas, temporadas com pontos competitivos, Hall dos Operadores e sinais de anomalia.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com os nomes "fase5_gamificacao" e "fase5_conquistas_correcao". Falta copiar o texto integral para cá.
+--
+-- tabelas:  regras_xp (versões; v1 com os valores sugeridos), patentes (14), xp_ledger, temporadas, temporada_snapshots,
+--           conquistas (10 medalhas), conquistas_operador
+-- funções:  xp_total, patente_de, avaliar_conquistas, recalcular_xp_evento, recalcular_xp_tudo, nova_regra_xp, salvar_patente,
+--           salvar_temporada, encerrar_temporada, hall, hall_equipes, carreira, revogar_conquista, anomalias_resultados
+-- gatilhos: ingressos_xp (presença) e eventos_xp (publicação ou retificação) chamam recalcular_xp_evento, que lança só a diferença
