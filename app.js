@@ -83,10 +83,10 @@ function renderNav() {
   const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
   let html;
   if (AREA === 'site') {
-    html = link('#/', 'Eventos') + link('#/campos', 'Campos');
+    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/operadores', 'Operadores');
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
-      html += link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
+      html += link('#/operador', 'Central do Operador') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
         + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
@@ -242,7 +242,7 @@ async function campo(id) {
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Eventos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
-  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/campo/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const desenharCal = (diaSel) => {
     const ano = ref.getFullYear(), mes = ref.getMonth(), dias = new Date(ano, mes + 1, 0).getDate(), vazios = new Date(ano, mes, 1).getDay();
@@ -353,7 +353,7 @@ async function painel() {
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
   if (ehAdmin() || meus.length || ehGerente()) {
-    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a></div>' : ''}</div>
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
@@ -800,6 +800,7 @@ function privacidade() {
       'Cadastro: nome, telefone, e-mail e senha (guardada de forma criptografada, sem acesso da equipe).',
       'Uso: ingressos reservados e comprados, forma de pagamento escolhida, comprovantes de Pix que você enviar, data e hora da entrada no evento e registro do aceite dos termos.',
       'Não coletamos dados de cartão nem dados bancários.',
+      'Perfil de operador (opcional): nickname, foto ou avatar (skin), banner, cidade, estado, classe preferida e texto de apresentação. O perfil nasce privado e só fica público se você ligar essa opção na Central do Operador. Nome completo, e-mail, telefone e data de nascimento nunca aparecem no perfil público. Você pode desligar o perfil, remover a foto, baixar seus dados e pedir a exclusão da conta a qualquer momento.',
     ]),
     secao('Para que usamos', [
       'Criar e proteger sua conta, emitir e validar ingressos, confirmar pagamentos e permitir que o organizador do evento fale com você sobre a sua participação (execução de contrato).',
@@ -1154,11 +1155,12 @@ const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
+  [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
 let navegacao = 0;
@@ -1166,7 +1168,7 @@ async function rotear() {
   const atual = ++navegacao;
   await pararLeitor();
   renderNav();
-  const caminho = location.hash.slice(1) || '/';
+  const caminho = location.hash.slice(1) || window.ROTA_INICIAL || '/';
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }

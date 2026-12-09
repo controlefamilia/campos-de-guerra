@@ -177,3 +177,12 @@ button.cal-dia.tem:hover, button.cal-dia.sel { background: var(--caqui); color: 
 .caixa.destaque { border-color: var(--caqui); }
 form.estorno { width: 100%; }
 #participantes { display: flex; flex-direction: column; gap: 8px; }
+
+/* Fase 3: operador */
+.avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--verde); color: var(--caqui-claro); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: none; vertical-align: middle; border: 1px solid var(--borda); }
+.avatar.grande { width: 96px; height: 96px; font-size: 34px; border: 2px solid var(--caqui); }
+.cartao.operador { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.identidade { overflow: hidden; }
+.banner-perfil { width: calc(100% + 36px); margin: -18px -18px 12px; aspect-ratio: 3 / 1; object-fit: cover; display: block; max-width: none; }
+.identidade-linha { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.identidade-linha > div { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

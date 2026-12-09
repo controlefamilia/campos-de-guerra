@@ -73,11 +73,12 @@ async function evento(id) {
       <div class="caixa"><div class="linha"><span class="preco">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
       <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
-        ${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}</div>
+        <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Copiar link do evento</button></div></div>
     </div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
+  $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try { await q(sb.rpc('entrar_lista_espera', { p_evento: id, p_quantidade: parseInt($('#esp-qtd').value, 10) })); aviso('Você entrou na lista de espera.'); rotear(); } catch (err) { falha(err); }

@@ -1,0 +1,85 @@
+// Páginas indexáveis: /evento/<id>, /campo/<id>, /operador/<nickname> e /sitemap.xml.
+// Entrega o mesmo site, mas já com título, descrição, dados estruturados e um resumo em HTML para buscadores e pré-visualizações de link.
+const SB = 'https://cfofwpyaeotdecbractt.supabase.co';
+const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const api = async (caminho, corpo) => {
+  try {
+    const r = await fetch(`${SB}/rest/v1/${caminho}`, { method: corpo ? 'POST' : 'GET', body: corpo ? JSON.stringify(corpo) : undefined,
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' } });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+};
+const midia = (p) => `${SB}/storage/v1/object/public/midia/${p}`;
+const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'full', timeStyle: 'short' });
+const local = (cidade, uf) => [cidade, uf && !(cidade || '').includes(uf) ? uf : ''].filter(Boolean).join(' - ');
+const curto = (t, n = 160) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+async function dados(tipo, chave, origem) {
+  if (tipo === 'evento' && ID.test(chave)) {
+    const e = (await api(`vitrine_eventos?id=eq.${chave}&status=in.(publicado,encerrado)&select=*`))?.[0];
+    if (!e) return null;
+    const onde = [e.campo_nome, local(e.campo_cidade, e.campo_uf)].filter(Boolean).join(', ');
+    return { titulo: `${e.titulo} · ${e.campo_nome}`, descricao: curto(`${e.modalidade} em ${onde}, ${quando(e.data_inicio)}. ${e.descricao || ''}`),
+      imagem: e.banner_path || e.campo_banner_path ? midia(e.banner_path || e.campo_banner_path) : null,
+      corpo: `<h1>${esc(e.titulo)}</h1><p>${esc(e.modalidade)} · ${esc(onde)}</p><p>${esc(quando(e.data_inicio))}</p><p>${esc(e.descricao || '')}</p><p><a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a></p>`,
+      ld: { '@context': 'https://schema.org', '@type': 'SportsEvent', name: e.titulo, startDate: e.data_inicio, ...(e.data_fim ? { endDate: e.data_fim } : {}),
+        eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', description: curto(e.descricao, 300) || undefined,
+        location: { '@type': 'Place', name: e.campo_nome, address: { '@type': 'PostalAddress', streetAddress: e.campo_endereco || undefined, addressLocality: e.campo_cidade || undefined, addressRegion: e.campo_uf || undefined, addressCountry: 'BR' } },
+        offers: { '@type': 'Offer', price: (e.preco_centavos / 100).toFixed(2), priceCurrency: 'BRL', url: `${origem}/evento/${e.id}`,
+          availability: e.status === 'publicado' && e.vagas_restantes > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' } } };
+  }
+  if (tipo === 'campo' && ID.test(chave)) {
+    const c = (await api(`campos?id=eq.${chave}&ativo=eq.true&select=id,nome,descricao,endereco,cidade,uf,modalidades,banner_path,latitude,longitude`))?.[0];
+    if (!c) return null;
+    return { titulo: `${c.nome} · campo de airsoft${local(c.cidade, c.uf) ? ' em ' + local(c.cidade, c.uf) : ''}`, descricao: curto(c.descricao || `Eventos de airsoft no campo ${c.nome}.`),
+      imagem: c.banner_path ? midia(c.banner_path) : null,
+      corpo: `<h1>${esc(c.nome)}</h1><p>${esc(local(c.cidade, c.uf))}</p><p>${esc(c.descricao || '')}</p>${c.modalidades ? `<p>Modalidades: ${esc(c.modalidades)}</p>` : ''}`,
+      ld: { '@context': 'https://schema.org', '@type': 'SportsActivityLocation', name: c.nome, description: curto(c.descricao, 300) || undefined, url: `${origem}/campo/${c.id}`,
+        address: { '@type': 'PostalAddress', streetAddress: c.endereco || undefined, addressLocality: c.cidade || undefined, addressRegion: c.uf || undefined, addressCountry: 'BR' },
+        ...(c.latitude != null && c.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: c.latitude, longitude: c.longitude } } : {}) } };
+  }
+  if (tipo === 'operador' && /^[A-Za-z0-9_.-]{3,20}$/.test(chave)) {
+    const o = await api('rpc/perfil_publico', { p_nickname: chave });
+    if (!o) return null;
+    return { titulo: `${o.nickname} · operador no Campo de Batalha`, descricao: curto(o.bio || `Perfil público do operador ${o.nickname} no Campo de Batalha.`),
+      imagem: o.avatar_path ? midia(o.avatar_path) : null, corpo: `<h1>${esc(o.nickname)}</h1>${o.classe ? `<p>${esc(o.classe)}</p>` : ''}<p>${esc(o.bio || '')}</p>`, ld: null };
+  }
+  return null;
+}
+
+async function sitemap(origem) {
+  const [campos, eventos, nicks] = await Promise.all([api('campos?ativo=eq.true&select=id'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id'), api('rpc/nicknames_publicos', {})]);
+  const urls = [`${origem}/`, ...(campos || []).map((c) => `${origem}/campo/${c.id}`), ...(eventos || []).map((e) => `${origem}/evento/${e.id}`), ...(nicks || []).map((n) => `${origem}/operador/${encodeURIComponent(n)}`)];
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`,
+    { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
+}
+
+export default async (request) => {
+  const url = new URL(request.url);
+  if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
+  const [, tipo, bruto, resto] = url.pathname.split('/');
+  if (resto !== undefined && resto !== '') return;
+  let chave = bruto || '';
+  try { chave = decodeURIComponent(chave); } catch { /* mantém */ }
+  const base = await fetch(new URL('/index.html', url.origin));
+  if (!base.ok) return;
+  let html = await base.text();
+  const d = await dados(tipo, chave, url.origin);
+  const rota = `/${tipo}/${encodeURIComponent(chave)}`;
+  const canonica = `${url.origin}${rota}`;
+  const titulo = d ? d.titulo : 'Página não encontrada · Campo de Batalha';
+  const descricao = d ? d.descricao : 'Esta página não existe ou não é pública.';
+  const imagem = d?.imagem || `${url.origin}/assets/logo.png`;
+  const cabeca = `<base href="/">\n<title>${esc(titulo)}</title>\n<meta name="description" content="${esc(descricao)}">\n${d ? `<link rel="canonical" href="${esc(canonica)}">` : '<meta name="robots" content="noindex">'}
+<meta property="og:type" content="website"><meta property="og:site_name" content="Campo de Batalha"><meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
+<meta property="og:url" content="${esc(canonica)}"><meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="${d?.imagem ? 'summary_large_image' : 'summary'}">
+${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</g, '\\u003c')}</script>` : ''}
+<script>window.ROTA_INICIAL=${JSON.stringify(rota).replace(/</g, '\\u003c')};</script>`;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta name="description"[^>]*>/i, '').replace(/<head>/i, `<head>\n${cabeca}`);
+  if (d) html = html.replace(/(<main[^>]*id="app"[^>]*>)/i, `$1<div class="caixa">${d.corpo}</div>`);
+  return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+};
+
+export const config = { path: ['/evento/*', '/campo/*', '/operador/*', '/sitemap.xml'] };

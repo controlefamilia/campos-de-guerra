@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /equipe/
+Sitemap: https://campo-de-batalha.netlify.app/sitemap.xml
