@@ -454,12 +454,12 @@ async function estoqueDoCampo(campoId, perms) {
 
 async function leitor(id) {
   if (!exigirLogin()) return;
-  const [lerQr, receber] = await Promise.all([q(sb.rpc('pode_ler_qr', { p_evento: id })), q(sb.rpc('pode_receber', { p_evento: id }))]);
+  const [lerQr, receber] = await comCache('portaria-perm:' + id, () => Promise.all([q(sb.rpc('pode_ler_qr', { p_evento: id })), q(sb.rpc('pode_receber', { p_evento: id }))]));
   if (!lerQr) return negado('A portaria não está liberada para o seu login neste evento.');
-  const [e, lotes] = await Promise.all([
+  const [e, lotes] = await comCache('portaria-ev:' + id, () => Promise.all([
     q(sb.from('eventos').select('titulo, vagas, preco_centavos, campo:campos(nome)').eq('id', id).maybeSingle()),
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
-  ]);
+  ]));
   const lotesVenda = lotes.filter((l) => l.disponivel);
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e?.titulo || 'Evento')}</a>
     <h1>Portaria</h1><p class="sub">${esc(e?.campo?.nome || '')} · leia o QR Code ou procure pelo nome.</p>
@@ -492,8 +492,39 @@ async function leitor(id) {
   const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}${extra}`; };
   const vivo = () => location.hash === `#/painel/evento/${id}/qr`;
 
+  // Lista guardada no aparelho: baixada ao abrir e a cada minuto; sem internet, a portaria trabalha com ela
+  let base = lerCache('portaria:' + id) || { evento: null, ingressos: [] };
+  async function baixar() {
+    if (!OFF.online) return;
+    try { base = await q(sb.rpc('portaria_lista_offline', { p_evento: id })); guardarCache('portaria:' + id, base); }
+    catch (err) { if (!ehFalhaDeRede(err)) throw err; marcarOffline(); }
+  }
+  // Lista local = última lista baixada + o que este aparelho fez e ainda não enviou
+  const listaLocal = () => {
+    const l = (base.ingressos || []).map((t) => ({ ...t }));
+    for (const op of lerFila().filter((o) => o.args?.evento === id)) {
+      const t = l.find((x) => (op.args.codigo && x.codigo === op.args.codigo) || (op.args.ingresso && x.id === op.args.ingresso));
+      if ((op.tipo === 'entrada' || op.tipo === 'receber') && t && t.status !== 'cancelado') Object.assign(t, { status: 'utilizado', checkin_em: t.checkin_em || op.quando, pendente: true });
+      else if (op.tipo === 'saida' && t) Object.assign(t, { checkout_em: op.args.saiu ? op.quando : null, pendente: true });
+      else if (op.tipo === 'venda_avulsa') l.push({ id: op.id, codigo: null, participante: op.args.nome, telefone: op.args.telefone, status: 'utilizado', forma: op.args.forma, valor_centavos: op.args.valor, checkin_em: op.quando, avulso: true, pendente: true });
+    }
+    return l;
+  };
+  function validarLocal(codigo) {
+    const ev = base.evento || {};
+    const t = listaLocal().find((x) => x.codigo === codigo);
+    if (!t) return { resultado: 'fora_da_lista' };
+    const r = { ingresso_id: t.id, cliente: t.participante, comprador: t.comprador, menor: t.menor, responsavel: t.responsavel, parentesco: t.parentesco, forma_pagamento: t.forma, valor_centavos: t.valor_centavos, checkin_em: t.checkin_em, checkout_em: t.checkout_em, offline: true };
+    if (ev.status === 'cancelado') return { ...r, resultado: 'evento_cancelado' };
+    if (ev.data_inicio && Date.now() < new Date(ev.data_inicio).getTime() - 12 * 3600e3) return { ...r, resultado: 'fora_do_dia', data_inicio: ev.data_inicio };
+    if (t.status === 'pago') { enfileirar('entrada', { evento: id, codigo }, 'Entrada de ' + (t.participante || 'participante')); return { ...r, resultado: 'liberado' }; }
+    if (t.status === 'utilizado') return { ...r, resultado: 'ja_utilizado' };
+    if (t.status === 'aguardando_pagamento') return { ...r, resultado: 'aguardando_pagamento' };
+    return { ...r, resultado: 'cancelado' };
+  }
+
   async function contadores() {
-    const todos = await q(sb.rpc('portaria_buscar', { p_evento: id, p_termo: '' }));
+    const todos = listaLocal();
     if (!vivo()) return;
     const dentro = todos.filter((t) => t.status === 'utilizado');
     $('#pt-stats').innerHTML = `<div class="stat"><b>${dentro.length}</b><span>Entradas</span></div>
@@ -502,7 +533,10 @@ async function leitor(id) {
       <div class="stat"><b>${todos.filter((t) => t.status === 'aguardando_pagamento' && !t.expirada).length}</b><span>Pagam na portaria</span></div>`;
   }
   async function saida(ingressoId, saiu) {
-    try { await q(sb.rpc('portaria_saida', { p_ingresso: ingressoId, p_saiu: saiu })); aviso(saiu ? 'Saída registrada.' : 'Retorno registrado.'); await atualizar(); } catch (err) { falha(err); }
+    try {
+      const x = await acaoOuFila(() => q(sb.rpc('portaria_saida', { p_ingresso: ingressoId, p_saiu: saiu })), 'saida', { evento: id, ingresso: ingressoId, saiu }, saiu ? 'Saída do campo' : 'Retorno ao campo');
+      aviso((saiu ? 'Saída registrada' : 'Retorno registrado') + (x.offline ? ' offline. Será enviado quando a conexão voltar.' : '.')); await atualizar();
+    } catch (err) { falha(err); }
   }
   async function validar(codigo) {
     codigo = codigo.trim();
@@ -511,11 +545,15 @@ async function leitor(id) {
     ocupado = true; ultimo = codigo; ultimoEm = Date.now();
     try {
       if (!UUID.test(codigo)) return mostrar('negado', 'QR inválido', ['Este código não é um ingresso do Campo de Batalha.']);
-      const r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo }));
+      let r = null;
+      if (OFF.online) { try { r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo })); } catch (err) { if (!ehFalhaDeRede(err)) throw err; marcarOffline(); } }
+      if (!r) r = validarLocal(codigo);
       const quem = r.cliente ? `<b>${esc(r.cliente)}</b>` : '';
       const comprador = r.comprador && r.comprador !== r.cliente ? `Comprado por ${esc(r.comprador)}` : '';
       const menor = r.menor ? `<span class="chip alerta">Menor de idade</span> Responsável: <b>${esc(r.responsavel || '')}</b>${r.parentesco ? ' (' + ({ pai: 'pai', mae: 'mãe', responsavel_legal: 'responsável legal' }[r.parentesco] || '') + ')' : ''}. Confira o documento do responsável e a autorização assinada.` : '';
-      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem, menor, comprador]);
+      const offTxt = r.offline ? '<span class="chip pendente-envio">Offline</span> Registrado neste aparelho: será enviado quando a conexão voltar.' : '';
+      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem, menor, comprador, offTxt]);
+      else if (r.resultado === 'fora_da_lista') mostrar('negado', 'Não está na lista deste aparelho', ['Sem conexão, só dá para conferir os ingressos baixados até a queda. Busque pelo nome ou faça a venda na hora.']);
       else if (r.resultado === 'fora_do_dia') mostrar('pendente', 'Ainda não é o dia do evento', [quem, 'A entrada só é registrada a partir de 12 horas antes do início (' + dataBR(r.data_inicio) + ').']);
       else if (r.resultado === 'ja_utilizado') {
         mostrar('negado', r.checkout_em ? 'Já saiu do campo' : 'Já utilizado', [quem, 'Este ingresso entrou em ' + dataBR(r.checkin_em) + '.', r.checkout_em ? 'Saída registrada em ' + dataBR(r.checkout_em) + '.' : ''],
@@ -525,7 +563,12 @@ async function leitor(id) {
         mostrar('pendente', 'Pagamento pendente', [quem, menor, comprador, `${pagto(r.forma_pagamento)} · ${brl(r.valor_centavos)}`],
           receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao Comando para confirmar o pagamento.</p>');
         $('#receber')?.addEventListener('click', async () => {
-          try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })); ultimo = ''; await validar(codigo); } catch (err) { falha(err); }
+          try {
+            const x = await acaoOuFila(() => q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })), 'receber', { evento: id, ingresso: r.ingresso_id }, 'Pagamento na portaria e entrada de ' + (r.cliente || 'participante'));
+            ultimo = '';
+            if (x.offline) { mostrar('liberado', 'Entrada liberada', [quem, menor, '<span class="chip pendente-envio">Offline</span> Pagamento e entrada guardados neste aparelho: serão enviados quando a conexão voltar.']); atualizar(); }
+            else await validar(codigo);
+          } catch (err) { falha(err); }
         });
       } else if (r.resultado === 'outro_evento') mostrar('negado', 'Outro evento', ['Este ingresso é de outro evento.']);
       else if (r.resultado === 'cancelado') mostrar('negado', 'Ingresso cancelado', [quem]);
@@ -538,20 +581,27 @@ async function leitor(id) {
   }
   async function buscar() {
     if (termoAtual === null) return;
-    const lista = await q(sb.rpc('portaria_buscar', { p_evento: id, p_termo: termoAtual }));
+    const termo = termoAtual.toLowerCase(), dig = termoAtual.replace(/\D/g, '');
+    const lista = listaLocal().filter((t) => !termo || (t.participante || '').toLowerCase().includes(termo) || (t.comprador || '').toLowerCase().includes(termo) || (dig.length > 2 && String(t.telefone || '').replace(/\D/g, '').includes(dig)));
     if (!vivo()) return;
     $('#pt-lista').innerHTML = lista.length ? lista.map((t) => {
       let acoes = '';
-      if (t.status === 'pago') acoes = `<button class="btn mini" type="button" data-pt-entrar="${t.codigo}">Registrar entrada</button>`;
+      if (t.avulso && t.pendente) acoes = '';
+      else if (t.status === 'pago') acoes = `<button class="btn mini" type="button" data-pt-entrar="${t.codigo}">Registrar entrada</button>`;
       else if (t.status === 'aguardando_pagamento') acoes = receber ? `<button class="btn mini" type="button" data-pt-receber="${t.id}" data-codigo="${t.codigo}">Recebi ${brl(t.valor_centavos)} e liberar</button>` : '<span class="vazio">Pagamento pendente: chame o Comando</span>';
       else if (t.status === 'utilizado') acoes = `<button class="btn sec mini" type="button" data-pt-saida="${t.id}" data-saiu="${t.checkout_em ? '0' : '1'}">${t.checkout_em ? 'Registrar retorno' : 'Registrar saída'}</button>`;
-      return `<div class="item-linha"><div><b>${esc(t.participante || '')}</b> ${t.expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(t.status)}${t.checkout_em ? ' <span class="chip cinza">Saiu</span>' : ''}
+      return `<div class="item-linha"><div><b>${esc(t.participante || '')}</b> ${t.expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(t.status)}${t.checkout_em ? ' <span class="chip cinza">Saiu</span>' : ''}${t.pendente ? ' <span class="chip pendente-envio">Não enviado</span>' : ''}
         <p class="vazio">${t.comprador && t.comprador !== t.participante ? 'Comprado por ' + esc(t.comprador) + ' · ' : ''}${esc(t.telefone || 'sem telefone')} · ${pagto(t.forma)} ${brl(t.valor_centavos)}${t.checkin_em ? ' · entrou ' + dataBR(t.checkin_em) : ''}</p></div>
         <div class="acoes">${acoes}<button class="btn sec mini" type="button" data-pt-emprestar="${t.id}" data-nome="${esc(t.participante || '')}">Emprestar equipamento</button></div></div>`;
     }).join('') : '<p class="vazio">Ninguém encontrado com esse nome ou telefone.</p>';
     $$('[data-pt-entrar]').forEach((b) => b.addEventListener('click', async () => { ultimo = ''; await validar(b.dataset.ptEntrar); painelRes.scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
     $$('[data-pt-receber]').forEach((b) => b.addEventListener('click', async () => {
-      try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.ptReceber })); ultimo = ''; await validar(b.dataset.codigo); painelRes.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) { falha(err); }
+      try {
+        const x = await acaoOuFila(() => q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.ptReceber })), 'receber', { evento: id, ingresso: b.dataset.ptReceber }, 'Pagamento na portaria e entrada');
+        ultimo = '';
+        if (x.offline) { mostrar('liberado', 'Entrada liberada', ['<span class="chip pendente-envio">Offline</span> Pagamento e entrada guardados neste aparelho.']); atualizar(); } else await validar(b.dataset.codigo);
+        painelRes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) { falha(err); }
     }));
     $$('[data-pt-saida]').forEach((b) => b.addEventListener('click', () => saida(b.dataset.ptSaida, b.dataset.saiu === '1')));
     $$('[data-pt-emprestar]').forEach((b) => b.addEventListener('click', () => {
@@ -603,12 +653,18 @@ async function leitor(id) {
     $('#pt-ocorrencias').innerHTML = lista.length ? '<h3>Registradas neste evento</h3>' + lista.map((o) => `<div class="item-linha"><div><span class="chip ${o.gravidade === 'grave' ? 'vermelho' : o.gravidade === 'media' ? 'alerta' : 'cinza'}">${GRAVIDADES[o.gravidade]}</span> <b>${TIPOS_OCORRENCIA[o.tipo]}</b> <span class="vazio">${dataBR(o.created_at)}</span>
       <p class="regras">${esc(o.descricao)}</p>${o.resolvida ? `<p><span class="chip ok">Resolvida</span> ${esc(o.resolucao || '')}</p>` : ''}</div></div>`).join('') : '';
   }
-  async function atualizar() { await Promise.all([contadores(), buscar()]); }
+  async function atualizar() { await baixar(); await Promise.all([contadores(), buscar()]); }
 
   $('#manual').addEventListener('submit', async (ev) => {
     ev.preventDefault(); ultimo = '';
     const v = $('#codigo-manual').value.trim();
     if (UUID.test(v)) return validar(v);
+    if (!OFF.online) {
+      const achados = listaLocal().filter((t) => t.codigo && t.codigo.startsWith(v.toLowerCase()));
+      if (v.replace(/-/g, '').length < 6) return mostrar('negado', 'Código incompleto', ['Digite ao menos 6 caracteres do código.']);
+      if (achados.length === 1) return validar(achados[0].codigo);
+      return mostrar('negado', achados.length ? 'Código repetido' : 'Não encontrado', [achados.length ? 'Mais de um ingresso começa assim. Digite mais caracteres.' : 'Nenhum ingresso da lista deste aparelho começa com esse código.']);
+    }
     try {
       const cod = await q(sb.rpc('portaria_por_codigo', { p_evento: id, p_inicio: v }));
       if (!cod) return mostrar('negado', 'Não encontrado', ['Nenhum ingresso deste evento começa com esse código. Confira ou busque pelo nome.']);
@@ -620,17 +676,27 @@ async function leitor(id) {
     ev.preventDefault();
     const botao = $('button', ev.target); botao.disabled = true;
     try {
-      const ing = await q(sb.rpc('portaria_venda_avulsa', { p_evento: id, p_nome: $('#av-nome').value, p_telefone: $('#av-tel').value || null, p_forma: $('#av-forma').value, p_termo_assinado: $('#av-termo').checked, p_lote: $('#av-lote')?.value || null }));
-      mostrar('liberado', 'Entrada liberada', [`<b>${esc(ing.participante_nome)}</b>`, `Venda na hora · ${pagto(ing.forma_pagamento)} ${brl(ing.valor_centavos)}`]);
+      const dados = { evento: id, nome: $('#av-nome').value.trim(), telefone: $('#av-tel').value || null, forma: $('#av-forma').value, lote: $('#av-lote')?.value || null,
+        valor: $('#av-lote') ? (lotesVenda.find((l) => l.id === $('#av-lote').value)?.preco_centavos ?? e.preco_centavos) : e.preco_centavos };
+      if (dados.nome.length < 3) throw new Error('Informe o nome completo do participante.');
+      if (!OFF.online && listaLocal().length >= (base.evento?.vagas || e.vagas)) throw new Error('Evento lotado: não há vaga para venda na hora.');
+      const x = await acaoOuFila(() => q(sb.rpc('portaria_venda_avulsa', { p_evento: id, p_nome: dados.nome, p_telefone: dados.telefone, p_forma: dados.forma, p_termo_assinado: $('#av-termo').checked, p_lote: dados.lote })), 'venda_avulsa', dados, 'Venda na hora para ' + dados.nome);
+      const ing = x.dado || { participante_nome: dados.nome, forma_pagamento: dados.forma, valor_centavos: dados.valor };
+      mostrar('liberado', 'Entrada liberada', [`<b>${esc(ing.participante_nome)}</b>`, `Venda na hora · ${pagto(ing.forma_pagamento)} ${brl(ing.valor_centavos)}`, x.offline ? '<span class="chip pendente-envio">Offline</span> Venda guardada neste aparelho: será enviada quando a conexão voltar.' : '']);
       ev.target.reset(); painelRes.scrollIntoView({ behavior: 'smooth', block: 'center' }); atualizar();
     } catch (err) { falha(err); }
     botao.disabled = false;
   });
   $('#pt-ocorrencia').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    try { await q(sb.rpc('registrar_ocorrencia', { p_evento: id, p_tipo: $('#oc-tipo').value, p_gravidade: $('#oc-grav').value, p_descricao: $('#oc-desc').value, p_envolvidos: $('#oc-env').value || null })); aviso('Ocorrência registrada.'); ev.target.reset(); ocorrencias(); } catch (err) { falha(err); }
+    try { const oc = { evento: id, tipo: $('#oc-tipo').value, gravidade: $('#oc-grav').value, descricao: $('#oc-desc').value, envolvidos: $('#oc-env').value || null };
+      const x = await acaoOuFila(() => q(sb.rpc('registrar_ocorrencia', { p_evento: id, p_tipo: oc.tipo, p_gravidade: oc.gravidade, p_descricao: oc.descricao, p_envolvidos: oc.envolvidos })), 'ocorrencia', oc, 'Ocorrência na portaria');
+      aviso(x.offline ? 'Ocorrência guardada neste aparelho. Será enviada quando a conexão voltar.' : 'Ocorrência registrada.'); ev.target.reset(); ocorrencias(); } catch (err) { falha(err); }
   });
-  contadores().catch(() => {}); equipamentos().catch(falha); ocorrencias().catch(() => {});
+  atualizar().catch(() => {});
+  equipamentos().catch((err) => { if (ehFalhaDeRede(err)) { const a = $('#pt-equip'); if (a) a.innerHTML = '<p class="vazio">Empréstimo de equipamentos precisa de conexão com o servidor.</p>'; } else falha(err); });
+  ocorrencias().catch(() => {});
+  const renovar = setInterval(() => { if (!vivo()) return clearInterval(renovar); if (OFF.online && !document.hidden) atualizar().catch(() => {}); }, 60000);
   try {
     const l = new Html5Qrcode('leitor');
     await l.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => validar(texto), () => {});

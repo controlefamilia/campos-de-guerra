@@ -111,8 +111,9 @@ function renderNav() {
   const link = (href, txt, extra = '') => `<a href="${href}" class="${extra}${AREA === 'site' && h === href ? ' ativo' : ''}"${AREA === 'site' && h === href ? ' aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
   if (!user) html = AREA === 'site' ? link('#/', 'Início', 'so-largo') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas', 'so-largo') + '<a class="nav-login" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
-  else html = link(elo('site', '#/'), 'Início') + link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
+  else html = '<span id="nuvem" class="nuvem"></span>' + link(elo('site', '#/'), 'Início', 'so-largo') + link(elo('site', '#/lojas'), 'Lojas', 'so-largo') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
+  atualizarNuvem();
   $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
   if (user && AREA === 'site') contarAvisos().catch(() => {});
   document.body.classList.toggle('sem-lateral', AREA !== 'site' && !user);

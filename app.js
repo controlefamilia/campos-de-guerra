@@ -60,7 +60,7 @@ function aviso(texto, erro = false) {
   clearTimeout(avisoTimer);
   avisoTimer = setTimeout(() => { el.innerHTML = ''; }, 5000);
 }
-const falha = (e) => aviso(e?.message || 'Algo deu errado. Tente de novo.', true);
+const falha = (e) => { if (typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(e)) { marcarOffline(); return aviso('Sem conexão com o servidor: esta ação precisa de internet. Portaria e jogo ao vivo continuam funcionando offline.', true); } aviso(e?.message || 'Algo deu errado. Tente de novo.', true); };
 // Executa uma chamada ao Supabase e lança o erro, se houver
 async function q(promessa) { const { data, error } = await promessa; if (error) throw error; return data; }
 const ir = (hash) => { if (location.hash === hash) rotear(); else location.hash = hash; };
@@ -75,6 +75,9 @@ async function carregarSessao() {
     ehColaborador = col.length > 0 || pm.length > 0;
     const fin = await q(sb.from('financeiro_permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
     ehFinanceiro = fin.length > 0;
+    // Sem conexão, usa o último cadastro guardado neste aparelho para manter o login funcionando
+    if (perfil) guardarCache('sessao:' + user.id, { perfil, ehColaborador, ehFinanceiro });
+    else { const c = lerCache('sessao:' + user.id); if (c) ({ perfil, ehColaborador, ehFinanceiro } = c); }
   }
   renderNav();
 }
@@ -1245,7 +1248,7 @@ async function rotear() {
     if (!m) continue;
     app.innerHTML = '<p class="carregando">Carregando…</p>';
     try { await fn(...m.slice(1)); }
-    catch (err) { if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>Não foi possível carregar</h2><p>${esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
+    catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, 0);
     return;
   }

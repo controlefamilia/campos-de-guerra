@@ -10,11 +10,13 @@ window.addEventListener('hashchange', pararJogo);
 async function jogoAoVivo(id) {
   if (!exigirLogin()) return;
   pararJogo();
-  const e = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, campo:campos(id, nome)').eq('id', id).maybeSingle());
-  const perms = e?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
+  const [e, perms] = await comCache('jogo-base:' + id, async () => {
+    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, campo:campos(id, nome)').eq('id', id).maybeSingle());
+    return [ev, ev?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: ev.campo.id })) : []];
+  });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
   if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste evento.');
-  const regra = (await q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle())) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  const regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
   let partidas = [], atual = null, registros = [], destaques = [], presentes = [];
   const TIPO_DESTAQUE = { jogo: 'Destaque do jogo', objetivo: 'Destaque em objetivos', fair_play: 'Destaque de fair play' };
 
@@ -23,13 +25,50 @@ async function jogoAoVivo(id) {
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
     <div id="jg-partidas"></div><div id="jg-painel"></div>`;
 
-  const carregar = async () => {
-    partidas = await q(sb.from('partidas').select('*').eq('evento_id', id).order('ordem'));
+  // Aplica por cima dos dados o que este aparelho fez sem internet e ainda não enviou
+  const segundosEm = (p, quando) => (p.iniciada_em ? Math.max(0, Math.floor((Math.min(new Date(p.encerrada_em || p.pausada_em || quando), new Date(quando)) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);
+  const aplicarFilaJogo = () => {
+    for (const op of lerFila().filter((o) => o.args?.evento === id && (o.tipo === 'jogo_controle' || o.tipo === 'jogo_registro'))) {
+      const p = partidas.find((x) => x.id === op.args.partida); if (!p) continue;
+      const q2 = op.quando;
+      if (op.tipo === 'jogo_controle') {
+        const a2 = op.args.acao; let tipo = null;
+        if (a2 === 'iniciar' && p.status === 'preparada') { Object.assign(p, { status: 'em_andamento', iniciada_em: q2 }); tipo = 'inicio'; }
+        else if (a2 === 'pausar' && p.status === 'em_andamento') { Object.assign(p, { status: 'pausada', pausada_em: q2 }); tipo = 'pausa'; }
+        else if (a2 === 'retomar' && p.status === 'pausada') { Object.assign(p, { status: 'em_andamento', segundos_pausados: (p.segundos_pausados || 0) + Math.max(0, Math.floor((new Date(q2) - new Date(p.pausada_em)) / 1000)), pausada_em: null }); tipo = 'retomada'; }
+        else if (a2 === 'encerrar' && (p.status === 'em_andamento' || p.status === 'pausada')) { Object.assign(p, { status: 'encerrada', encerrada_em: p.pausada_em || q2, pausada_em: null }); tipo = 'fim'; }
+        if (tipo && atual?.id === p.id) registros.unshift({ id: op.id, tipo, segundo: segundosEm(p, q2), em: q2, pendente: true, autor: { nome: perfil?.nome } });
+      } else if (atual?.id === p.id) {
+        const ac = (p.acoes || []).find((x) => x.chave === op.args.acao_chave);
+        registros.unshift({ id: op.id, tipo: op.args.tipo, faccao: op.args.faccao || null, acao_rotulo: ac?.rotulo, pontos: op.args.tipo === 'ponto' ? (ac?.pontos || 0) : 0, descricao: op.args.descricao, gravidade: op.args.tipo === 'ocorrencia' ? (op.args.gravidade || 'leve') : null,
+          foto_local: op.args.foto_local || null, segundo: segundosEm(p, q2), em: q2, pendente: true, registrado_por: user.id, autor: { nome: perfil?.nome } });
+      }
+    }
+    registros.sort((x, y) => String(y.em).localeCompare(String(x.em)));
+  };
+  const escolher = () => {
     if (atual) atual = partidas.find((p) => p.id === atual.id) || null;
     if (!atual) atual = partidas.find((p) => p.status === 'em_andamento' || p.status === 'pausada') || partidas[partidas.length - 1] || null;
-    registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
-    destaques = atual ? await q(sb.from('partida_destaques').select('id, tipo, motivo, ingresso_id').eq('partida_id', atual.id).eq('anulado', false)) : [];
-    if (conduz && !presentes.length) { try { presentes = await q(sb.from('ingressos').select('id, participante_nome').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome')); } catch { presentes = []; } }
+  };
+  const carregar = async () => {
+    const cache = lerCache('jogo:' + id) || { partidas: [], regs: {}, dest: {}, presentes: [] };
+    if (OFF.online) {
+      try {
+        partidas = await q(sb.from('partidas').select('*').eq('evento_id', id).order('ordem'));
+        escolher();
+        registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
+        destaques = atual ? await q(sb.from('partida_destaques').select('id, tipo, motivo, ingresso_id').eq('partida_id', atual.id).eq('anulado', false)) : [];
+        if (conduz && !presentes.length) { try { presentes = await q(sb.from('ingressos').select('id, participante_nome').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome')); } catch { presentes = []; } }
+        cache.partidas = partidas; if (atual) { cache.regs[atual.id] = registros; cache.dest[atual.id] = destaques; } cache.presentes = presentes;
+        guardarCache('jogo:' + id, cache);
+        partidas = JSON.parse(JSON.stringify(partidas)); escolher(); registros = [...registros];
+        aplicarFilaJogo(); return;
+      } catch (err) { if (!ehFalhaDeRede(err)) throw err; marcarOffline(); }
+    }
+    if (!cache.partidas.length) throw new Error('Sem conexão e sem dados deste jogo guardados neste aparelho. Abra o jogo ao vivo uma vez com internet para ele funcionar offline.');
+    partidas = JSON.parse(JSON.stringify(cache.partidas)); escolher();
+    registros = [...(cache.regs[atual?.id] || [])]; destaques = cache.dest[atual?.id] || []; presentes = cache.presentes || [];
+    aplicarFilaJogo();
   };
   const fotoUrl = async (path) => (await sb.storage.from('jogo').createSignedUrl(path, 600)).data?.signedUrl;
 
@@ -96,9 +135,9 @@ async function jogoAoVivo(id) {
           <div><b>${ROT_TIPO[r.tipo]}${r.tipo === 'ponto' ? `: ${esc(r.acao_rotulo || '')} (${r.pontos > 0 ? '+' : ''}${r.pontos})` : ''}${r.faccao ? ' · ' + esc(r.faccao) : ''}</b>
             ${r.gravidade ? ` <span class="chip ${r.gravidade === 'grave' ? 'vermelho' : r.gravidade === 'media' ? 'alerta' : 'cinza'}">${r.gravidade === 'media' ? 'média' : r.gravidade}</span>` : ''}${r.anulado ? ' <span class="chip cinza">Anulado</span>' : ''}
             ${r.descricao ? `<p>${esc(r.descricao)}</p>` : ''}
-            ${r.foto_path ? `<button class="btn sec mini" type="button" data-foto="${esc(r.foto_path)}">Ver foto</button>` : ''}
+            ${r.foto_path ? `<button class="btn sec mini" type="button" data-foto="${esc(r.foto_path)}">Ver foto</button>` : ''}${r.foto_local ? `<img class="jg-foto" src="${esc(r.foto_local)}" alt="Foto do registro">` : ''}${r.pendente ? ' <span class="chip pendente-envio">Não enviado</span>' : ''}
             <p class="vazio">${esc(r.autor?.nome || 'Equipe')} · ${dataBR(r.em)}</p></div>
-          ${!r.anulado && ['ponto', 'ocorrencia', 'nota'].includes(r.tipo) && (conduz || r.registrado_por === user.id) ? `<button class="btn sec mini" type="button" data-anular="${r.id}">Anular</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nada registrado ainda nesta partida.</p>'}</div>`;
+          ${!r.pendente && !r.anulado && ['ponto', 'ocorrencia', 'nota'].includes(r.tipo) && (conduz || r.registrado_por === user.id) ? `<button class="btn sec mini" type="button" data-anular="${r.id}">Anular</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nada registrado ainda nesta partida.</p>'}</div>`;
     let fotoEscolhida = null;
     const marcarFoto = (arq) => { fotoEscolhida = arq || null; $('#jr-foto-nome').textContent = arq ? `Foto anexada: ${arq.name || 'câmera'} (${Math.max(1, Math.round(arq.size / 1024))} KB)` : 'Nenhuma foto anexada.'; $('#jr-sem-foto').hidden = !arq; };
     ['#jr-camera', '#jr-galeria'].forEach((s) => $(s).addEventListener('change', (ev) => marcarFoto(ev.target.files[0])));
@@ -107,11 +146,11 @@ async function jogoAoVivo(id) {
     $$('[data-ctl]').forEach((b) => b.addEventListener('click', async () => {
       if (b.dataset.ctl === 'encerrar' && !b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Toque de novo para encerrar'; return; }
       b.disabled = true;
-      try { atual = await q(sb.rpc('partida_controle', { p_partida: p.id, p_acao: b.dataset.ctl })); await carregar(); desenhar(); } catch (err) { falha(err); b.disabled = false; }
+      try { await acaoOuFila(() => q(sb.rpc('partida_controle', { p_partida: p.id, p_acao: b.dataset.ctl })), 'jogo_controle', { evento: id, partida: p.id, acao: b.dataset.ctl }, `Cronômetro (${b.dataset.ctl}) · ${p.nome}`); await carregar(); desenhar(); } catch (err) { falha(err); b.disabled = false; }
     }));
     $$('[data-ponto]').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
-      try { await q(sb.rpc('partida_registrar', { p_partida: p.id, p_tipo: 'ponto', p_faccao: b.dataset.faccao, p_acao_chave: b.dataset.ponto })); await carregar(); desenharPainel(); } catch (err) { falha(err); b.disabled = false; }
+      try { await acaoOuFila(() => q(sb.rpc('partida_registrar', { p_partida: p.id, p_tipo: 'ponto', p_faccao: b.dataset.faccao, p_acao_chave: b.dataset.ponto })), 'jogo_registro', { evento: id, partida: p.id, tipo: 'ponto', faccao: b.dataset.faccao, acao_chave: b.dataset.ponto }, `Ponto ${b.dataset.faccao} · ${p.nome}`); await carregar(); desenharPainel(); } catch (err) { falha(err); b.disabled = false; }
     }));
     $$('[data-anular]').forEach((b) => b.addEventListener('click', async () => {
       if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return; }
@@ -133,6 +172,13 @@ async function jogoAoVivo(id) {
     $('#jg-reg').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const botao = $('button[type=submit]', ev.target); botao.disabled = true;
+      const reg = { evento: id, partida: p.id, tipo: $('#jr-tipo').value, faccao: $('#jr-fac').value || null, descricao: $('#jr-desc').value, gravidade: $('#jr-grav').value };
+      const guardarOffline = async () => {
+        if (fotoEscolhida) { const blob = await prepararImagem(fotoEscolhida, 1024, 'image/jpeg'); reg.foto_local = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(blob); }); }
+        enfileirar('jogo_registro', reg, `${reg.tipo === 'nota' ? 'Anotação' : 'Ocorrência'} · ${p.nome}`);
+        aviso('Guardado neste aparelho. Será enviado quando a conexão voltar.'); await carregar(); desenharPainel();
+      };
+      if (!OFF.online) { try { await guardarOffline(); } catch (err) { falha(err); botao.disabled = false; } return; }
       try {
         let foto = null; const arq = fotoEscolhida;
         if (arq) {
@@ -143,7 +189,10 @@ async function jogoAoVivo(id) {
         }
         await q(sb.rpc('partida_registrar', { p_partida: p.id, p_tipo: $('#jr-tipo').value, p_faccao: $('#jr-fac').value || null, p_descricao: $('#jr-desc').value, p_gravidade: $('#jr-grav').value, p_foto: foto }));
         aviso('Registrado.'); await carregar(); desenharPainel();
-      } catch (err) { falha(err); botao.disabled = false; }
+      } catch (err) {
+        if (ehFalhaDeRede(err)) { marcarOffline(); try { await guardarOffline(); } catch (e2) { falha(e2); botao.disabled = false; } return; }
+        falha(err); botao.disabled = false;
+      }
     });
     tique();
   };
