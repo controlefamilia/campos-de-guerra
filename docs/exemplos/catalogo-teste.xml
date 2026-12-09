@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+<channel>
+<title>Loja Teste Airsoft</title>
+<link>https://exemplo.test</link>
+<description>Catálogo de exemplo para testar a vitrine</description>
+<item><g:id>AEG-001</g:id><g:title>Fuzil AEG M4 Carbine</g:title><g:description><![CDATA[Réplica elétrica com 400 FPS & bateria inclusa]]></g:description><g:link>https://exemplo.test/m4</g:link><g:image_link>https://exemplo.test/m4.jpg</g:image_link><g:price>1.899,90 BRL</g:price><g:sale_price>1.699,90 BRL</g:sale_price><g:availability>in stock</g:availability><g:product_type>Réplicas &gt; AEG</g:product_type></item>
+<item><g:id>BB-025</g:id><g:title>BBs 0,25 g (4000 un.)</g:title><g:link>https://exemplo.test/bb025</g:link><g:image_link>https://exemplo.test/bb.jpg</g:image_link><g:price>89.90 BRL</g:price><g:availability>in stock</g:availability><g:product_type>Munição</g:product_type></item>
+<item><g:id>OCL-01</g:id><g:title>Óculos de proteção balístico</g:title><g:link>https://exemplo.test/oculos</g:link><g:price>149,00 BRL</g:price><g:availability>out of stock</g:availability><g:product_type>Proteção</g:product_type></item>
+<item><g:id>SEM-LINK</g:id><g:title>Produto com link inseguro</g:title><g:link>http://exemplo.test/inseguro</g:link><g:price>10.00 BRL</g:price></item>
+<item><g:id>MSK-02</g:id><g:title>Máscara tática de tela</g:title><g:link>https://exemplo.test/mascara</g:link><g:price>119.90 BRL</g:price><g:product_type>Proteção</g:product_type></item>
+<item><g:id>CNT-03</g:id><g:title>Colete porta-placas</g:title><g:link>https://exemplo.test/colete</g:link><g:price>399.00 BRL</g:price><g:product_type>Equipamento</g:product_type></item>
+<item><g:id>LUV-04</g:id><g:title>Luva tática meio dedo</g:title><g:link>https://exemplo.test/luva</g:link><g:price>79.90 BRL</g:price><g:product_type>Equipamento</g:product_type></item>
+<item><g:id>AEG-001</g:id><g:title>Item repetido (deve ser ignorado)</g:title><g:link>https://exemplo.test/repetido</g:link><g:price>1.00 BRL</g:price></item>
+</channel>
+</rss>
