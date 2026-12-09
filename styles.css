@@ -476,3 +476,9 @@ main > .legal, main > article { max-width: 72ch; }
   .agenda-lista, .campos-grade { grid-template-columns: 1fr; }
   .ingresso .qr { margin: 0 auto; }
 }
+
+/* Funções de colaborador */
+.funcoes-colab { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+button.funcao-colab { text-align: left; cursor: pointer; font: inherit; color: inherit; transition: border-color .18s, transform .18s; }
+button.funcao-colab:hover { border-color: var(--caqui); transform: translateY(-2px); }
+button.funcao-colab.ativa { border-color: var(--caqui); box-shadow: inset 0 3px 0 var(--caqui); }

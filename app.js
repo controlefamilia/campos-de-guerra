@@ -1128,9 +1128,17 @@ async function usuarioPermissoes(id) {
   if (cs.length) await abrir(); else $('#up-editor').innerHTML = '<p class="vazio">Nenhum campo cadastrado.</p>';
 }
 
-// Gerente com "equipe.gerenciar": colaboradores do campo e o que cada um pode fazer
+// Funções de colaborador: cada uma é um pacote pronto de permissões, que o Comando aplica e ainda pode ajustar
+const FUNCOES_COLAB = {
+  portaria: { nome: 'Portaria', resumo: 'Lê o QR Code, registra entrada e saída, confirma pagamento e cuida do aluguel de equipamentos.', chaves: ['ingressos.ver', 'ingressos.confirmar_pagamento', 'portaria.ler_qr', 'estoque.gerenciar'] },
+  arbitro: { nome: 'Árbitro de campo', resumo: 'Conduz o jogo: inicia, pausa e encerra, registra pontuação e ocorrências e lança a súmula.', chaves: ['ingressos.ver', 'jogo.conduzir', 'jogo.registrar', 'ocorrencias.gerenciar', 'resultados.lancar'] },
+  suporte: { nome: 'Suporte de campo', resumo: 'Apoia o jogo em campo: registra acontecimentos e ocorrências com foto em tempo real.', chaves: ['jogo.registrar'] },
+};
+
+// Comando com "equipe.gerenciar": colaboradores do campo e o que cada um pode fazer
 async function equipeDoCampo(campoId, minhas) {
   const alvo = $('#equipe-campo');
+  const funcoes = new Map((await q(sb.from('colaborador_funcoes').select('user_id, funcao').eq('campo_id', campoId))).map((f) => [f.user_id, f.funcao]));
   const linhas = await q(sb.from('permissoes').select('user_id, chave, user:profiles!permissoes_user_id_fkey(nome, email)').eq('campo_id', campoId));
   const pessoas = new Map();
   linhas.forEach((l) => { const p = pessoas.get(l.user_id) || { id: l.user_id, nome: l.user?.nome, email: l.user?.email, chaves: [] }; p.chaves.push(l.chave); pessoas.set(l.user_id, p); });
@@ -1138,13 +1146,31 @@ async function equipeDoCampo(campoId, minhas) {
   const permitidas = ehAdmin() ? null : minhas.filter((k) => k !== 'equipe.gerenciar');
   alvo.innerHTML = `<p class="vazio">${ehAdmin() ? 'Você define as permissões dos Comandos. O Comando define as dos colaboradores dele.' : 'Você define o que cada colaborador pode fazer neste campo, dentro do que foi liberado para você.'}</p>
     ${lista.length ? `<div class="tabela-box"><table><tbody>${lista.map((p) => { const gerente = p.chaves.includes('equipe.gerenciar'); return `<tr><td>${esc(p.nome || '')}<br>${esc(p.email || '')}</td>
-      <td>${gerente ? '<span class="chip">Comando</span>' : '<span class="chip cinza">Colaborador</span>'} ${p.chaves.length} permissões</td>
+      <td>${gerente ? '<span class="chip">Comando</span>' : `<span class="chip ${funcoes.has(p.id) ? 'ok' : 'cinza'}">${funcoes.has(p.id) ? FUNCOES_COLAB[funcoes.get(p.id)].nome : 'Colaborador sem função'}</span>`} ${p.chaves.length} permissões</td>
       <td>${ehAdmin() || !gerente ? `<button class="btn sec mini" type="button" data-eq-editar="${p.id}">Editar permissões</button>` : '<span class="vazio">Definido pelo Admin Master</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Ninguém além de você tem acesso a este campo.</p>'}
     <form id="eq-add" class="campos-form"><label>E-mail da pessoa (já cadastrada no site)<input type="email" id="eq-email" required></label><button class="btn sec" type="submit">Adicionar à equipe</button></form>
     <div id="eq-editor"></div>`;
   const abrir = (uid, nome) => {
-    $('#eq-editor').innerHTML = `<h3>Permissões de ${esc(nome || 'colaborador')}</h3><div id="eq-caixas"></div>`;
+    const ehComando = (pessoas.get(uid)?.chaves || []).includes('equipe.gerenciar');
+    $('#eq-editor').innerHTML = `<h3>Permissões de ${esc(nome || 'colaborador')}</h3>
+      ${ehComando ? '' : `<div class="funcoes-colab"><p class="rotulo">// Função no campo</p><div class="grade">${Object.entries(FUNCOES_COLAB).map(([k, f]) => `<button type="button" class="cartao funcao-colab${funcoes.get(uid) === k ? ' ativa' : ''}" data-funcao="${k}" aria-pressed="${funcoes.get(uid) === k}"><h3>${f.nome}</h3><span class="vazio">${f.resumo}</span></button>`).join('')}</div>
+        <p class="vazio">Escolher uma função marca as permissões dela de uma vez. Depois você ainda pode ajustar uma a uma abaixo.</p></div>`}
+      <div id="eq-caixas"></div>`;
     editorPermissoes($('#eq-caixas'), uid, campoId, permitidas, () => equipeDoCampo(campoId, minhas));
+    $$('[data-funcao]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.funcao, alvoChaves = FUNCOES_COLAB[k].chaves.filter((c) => !permitidas || permitidas.includes(c));
+      const faltou = FUNCOES_COLAB[k].chaves.filter((c) => !alvoChaves.includes(c));
+      try {
+        const atuais = (await q(sb.from('permissoes').select('chave').eq('campo_id', campoId).eq('user_id', uid))).map((x) => x.chave);
+        const tirar = atuais.filter((c) => !alvoChaves.includes(c) && c !== 'equipe.gerenciar' && (!permitidas || permitidas.includes(c)));
+        const por = alvoChaves.filter((c) => !atuais.includes(c));
+        if (tirar.length) await q(sb.from('permissoes').delete().eq('campo_id', campoId).eq('user_id', uid).in('chave', tirar));
+        if (por.length) await q(sb.from('permissoes').insert(por.map((chave) => ({ user_id: uid, campo_id: campoId, chave }))));
+        await q(sb.from('colaborador_funcoes').upsert({ user_id: uid, campo_id: campoId, funcao: k }));
+        aviso(`${FUNCOES_COLAB[k].nome} definida.${faltou.length ? ' Algumas permissões desta função não foram liberadas para você, então ficaram de fora.' : ''}`, !!faltou.length);
+        await equipeDoCampo(campoId, minhas);
+      } catch (e) { falha(e); }
+    }));
     $('#eq-editor').scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   $$('[data-eq-editar]').forEach((b) => b.addEventListener('click', () => { const p = pessoas.get(b.dataset.eqEditar); abrir(p.id, p.nome || p.email); }));
