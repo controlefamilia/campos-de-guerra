@@ -654,3 +654,5 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 .barra-envio span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--verde-claro), var(--caqui)); transition: width .25s ease; }
 .md-lista { margin: .3rem 0 .6rem 1.1rem; font-size: .85rem; } .md-lista li { margin: .2rem 0; }
 .chip.pendente-envio { background: rgba(217, 184, 102, .15); color: var(--alerta); }
+
+.faixa-teste { position: sticky; top: 0; z-index: 10000; background: #b8860b; color: #111; font-weight: 700; font-size: 12px; letter-spacing: .04em; text-align: center; padding: 4px 8px; }

@@ -1,12 +1,13 @@
 // Cloudflare Pages Function. Páginas indexáveis: /evento/<id>, /campo/<id>, /operador/<nickname>, /unidade/<id>, /sitemap.xml e /robots.txt.
 // As rotas em que ela roda estão em _routes.json; o resto do site é servido direto, sem passar por aqui.
 // Entrega o mesmo site, mas já com título, descrição, dados estruturados e um resumo em HTML para buscadores e pré-visualizações de link.
-const SB = 'https://cfofwpyaeotdecbractt.supabase.co';
-const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
+const OFICIAL = { SB: 'https://cfofwpyaeotdecbractt.supabase.co', KEY: 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1' };
+const TESTE = { SB: 'https://oqtxyetuuptpgdmkhemk.supabase.co', KEY: 'sb_publishable_lI9sP0L47P_y-2lz1ApxAQ_5suYibpk' };
+let SB = OFICIAL.SB, KEY = OFICIAL.KEY;
 // Mesmos cabeçalhos de segurança do arquivo _headers (que não vale para respostas geradas aqui)
 const SEGURANCA = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()', 'strict-transport-security': 'max-age=31536000; includeSubDomains',
-  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cfofwpyaeotdecbractt.supabase.co https://images.unsplash.com; connect-src 'self' https://cfofwpyaeotdecbractt.supabase.co wss://cfofwpyaeotdecbractt.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cfofwpyaeotdecbractt.supabase.co https://oqtxyetuuptpgdmkhemk.supabase.co https://images.unsplash.com; connect-src 'self' https://cfofwpyaeotdecbractt.supabase.co https://oqtxyetuuptpgdmkhemk.supabase.co wss://cfofwpyaeotdecbractt.supabase.co wss://oqtxyetuuptpgdmkhemk.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (caminho, corpo) => {
@@ -68,6 +69,7 @@ async function sitemap(origem) {
 }
 
 export async function onRequest(context) {
+  ({ SB, KEY } = /^teste\./.test(new URL(context.request.url).hostname) ? TESTE : OFICIAL);
   const url = new URL(context.request.url);
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
   if (url.pathname === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });

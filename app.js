@@ -1,6 +1,9 @@
 /* Airsoft Base Brasil — site de ingressos de airsoft. Dados e login: Supabase. */
-const SUPABASE_URL = 'https://cfofwpyaeotdecbractt.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1'; // chave pública; o acesso é controlado pelas regras do banco
+// O endereço de teste (teste.campo-de-batalha.pages.dev) usa o banco de teste; os demais, o banco oficial.
+const AMBIENTE_TESTE = /^teste\./.test(location.hostname);
+const SUPABASE_URL = AMBIENTE_TESTE ? 'https://oqtxyetuuptpgdmkhemk.supabase.co' : 'https://cfofwpyaeotdecbractt.supabase.co';
+const SUPABASE_KEY = AMBIENTE_TESTE ? 'sb_publishable_lI9sP0L47P_y-2lz1ApxAQ_5suYibpk' : 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1'; // chaves públicas; o acesso é controlado pelas regras do banco
+if (AMBIENTE_TESTE) { document.title = 'TESTE · ' + document.title; document.body.insertAdjacentHTML('afterbegin', '<div class="faixa-teste">AMBIENTE DE TESTE · dados de teste, não use para vendas reais</div>'); }
 const RECUPERANDO = /type=recovery/.test(location.hash); // voltou do link de "esqueci minha senha"
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
