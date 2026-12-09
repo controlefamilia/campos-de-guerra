@@ -126,8 +126,8 @@ async function inicio() {
       </div>
     </section>
     <div class="duas">
-      <a class="banner-acao" href="#/campos"${capa(fotoCampo)}><span class="chip">Página 2</span><h2>Campos</h2><p>${listaCampos.length} ${listaCampos.length === 1 ? 'campo cadastrado' : 'campos cadastrados'}. Veja estrutura, como chegar, calendário e avaliações de quem jogou.</p><span class="btn">Explorar campos</span></a>
-      <a class="banner-acao" href="#/eventos"${capa(fotoEvento ? (fotoEvento.banner_path || fotoEvento.campo_banner_path) : null)}><span class="chip">Página 3</span><h2>Eventos</h2><p>Busque por cidade, modalidade, data e preço, e reserve a sua vaga em poucos toques.</p><span class="btn">Ver agenda de eventos</span></a>
+      <a class="banner-acao" href="#/campos"${capa(fotoCampo)}><h2>Campos</h2><p>${listaCampos.length} ${listaCampos.length === 1 ? 'campo cadastrado' : 'campos cadastrados'}. Veja estrutura, como chegar, calendário e avaliações de quem jogou.</p><span class="btn">Explorar campos</span></a>
+      <a class="banner-acao" href="#/eventos"${capa(fotoEvento ? (fotoEvento.banner_path || fotoEvento.campo_banner_path) : null)}><h2>Eventos</h2><p>Busque por cidade, modalidade, data e preço, e reserve a sua vaga em poucos toques.</p><span class="btn">Ver agenda de eventos</span></a>
     </div>
     <h2>O que o jogador encontra aqui</h2>
     <div class="grade recursos">
