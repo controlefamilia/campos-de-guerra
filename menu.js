@@ -41,7 +41,7 @@ function menusLaterais() {
     { ic: 'evento', rot: 'Eventos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
-      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }] }] : []),
+      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
   ] }];
   if (!user) return menus;
@@ -57,7 +57,7 @@ function menusLaterais() {
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
     { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
     { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
-    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }] },
+    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },
     { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }] },
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },

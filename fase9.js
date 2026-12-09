@@ -274,3 +274,100 @@ async function anuncios() {
   window.addEventListener('load', () => setTimeout(tentar, 1500));
   window.addEventListener('hashchange', () => setTimeout(tentar, 1200));
 })();
+
+/* ---------------- Loja de pontos (dentro de Benefícios, só para operador cadastrado) ---------------- */
+const milhar = (n) => Number(n || 0).toLocaleString('pt-BR');
+const STATUS_RESGATE = { solicitado: ['Solicitada', 'alerta'], separado: ['Separada para entrega', ''], entregue: ['Entregue', 'ok'], cancelado: ['Cancelada', 'cinza'] };
+const MOTIVO_PONTOS = { jogo: 'Jogo', destaque: 'Destaque da partida', bonus: 'Bônus', resgate: 'Troca', devolucao: 'Devolução de troca', ajuste: 'Ajuste' };
+
+async function lojaDePontos() {
+  const alvo = $('#loja-pontos'); if (!alvo || !user) return;
+  const [saldo, premios, resgates, extrato, regras] = await Promise.all([
+    q(sb.rpc('meu_saldo_pontos')), q(sb.from('premios').select('*, parceiro:parceiros(nome)').eq('ativo', true).order('destaque', { ascending: false }).order('pontos')),
+    q(sb.from('resgates_pontos').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30)),
+    q(sb.from('pontos_extrato').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40)),
+    q(sb.from('pontos_regras').select('*').eq('id', 1).maybeSingle()),
+  ]);
+  if (!$('#loja-pontos')) return;
+  const proximo = premios.filter((p) => p.estoque > 0 && p.pontos > saldo).sort((a, b) => a.pontos - b.pontos)[0];
+  const cats = [...new Set(premios.map((p) => p.categoria).filter(Boolean))].sort();
+  const cartao = (p) => { const falta = p.pontos - saldo, pode = falta <= 0 && p.estoque > 0, pct = Math.max(0, Math.min(100, Math.round((saldo / p.pontos) * 100)));
+    return `<article class="premio${p.destaque ? ' destaque' : ''}" data-cat="${esc(p.categoria || '')}">
+      <div class="premio-topo">${ic('beneficio')}${p.destaque ? '<span class="chip">Destaque</span>' : ''}${p.estoque <= 0 ? '<span class="chip cinza">Esgotado</span>' : p.estoque <= 3 ? `<span class="chip alerta">Restam ${p.estoque}</span>` : ''}</div>
+      <h3>${esc(p.nome)}</h3>${p.parceiro?.nome ? `<p class="vazio">Oferecido por ${esc(p.parceiro.nome)}</p>` : ''}${p.descricao ? `<p class="premio-desc">${esc(p.descricao)}</p>` : ''}
+      <b class="premio-pontos">${milhar(p.pontos)} <span>pontos</span></b>
+      <div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Quanto você já tem para este produto"><i style="width:${pct}%"></i></div>
+      ${pode ? `<button class="btn" type="button" data-trocar="${p.id}" data-nome="${esc(p.nome)}" data-pontos="${p.pontos}">Trocar pontos</button>` : `<p class="vazio">${p.estoque <= 0 ? 'Sem estoque no momento.' : `Faltam ${milhar(falta)} pontos.`}</p>`}</article>`; };
+  alvo.innerHTML = `<section class="caixa saldo-pontos"><div><p class="rotulo">// Seu saldo</p><b class="saldo-numero">${milhar(saldo)}</b><span class="saldo-rotulo">pontos para trocar</span></div>
+      <div class="saldo-lado"><p>${proximo ? `Faltam <b>${milhar(proximo.pontos - saldo)}</b> pontos para <b>${esc(proximo.nome)}</b>.` : premios.length ? 'Você já pode trocar por qualquer produto disponível.' : 'Os produtos aparecem aqui assim que entrarem no catálogo.'}</p>
+        <p class="vazio">${regras ? `Cada jogo com presença vale ${milhar(regras.presenca)} pontos. Vitória soma ${milhar(regras.vitoria)}, cada objetivo ${milhar(regras.objetivo)}, fair play ${milhar(regras.fair_play)} e destaque da partida ${milhar(regras.destaque)}.` : ''} Pontos não são dinheiro: servem só para trocar por produtos.</p></div></section>
+    <div class="linha"><div><p class="rotulo">// Catálogo</p><h2>Troque seus pontos</h2></div>${cats.length > 1 ? `<label class="inline">Categoria <select id="lp-cat"><option value="">Todas</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}</div>
+    ${premios.length ? `<div class="premios-grade">${premios.map(cartao).join('')}</div>` : '<div class="caixa"><p class="vazio">Nenhum produto no catálogo ainda. Continue jogando: os pontos ficam guardados.</p></div>'}
+    <div class="duas"><div class="caixa"><h2>Minhas trocas</h2>${resgates.length ? resgates.map((r) => `<div class="item-linha"><div><b>${esc(r.premio_nome)}</b><p class="vazio">${milhar(r.pontos)} pontos · ${dataBR(r.created_at)}${r.observacao ? ' · ' + esc(r.observacao) : ''}</p></div><span class="chip ${STATUS_RESGATE[r.status][1]}">${STATUS_RESGATE[r.status][0]}</span></div>`).join('') : '<p class="vazio">Você ainda não trocou pontos.</p>'}</div>
+      <div class="caixa"><h2>Extrato de pontos</h2>${extrato.length ? extrato.map((x) => `<div class="item-linha"><div><b>${MOTIVO_PONTOS[x.motivo]}</b><p class="vazio">${esc(x.descricao || '')} · ${dataBR(x.created_at)}</p></div><span class="${x.pontos > 0 ? 'valor-pos' : 'valor-neg'}">${x.pontos > 0 ? '+' : ''}${milhar(x.pontos)}</span></div>`).join('') : '<p class="vazio">Seus pontos aparecem aqui depois do primeiro jogo com resultado publicado.</p>'}</div></div>`;
+  $('#lp-cat')?.addEventListener('change', () => $$('.premio').forEach((el) => { el.hidden = !!$('#lp-cat').value && el.dataset.cat !== $('#lp-cat').value; }));
+  $$('[data-trocar]').forEach((b) => b.addEventListener('click', async () => {
+    if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = `Confirmar: usar ${milhar(b.dataset.pontos)} pontos`; return; }
+    b.disabled = true;
+    try { await q(sb.rpc('resgatar_premio', { p_premio: b.dataset.trocar })); aviso(`Troca pedida: ${b.dataset.nome}. Acompanhe em Minhas trocas.`); lojaDePontos(); } catch (e) { falha(e); b.disabled = false; }
+  }));
+}
+
+// Admin Master: regras de pontuação, catálogo, trocas e lançamentos manuais
+async function pontosAdmin() {
+  if (!exigirLogin()) return;
+  if (!ehAdmin()) return negado('Esta área é só do Admin Master.');
+  const [regras, premios, resgates, parceiros, circ, evs] = await Promise.all([
+    q(sb.from('pontos_regras').select('*').eq('id', 1).maybeSingle()), q(sb.from('premios').select('*, parceiro:parceiros(nome)').order('created_at', { ascending: false })),
+    q(sb.from('resgates_pontos').select('*, pessoa:profiles!resgates_pontos_user_id_fkey(nome, nickname, email, telefone)').order('created_at', { ascending: false }).limit(100)),
+    q(sb.from('parceiros').select('id, nome').order('nome')), q(sb.from('pontos_extrato').select('pontos')),
+    q(sb.from('eventos').select('id, titulo, data_inicio').in('resultado_status', ['publicado', 'retificado']).order('data_inicio', { ascending: false }).limit(40)),
+  ]);
+  const emCirculacao = circ.reduce((t, x) => t + x.pontos, 0), ppr = regras.pontos_por_real;
+  const estoqueValor = premios.filter((p) => p.ativo).reduce((t, p) => t + p.valor_centavos * p.estoque, 0), pendentes = resgates.filter((r) => r.status === 'solicitado' || r.status === 'separado').length;
+  const REGRAS = [['presenca', 'Presença no jogo'], ['vitoria', 'Cada vitória'], ['objetivo', 'Cada objetivo'], ['objetivos_max', 'Máximo de objetivos por jogo'], ['fair_play', 'Fair play'], ['destaque', 'Destaque da partida'], ['pontos_por_real', 'Pontos para cada R$ 1 do produto']];
+  const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Pontos e loja de trocas</h1>
+    <p class="sub">Os operadores juntam pontos jogando e trocam por produtos. Não há dinheiro nem sorteio: toda troca é garantida enquanto houver estoque.</p>
+    <div class="stats">${stat(milhar(emCirculacao), 'Pontos em circulação')}${stat(brl(Math.round((emCirculacao / ppr) * 100)), 'Equivalem em produtos')}${stat(brl(estoqueValor), 'Valor do estoque no catálogo')}${stat(pendentes, 'Trocas aguardando entrega')}</div>
+    ${emCirculacao / ppr * 100 > estoqueValor && emCirculacao > 0 ? '<p><span class="chip alerta">Atenção</span> Os pontos em circulação valem mais do que o estoque do catálogo. Reforce o estoque ou reveja as regras.</p>' : ''}
+    <div class="caixa"><h2>Regras de pontuação</h2><form id="pr-form"><div class="campos-form">${REGRAS.map(([k, r]) => `<label>${r}<input type="number" min="${k === 'pontos_por_real' ? 1 : 0}" data-regra="${k}" value="${regras[k]}" required></label>`).join('')}</div>
+      <button class="btn sec" type="submit">Salvar regras</button></form><p class="vazio">Os pontos entram sozinhos quando o resultado do evento é publicado. Mudanças valem para os próximos jogos; o que já foi creditado não muda.</p></div>
+    <div class="caixa busca"><h2>Novo produto</h2><form id="pm-form"><div class="campos-form">
+      <label>Nome do produto<input id="pm-nome" required maxlength="100" placeholder="Ex.: Magazine mid-cap 120 BBs"></label>
+      <label>Categoria<input id="pm-cat" maxlength="40" placeholder="Ex.: Réplicas, Magazines, Coletes"></label>
+      <label>Oferecido por<select id="pm-parc"><option value="">Campo de Batalha</option>${parceiros.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></label>
+      <label>Valor do produto (R$)<input type="number" id="pm-valor" min="0" step="0.01" required value="0"></label>
+      <label>Custo em pontos<input type="number" id="pm-pontos" min="1" required value="${ppr}"></label>
+      <label>Estoque<input type="number" id="pm-estoque" min="0" required value="1"></label></div>
+      <label>Descrição (opcional)<input id="pm-desc" maxlength="600"></label>
+      <label class="inline"><input type="checkbox" id="pm-dest"> Mostrar como destaque</label>
+      <button class="btn" type="submit">Adicionar ao catálogo</button></form>
+      <p class="vazio">Ao digitar o valor, o custo sugerido é o valor vezes ${milhar(ppr)}. Você pode ajustar à mão.</p></div>
+    <div class="caixa"><div class="linha"><h2>Catálogo</h2><span class="vazio">${premios.length} ${premios.length === 1 ? 'produto' : 'produtos'}</span></div>
+      ${premios.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Valor</th><th>Pontos</th><th>Estoque</th><th>Situação</th><th></th></tr></thead><tbody>${premios.map((p) => `<tr><td><b>${esc(p.nome)}</b><br><span class="vazio">${esc(p.categoria || 'Sem categoria')} · ${esc(p.parceiro?.nome || 'Campo de Batalha')}</span></td><td>${brl(p.valor_centavos)}</td><td>${milhar(p.pontos)}</td>
+        <td><input type="number" min="0" value="${p.estoque}" data-pm-estoque="${p.id}" aria-label="Estoque de ${esc(p.nome)}" style="width:86px"></td><td>${p.ativo ? '<span class="chip ok">No catálogo</span>' : '<span class="chip cinza">Fora do catálogo</span>'}</td>
+        <td><button class="btn sec mini" type="button" data-pm-alternar="${p.id}" data-ativo="${p.ativo}">${p.ativo ? 'Tirar' : 'Recolocar'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum produto cadastrado.</p>'}</div>
+    <div class="caixa"><h2>Trocas pedidas</h2>${resgates.length ? `<div class="tabela-box"><table><thead><tr><th>Operador</th><th>Produto</th><th>Pontos</th><th>Pedido em</th><th>Situação</th></tr></thead><tbody>${resgates.map((r) => `<tr><td><b>${esc(r.pessoa?.nickname || r.pessoa?.nome || '')}</b><br><span class="vazio">${esc(r.pessoa?.email || '')}${r.pessoa?.telefone ? ' · ' + esc(r.pessoa.telefone) : ''}</span></td><td>${esc(r.premio_nome)}</td><td>${milhar(r.pontos)}</td><td>${dataBR(r.created_at)}</td>
+        <td>${r.status === 'cancelado' ? '<span class="chip cinza">Cancelada</span>' : `<select data-rg-status="${r.id}" aria-label="Situação da troca">${Object.entries(STATUS_RESGATE).map(([k, v]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>
+        <p class="vazio">Cancelar uma troca devolve os pontos ao operador e o item ao estoque.</p>` : '<p class="vazio">Nenhuma troca pedida ainda.</p>'}</div>
+    <div class="duas"><div class="caixa"><h2>Lançar bônus ou ajuste</h2><form id="pl-form" class="campos-form">
+        <label>Nickname do operador<input id="pl-nick" required maxlength="20"></label><label>Pontos (negativo para retirar)<input type="number" id="pl-pontos" required></label>
+        <label>Motivo<input id="pl-desc" required maxlength="200" placeholder="Ex.: 1º lugar em XP no trimestre"></label><button class="btn sec" type="submit">Lançar</button></form>
+        <p class="vazio">Use para os bônus de trimestre e de temporada. Todo lançamento fica no extrato do operador.</p></div>
+      <div class="caixa"><h2>Apurar um evento de novo</h2>${evs.length ? `<form id="pa-form" class="campos-form"><label>Evento com resultado publicado<select id="pa-ev">${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)} · ${dataBR(e.data_inicio)}</option>`).join('')}</select></label><button class="btn sec" type="submit">Apurar pontos</button></form>` : '<p class="vazio">Nenhum evento com resultado publicado.</p>'}
+        <p class="vazio">Só é preciso se algo foi corrigido depois da publicação. Rodar de novo não duplica pontos.</p></div></div>`;
+  $('#pm-valor').addEventListener('input', () => { $('#pm-pontos').value = Math.max(1, Math.round(parseFloat($('#pm-valor').value || '0') * ppr)); });
+  $('#pr-form').addEventListener('submit', async (ev) => { ev.preventDefault();
+    try { await q(sb.from('pontos_regras').update({ ...Object.fromEntries($$('[data-regra]').map((i) => [i.dataset.regra, +i.value])), updated_at: new Date().toISOString() }).eq('id', 1)); aviso('Regras salvas.'); pontosAdmin(); } catch (e) { falha(e); } });
+  $('#pm-form').addEventListener('submit', async (ev) => { ev.preventDefault();
+    try { await q(sb.from('premios').insert({ nome: $('#pm-nome').value.trim(), categoria: $('#pm-cat').value.trim() || null, parceiro_id: $('#pm-parc').value || null, valor_centavos: Math.round(parseFloat($('#pm-valor').value || '0') * 100), pontos: +$('#pm-pontos').value, estoque: +$('#pm-estoque').value, descricao: $('#pm-desc').value.trim() || null, destaque: $('#pm-dest').checked }));
+      aviso('Produto adicionado.'); pontosAdmin(); } catch (e) { falha(e); } });
+  $$('[data-pm-estoque]').forEach((i) => i.addEventListener('change', async () => { try { await q(sb.from('premios').update({ estoque: Math.max(0, +i.value || 0) }).eq('id', i.dataset.pmEstoque)); aviso('Estoque atualizado.'); } catch (e) { falha(e); } }));
+  $$('[data-pm-alternar]').forEach((b) => b.addEventListener('click', async () => { try { await q(sb.from('premios').update({ ativo: b.dataset.ativo !== 'true' }).eq('id', b.dataset.pmAlternar)); pontosAdmin(); } catch (e) { falha(e); } }));
+  $$('[data-rg-status]').forEach((s) => s.addEventListener('change', async () => { try { await q(sb.rpc('resgate_atualizar', { p_resgate: s.dataset.rgStatus, p_status: s.value })); aviso('Troca atualizada.'); pontosAdmin(); } catch (e) { falha(e); pontosAdmin(); } }));
+  $('#pl-form').addEventListener('submit', async (ev) => { ev.preventDefault();
+    try { await q(sb.rpc('pontos_lancar', { p_nickname: $('#pl-nick').value, p_pontos: +$('#pl-pontos').value, p_descricao: $('#pl-desc').value })); aviso('Pontos lançados.'); pontosAdmin(); } catch (e) { falha(e); } });
+  $('#pa-form')?.addEventListener('submit', async (ev) => { ev.preventDefault();
+    try { const n = await q(sb.rpc('pontos_apurar_evento', { p_evento: $('#pa-ev').value })); aviso(n ? `${n} lançamentos novos.` : 'Nada novo: os pontos deste evento já estavam creditados.'); pontosAdmin(); } catch (e) { falha(e); } });
+}

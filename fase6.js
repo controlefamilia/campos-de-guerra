@@ -58,9 +58,13 @@ const cartaoCampanha = (c) => { const pct = c.progresso == null ? 0 : Math.min(1
         : atingiu && c.status === 'ativa' ? `<button class="btn" type="button" data-resgatar="${c.id}">Pedir meu benefício</button>` : ''}`}</div>`; };
 
 async function beneficios() {
+  if (!exigirLogin()) return;
   const lista = await q(sb.rpc('campanhas_ativas', { p_campo: null }));
-  app.innerHTML = `${capaPagina('beneficios', 'Fidelidade', 'Benefícios', 'Programa de fidelidade: quem cumpre a meta de presenças ganha o benefício. Não é sorteio, e não tem relação com XP nem com ranking.')}
+  app.innerHTML = `${capaPagina('beneficios', 'Só para operadores', 'Benefícios e pontos', 'Junte pontos a cada jogo e troque por produtos. As campanhas de fidelidade dos campos ficam logo abaixo.')}
+    <div id="loja-pontos"><p class="carregando">Carregando seus pontos…</p></div>
+    <div><p class="rotulo">// Fidelidade dos campos</p><h2>Campanhas por presença</h2></div>
     ${lista.map(cartaoCampanha).join('') || '<div class="caixa"><p class="vazio">Nenhuma campanha em andamento.</p></div>'}`;
+  lojaDePontos().catch((e) => { const a = $('#loja-pontos'); if (a) a.innerHTML = '<div class="caixa"><p class="vazio">Não foi possível carregar a loja de pontos agora.</p></div>'; });
   $$('[data-resgatar]').forEach((b) => b.addEventListener('click', async () => { try { const cod = await q(sb.rpc('resgatar_beneficio', { p_campanha: b.dataset.resgatar })); aviso('Benefício pedido. Código ' + cod + '.'); rotear(); } catch (err) { falha(err); } }));
 }
 async function campanhasDoCampo(id) {
