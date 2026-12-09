@@ -1,0 +1,14 @@
+-- Fase 3 (parte 1): Central do Operador, perfil público com privacidade por padrão, busca, seguir, bloquear,
+-- denúncia, moderação e LGPD.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está guardado no
+-- histórico de migrações do projeto com o nome "fase3_central_do_operador". Falta copiar o texto integral para cá.
+--
+-- O que a migração cria:
+--   profiles: nickname (único, sem diferenciar maiúsculas), avatar_path, banner_path, bio, cidade, uf, classe_preferida,
+--             perfil_publico (padrão false), mostrar_foto, mostrar_equipe, mostrar_cidade, mostrar_estatisticas, perfil_suspenso
+--   tabelas:  classes_jogo (10 classes iniciais), seguidores, bloqueios, denuncias, solicitacoes_lgpd (todas com RLS, escrita só por função)
+--   funções:  pode_gerir_midia (aceita perfis/<id do usuário>/), salvar_perfil, estatisticas_operador, cartao_operador,
+--             perfil_publico, buscar_operadores, nicknames_publicos, seguir_operador, bloquear_operador, denunciar_operador,
+--             denuncias_abertas, moderar_denuncia, reativar_perfil, pedir_exclusao_conta, responder_lgpd, pedidos_lgpd,
+--             exportar_meus_dados, seguindo

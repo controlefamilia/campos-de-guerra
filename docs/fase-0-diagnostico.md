@@ -85,3 +85,15 @@ Não entrou na Fase 2: pagamento automático (depende de escolher o provedor) e 
 
 Testado só no banco, não nas telas: lista de espera, venda na hora, empréstimo de equipamento, ocorrências, fechamento e conciliação
 (o Admin Master não enxerga o financeiro dos campos, então essas telas precisam de um login de gerente).
+
+### Páginas indexáveis — entregue
+Endereços próprios para evento, campo e operador (/evento/<id>, /campo/<id>, /operador/<nickname>), com título, descrição,
+dados estruturados, imagem de pré-visualização, sitemap.xml e robots.txt. Perfil privado responde 404 com noindex.
+
+### Fase 3 — parte 1 entregue (migração 0016, arquivo fase3.js)
+Central do Operador, nickname único, skin e banner com recorte e regravação sem EXIF, privacidade por padrão, perfil público,
+busca, comparação (só com os dados que existem; o resto aparece como N/D), seguir, bloquear, denunciar, moderação pelo Admin Master,
+exportação dos próprios dados e pedido de exclusão.
+
+Falta na Fase 3: equipes, squads, convites, pedidos de ingresso, cargos internos, avisos e calendário da equipe (seção 11).
+Pendências técnicas: copiar o SQL integral da migração 0016 para o repositório; a exclusão de conta pedida pela LGPD ainda é manual.
