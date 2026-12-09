@@ -11,11 +11,30 @@ const num = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 
 let ORDEM_PATENTE = null;
 async function insignia(nome) {
   if (!ORDEM_PATENTE) ORDEM_PATENTE = Object.fromEntries((await q(sb.from('patentes').select('ordem, nome'))).map((p) => [p.nome, p.ordem]));
-  const o = ORDEM_PATENTE[nome] || 1, nivel = Math.floor((o - 1) / 5), n = ((o - 1) % 5) + 1;
-  const marcas = Array.from({ length: n }, (_, i) => (nivel === 0 ? `<path d="M10 ${34 - i * 6} L22 ${28 - i * 6} L34 ${34 - i * 6}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-    : nivel === 1 ? `<rect x="${7 + i * 6.4}" y="12" width="3.6" height="20" rx="1.2" fill="currentColor"/>`
-    : `<polygon points="0,-5 1.5,-1.6 5,-1.6 2.2,0.8 3.2,4.4 0,2.2 -3.2,4.4 -2.2,0.8 -5,-1.6 -1.5,-1.6" transform="translate(${22 + (i - (n - 1) / 2) * 9},22) scale(${n > 3 ? 0.8 : 1})" fill="currentColor"/>`)).join('');
-  return `<svg class="insignia n${nivel}" viewBox="0 0 44 44" role="img" aria-label="Insígnia de ${esc(nome)}"><rect x="2" y="2" width="40" height="40" rx="9" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55"/>${marcas}</svg>`;
+  const o = ORDEM_PATENTE[nome] || 1, nivel = Math.min(2, Math.floor((o - 1) / 5)), n = ((o - 1) % 5) + 1;
+  // Escudo próprio da plataforma. Nível 0: divisas. Nível 1: divisas com arco e barras. Nível 2: estrelas com louros.
+  const divisa = (y) => `<path d="M14 ${y} L24 ${y - 6} L34 ${y}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const estrela = (x, y, s) => `<polygon points="0,-5 1.5,-1.6 5,-1.6 2.2,0.8 3.2,4.4 0,2.2 -3.2,4.4 -2.2,0.8 -5,-1.6 -1.5,-1.6" transform="translate(${x},${y}) scale(${s})" fill="currentColor"/>`;
+  let marcas = '';
+  if (nivel === 0) marcas = Array.from({ length: n }, (_, i) => divisa(40 - i * 5.6)).join('');
+  else if (nivel === 1) marcas = `${divisa(30)}${divisa(24.4)}${divisa(18.8)}<path d="M14 33.5 Q24 40 34 33.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`
+    + Array.from({ length: n }, (_, i) => `<rect x="${24 - (n * 4.4 - 1.4) / 2 + i * 4.4}" y="41.5" width="3" height="6" rx="1" fill="currentColor"/>`).join('');
+  else marcas = `<path d="M11 34 Q9 24 15 15 M37 34 Q39 24 33 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+    <path d="M11.5 30l-3-1.500M12 25l-3.200-.6M13.500 20l-3-.2M36.500 30l3-1.500M36 25l3.200-.6M34.500 20l3-.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`
+    + Array.from({ length: n }, (_, i) => estrela(24 + (i - (n - 1) / 2) * (n > 3 ? 6.4 : 8), n > 3 && i % 2 ? 31 : 26, n > 3 ? 0.72 : 0.95)).join('')
+    + '<path d="M17 41h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
+  return `<svg class="insignia n${nivel}" viewBox="0 0 48 56" role="img" aria-label="Insígnia de ${esc(nome)}">
+    <path class="insignia-fundo" d="M24 2 44 9v21c0 12-8.500 19.500-20 24C12.500 49.500 4 42 4 30V9z" fill="currentColor" opacity=".1"/>
+    <path d="M24 2 44 9v21c0 12-8.500 19.500-20 24C12.500 49.500 4 42 4 30V9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M24 6.500 40 12v18c0 9.500-6.500 15.500-16 19.500C14.500 45.500 8 39.500 8 30V12z" fill="none" stroke="currentColor" stroke-width=".8" opacity=".45"/>${marcas}</svg>`;
+}
+// Medalha das conquistas: o formato muda com a raridade (disco, hexágono, escudo, estrela com asas)
+function medalhaIcone(raridade) {
+  const corpo = { comum: '<circle cx="24" cy="30" r="13"/><circle cx="24" cy="30" r="8.500" opacity=".5"/>',
+    rara: '<path d="M24 16l12 7v14l-12 7-12-7V23z"/><path d="M24 23l6 3.500v7l-6 3.500-6-3.500v-7z" opacity=".5"/>',
+    epica: '<path d="M24 16l13 4.500v10c0 7-5.500 11.500-13 14.500-7.500-3-13-7.500-13-14.500v-10z"/><path d="M24 23.500l1.900 4h4.300l-3.400 2.900 1.200 4.400-4-2.500-4 2.500 1.200-4.400-3.400-2.900h4.300z" fill="currentColor" stroke="none"/>',
+    lendaria: '<path d="M24 15l3.600 7.600 8.400 1-6.200 5.700 1.700 8.300-7.500-4.200-7.500 4.200 1.700-8.300-6.200-5.700 8.400-1z"/><path d="M10 27c-4 0-6.500 2-7.500 5 3 .5 5.500 0 7.500-1.500M38 27c4 0 6.500 2 7.500 5-3 .5-5.500 0-7.500-1.500" opacity=".7"/><circle cx="24" cy="29" r="2.400" fill="currentColor" stroke="none"/>' }[raridade] || '<circle cx="24" cy="30" r="13"/>';
+  return `<svg class="medalha-icone" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M17 3l5 11M31 3l-5 11M21 3h6" opacity=".7"/>${corpo}</svg>`;
 }
 
 // Bloco de carreira: XP, patente, barra para a próxima e conquistas. Sem nickname = o próprio jogador.
@@ -29,7 +48,7 @@ async function carreiraBloco(seletor, nickname) {
   alvo.innerHTML = `<div class="caixa"><div class="linha"><h2 class="com-insignia">${selo} ${esc(c.patente || 'Recruta')}</h2><span class="preco">${num(c.xp)} XP</span></div>
     <div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso para a próxima patente"><i style="width:${pct}%"></i></div>
     <p class="vazio">${c.proxima ? `Faltam ${num(teto - c.xp)} XP para ${esc(c.proxima.nome)}.` : 'Patente máxima alcançada.'} Patente é simbólica: não dá autoridade nem vantagem em jogo.</p>
-    <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}"><b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
+    <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}">${medalhaIcone(m.raridade)}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
     ${c.extrato ? `<details><summary>Extrato de XP</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Evento</th><th>Motivo</th><th>XP</th></tr></thead><tbody>
       ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${l.motivo === 'ajuste' ? 'Ajuste por retificação ou nova regra' : 'Presença e resultado'} <span class="vazio">regra v${l.regra}</span></td><td>${sinal(l.xp * 100).replace(/R\$\s?/, '').replace(/,00/, '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
       <p class="vazio">XP só nasce de presença registrada na portaria e de súmula publicada. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;

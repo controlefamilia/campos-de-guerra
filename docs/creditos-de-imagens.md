@@ -16,3 +16,6 @@ O crédito não aparece na interface; fica registrado aqui.
 | Capa do Hall | Taiwangun | https://unsplash.com/photos/jszqhiizUrA | photo-1695812230481-219d762e7eb8 |
 | Capa de Lojas parceiras | Specna Arms | https://unsplash.com/photos/nX2JNyEVSg4 | photo-1539164497212-44b208124bbe |
 | Capa de Meus ingressos | Taiwangun | https://unsplash.com/photos/mwW1ICLqLys | photo-1677506345287-22efe7c1e510 |
+| Capa da Central do Operador | Taiwangun | https://unsplash.com/photos/isd_Aw2_4K4 | photo-1769430534992-0c5f4a6c3fa3 |
+| Capa de Benefícios | Taiwangun | https://unsplash.com/photos/Raoz8bPdoUQ | photo-1776687774155-eb2745fa530b |
+| Capa de Avisos | Taiwangun | https://unsplash.com/photos/vqWFVhV_cew | photo-1690966481120-b7a406e149a0 |

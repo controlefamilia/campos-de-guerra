@@ -59,7 +59,7 @@ const cartaoCampanha = (c) => { const pct = c.progresso == null ? 0 : Math.min(1
 
 async function beneficios() {
   const lista = await q(sb.rpc('campanhas_ativas', { p_campo: null }));
-  app.innerHTML = `<h1>Benefícios</h1><p class="sub">Programa de fidelidade: quem cumpre a meta de presenças ganha o benefício. Não é sorteio, e não tem relação com XP nem com ranking.</p>
+  app.innerHTML = `${capaPagina('beneficios', 'Fidelidade', 'Benefícios', 'Programa de fidelidade: quem cumpre a meta de presenças ganha o benefício. Não é sorteio, e não tem relação com XP nem com ranking.')}
     ${lista.map(cartaoCampanha).join('') || '<div class="caixa"><p class="vazio">Nenhuma campanha em andamento.</p></div>'}`;
   $$('[data-resgatar]').forEach((b) => b.addEventListener('click', async () => { try { const cod = await q(sb.rpc('resgatar_beneficio', { p_campanha: b.dataset.resgatar })); aviso('Benefício pedido. Código ' + cod + '.'); rotear(); } catch (err) { falha(err); } }));
 }
@@ -107,7 +107,7 @@ async function contarAvisos() {
 async function avisos() {
   if (!exigirLogin()) return;
   const [lista, p] = await Promise.all([q(sb.from('notificacoes').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(60)), q(sb.from('profiles').select('avisos_desligados').eq('id', user.id).single())]);
-  app.innerHTML = `<div class="linha"><h1>Avisos</h1>${lista.some((n) => !n.lida_em) ? '<button class="btn sec mini" type="button" id="av-ler">Marcar todos como lidos</button>' : ''}</div>
+  app.innerHTML = `${capaPagina('avisos', 'Central de avisos', 'Avisos', 'Vagas liberadas, resultados publicados, convites e recados dos campos.')}<div class="linha"><span></span>${lista.some((n) => !n.lida_em) ? '<button class="btn sec mini" type="button" id="av-ler">Marcar todos como lidos</button>' : ''}</div>
     <div class="caixa">${lista.length ? lista.map((n) => `<div class="item-linha${n.lida_em ? '' : ' nao-lido'}"><div><span class="chip ${n.lida_em ? 'cinza' : 'ok'}">${TIPOS_AVISO[n.tipo] || 'Aviso'}</span> <b>${esc(n.titulo)}</b>
       ${n.texto ? `<p>${esc(n.texto)}</p>` : ''}<p class="vazio">${dataBR(n.created_at)}</p></div><div class="acoes">${n.link ? `<a class="btn sec mini" href="${esc(n.link)}" data-abrir="${n.id}">Abrir</a>` : ''}</div></div>`).join('') : '<p class="vazio">Nenhum aviso por enquanto.</p>'}</div>
     <div class="caixa"><h2>O que você quer receber</h2>

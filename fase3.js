@@ -49,7 +49,7 @@ async function operador() {
   const historico = [...new Map(jogados.map((i) => [i.evento.id, i.evento])).values()].sort((a, b) => b.data_inicio.localeCompare(a.data_inicio));
   const pedidoAberto = pedidos.find((x) => x.status === 'aberta');
   const marca = (id, rot, v, dica = '') => `<label class="inline"><input type="checkbox" id="${id}"${v ? ' checked' : ''}> <span>${rot}${dica ? ` <span class="vazio">${dica}</span>` : ''}</span></label>`;
-  app.innerHTML = `<h1>Central do Operador</h1>
+  app.innerHTML = `${capaPagina('central', 'Dossiê do operador', 'Central do Operador', 'Sua identidade, sua carreira e a próxima missão.')}
     <div class="caixa identidade">${p.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(p.banner_path))}" alt="">` : ''}
       <div class="identidade-linha">${avatarHtml(p, 'grande')}
         <div><h2>${esc(p.nickname || 'Escolha seu nickname')}</h2>

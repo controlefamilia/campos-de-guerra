@@ -338,7 +338,7 @@ async function senha() {
 
 async function painel() {
   if (!exigirLogin()) return;
-  let html = `<h1>${AREA === 'admin' ? 'Admin Master' : 'Painel da equipe'}</h1>`;
+  let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Comando' : 'Operação do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Eventos, portaria, resultados e financeiro do seu campo.');
   if (ehAdmin()) {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';

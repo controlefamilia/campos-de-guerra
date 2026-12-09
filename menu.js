@@ -140,6 +140,11 @@ const FOTOS_CAPA = {
   unidades: { base: 'https://images.unsplash.com/photo-1661339050715-007ee06d4dc7', pos: '80% 35%' },
   lojas: { base: 'https://images.unsplash.com/photo-1539164497212-44b208124bbe', pos: '60% 45%' },
   ingressos: { base: 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', pos: '50% 28%' },
+  central: { base: 'https://images.unsplash.com/photo-1769430534992-0c5f4a6c3fa3', pos: '50% 38%' },
+  beneficios: { base: 'https://images.unsplash.com/photo-1776687774155-eb2745fa530b', pos: '50% 55%' },
+  avisos: { base: 'https://images.unsplash.com/photo-1690966481120-b7a406e149a0', pos: '50% 62%' },
+  painelAdmin: { base: 'https://images.unsplash.com/flagged/photo-1560177776-55a762c5c000', pos: '50% 22%' },
+  painelEquipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', pos: '50% 55%' },
   hall: { base: 'https://images.unsplash.com/photo-1695812230481-219d762e7eb8', pos: '70% 35%' },
   campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%', espelhar: true },
 };
@@ -191,7 +196,7 @@ async function inicio() {
   ]);
   const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
   const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
-  const recurso = (titulo, texto) => `<div class="recurso"><h3>${titulo}</h3><p>${texto}</p></div>`;
+  const recurso = (icone, titulo, texto) => `<div class="recurso"><span class="recurso-ic">${ic(icone)}</span><h3>${titulo}</h3><p>${texto}</p></div>`;
   app.innerHTML = `<div class="inicio">
     <section class="hero-cine com-foto">
       <img class="hero-foto" src="${fotoHero(1600)}" srcset="${fotoHero(800)} 800w, ${fotoHero(1600)} 1600w, ${fotoHero(2400)} 2400w" sizes="100vw" alt="" fetchpriority="high">
@@ -216,12 +221,12 @@ async function inicio() {
     <section class="faixa" aria-labelledby="t-jogador">
       <div>${rotulo('Para o jogador')}<h2 id="t-jogador">Do ingresso à carreira</h2></div>
       <div class="recursos-grade">
-        ${recurso('Ingresso no celular', 'Reserve sozinho ou com o grupo e entre com o QR Code na portaria.')}
-        ${recurso('Central do Operador', 'Nickname, skin, patente e histórico. O perfil nasce privado.')}
-        ${recurso('Unidades e squads', 'Monte a equipe, organize os squads e convide por nickname ou link.')}
-        ${recurso('Resultados oficiais', 'Súmula publicada pelo campo e relatório pós-operação.')}
-        ${recurso('XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
-        ${recurso('Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
+        ${recurso('ingresso', 'Ingresso no celular', 'Reserve sozinho ou com o grupo e entre com o QR Code na portaria.')}
+        ${recurso('operador', 'Central do Operador', 'Nickname, skin, patente e histórico. O perfil nasce privado.')}
+        ${recurso('unidade', 'Unidades e squads', 'Monte a equipe, organize os squads e convide por nickname ou link.')}
+        ${recurso('evento', 'Resultados oficiais', 'Súmula publicada pelo campo e relatório pós-operação.')}
+        ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
+        ${recurso('beneficio', 'Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
       </div>
     </section>
     <section class="faixa">
@@ -237,7 +242,18 @@ async function minhaUnidade() {
   if (!exigirLogin()) return;
   const [id, convites] = await Promise.all([q(sb.rpc('minha_equipe')), q(sb.rpc('meus_convites'))]);
   if (id) return unidade(id);
-  app.innerHTML = `<h1>Minha unidade</h1><div class="caixa"><p>Você ainda não faz parte de uma unidade.</p>
+  app.innerHTML = `${capaPagina('unidades', 'Equipes e squads', 'Minha unidade', 'Sua equipe, seus squads e os convites recebidos.')}<div class="caixa"><p>Você ainda não faz parte de uma unidade.</p>
     ${convites.length ? `<p><span class="chip ok">${convites.length} ${convites.length === 1 ? 'convite pendente' : 'convites pendentes'}</span> Os convites aparecem no topo da busca de unidades.</p>` : ''}
     <div class="acoes"><a class="btn" href="#/unidade/nova">Criar unidade</a><a class="btn sec" href="#/unidades">${convites.length ? 'Ver convites e buscar unidades' : 'Buscar unidades'}</a></div></div>`;
 }
+
+/* ---------------- Movimento: revela os blocos ao entrarem na tela ---------------- */
+(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  document.documentElement.classList.add('anima');
+  const SEL = '.faixa, .caixa, .cartao, .campo-cartao, .linha-evento, .capa-pagina, .cabeca-detalhe, .stat, .medalha, .recurso, .tabela-box';
+  const ver = new IntersectionObserver((itens) => itens.forEach((i) => { if (i.isIntersecting) { i.target.classList.add('visivel'); ver.unobserve(i.target); } }), { rootMargin: '0px 0px -6% 0px' });
+  const registrar = () => { let n = 0; document.querySelectorAll(SEL).forEach((e) => { if (e.dataset.rev || e.dataset.semRev || !e.offsetHeight) { if (!e.offsetHeight) e.dataset.semRev = '1'; return; } e.dataset.rev = '1'; e.style.setProperty('--atraso', `${Math.min(n++, 8) * 45}ms`); ver.observe(e); }); };
+  new MutationObserver(registrar).observe(document.getElementById('app'), { childList: true, subtree: true });
+  registrar();
+})();
