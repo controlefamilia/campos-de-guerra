@@ -175,21 +175,21 @@ async function eventosPagina() {
         <label>A partir de<input type="date" id="b-data"></label>
         <label>Preço até (R$)<input type="number" id="b-preco" min="0" step="1"></label>
       </div>
-      <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
+      <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><label class="inline"><input type="checkbox" id="b-ini"> Jogos para iniciantes</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
     </div>
     <div class="linha"><div><p class="rotulo">// Próximos jogos</p><h2>Agenda aberta</h2></div><span class="vazio" id="b-total"></span></div>
     <div id="b-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
-    const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked;
+    const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked, ini = $('#b-ini').checked;
     const r = eventos.filter((e) => (!t || sem([e.titulo, e.campo_nome, e.campo_cidade, e.modalidade].join(' ')).includes(t)) && (!uf || e.campo_uf === uf) && (!mod || e.modalidade === mod)
-      && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || precoDe(e) <= preco * 100) && (!vagas || e.vagas_restantes > 0));
+      && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || precoDe(e) <= preco * 100) && (!vagas || e.vagas_restantes > 0) && (!ini || e.aceita_iniciante));
     $('#b-total').textContent = `${r.length} de ${eventos.length} evento${eventos.length === 1 ? '' : 's'}`;
     $('#b-resultado').innerHTML = r.length ? `<div class="agenda-lista">${r.map(linhaEvento).join('')}</div>`
       : `<p class="vazio">${eventos.length ? 'Nenhum evento com estes filtros. Tente limpar a busca.' : 'Nenhum evento aberto no momento.'}</p>`;
   };
-  ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas'].forEach((s) => $(s).addEventListener('input', filtrar));
-  $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; filtrar(); });
+  ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas', '#b-ini'].forEach((s) => $(s).addEventListener('input', filtrar));
+  $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; $('#b-ini').checked = false; filtrar(); });
   filtrar();
 }
 
@@ -461,7 +461,7 @@ async function painelCampo(id) {
         <label>CEP<input id="c-cep" value="${esc(c.cep || '')}"></label>
         <label>Latitude da entrada<input type="number" id="c-lat" step="0.000001" min="-90" max="90" value="${c.latitude ?? ''}" placeholder="Ex.: -18.912345"></label>
         <label>Longitude da entrada<input type="number" id="c-lng" step="0.000001" min="-180" max="180" value="${c.longitude ?? ''}" placeholder="Ex.: -48.275432"></label>
-        <label>Modalidades (separe por vírgula)<input id="c-mods" value="${esc(c.modalidades || '')}" placeholder="CQB, MilSim, SAR"></label>
+        <label>Modalidades que o campo costuma receber (separe por vírgula; cada jogo escolhe a sua)<input id="c-mods" value="${esc(c.modalidades || '')}" placeholder="CQB, MilSim, SAR"></label>
         <label>Contato oficial<input id="c-contato" value="${esc(c.contato || '')}"></label>
         <label>Vídeo do campo (link, opcional)<input type="url" id="c-video" value="${esc(c.video_url || '')}" placeholder="https://..."></label>
         <label>Chave Pix para receber<input id="c-pix" value="${esc(c.pix_chave || '')}"></label>
@@ -521,7 +521,7 @@ async function painelCampo(id) {
 async function painelEvento(id) {
   if (!exigirLogin()) return;
   const [gerencia, lerQr] = await Promise.all([q(sb.rpc('gerencia_evento', { p_evento: id })), q(sb.rpc('pode_ler_qr', { p_evento: id }))]);
-  const e = await q(sb.from('eventos').select('*, campo:campos(id, nome)').eq('id', id).maybeSingle());
+  const e = await q(sb.from('eventos').select('*, campo:campos(id, nome, limites_fps, aceita_iniciante)').eq('id', id).maybeSingle());
   const minha = (await q(sb.from('evento_colaboradores').select('funcao').eq('evento_id', id).eq('user_id', user.id)))[0];
   if (!e || (!gerencia && !minha)) return negado('Este evento não está liberado para o seu login.');
   const perms = e.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
@@ -597,9 +597,10 @@ async function painelEvento(id) {
       <label>Banner do evento (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
       ${e.banner_path ? `<div class="galeria"><figure><img src="${esc(urlMidia(e.banner_path))}" alt="Banner atual"><figcaption>Banner atual</figcaption></figure></div>` : ''}
       <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
-      <label>Regras (FPS, equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
+      <label>Regras do jogo (equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
       <label>Briefing da operação<textarea id="e-briefing">${esc(e.briefing || '')}</textarea></label>
       <label>Checklist de equipamentos<textarea id="e-checklist">${esc(e.checklist || '')}</textarea></label>
+      ${formLimitesJogo(e, e.campo)}
       <button class="btn" type="submit">Salvar evento</button></form></div>`;
   }
   app.innerHTML = html;
@@ -628,13 +629,14 @@ async function painelEvento(id) {
       aviso((u.nome || u.email) + ' adicionado ao evento.'); rotear();
     } catch (err) { falha(err); }
   });
+  if ($('#e-lim-grade')) ligarLimitesJogo();
   $('#e-status')?.addEventListener('change', (ev) => { $('#e-aviso-cancelar').hidden = !(ev.target.value === 'cancelado' && e.status !== 'cancelado'); });
   $('#editar-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
         preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), status: $('#e-status').value,
-        descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null }).eq('id', id));
+        descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null, ...lerLimitesJogo() }).eq('id', id));
       aviso($('#e-status').value === 'cancelado' && e.status !== 'cancelado' ? 'Evento cancelado. Inscritos avisados e reservas não pagas canceladas.' : 'Evento salvo.'); rotear();
     } catch (err) { falha(err); }
   });

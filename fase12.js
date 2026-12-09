@@ -22,8 +22,13 @@ async function calculadoraPagina(consulta) {
   const p = new URLSearchParams(consulta || '');
   const campos = (await q(sb.from('campos').select('id, nome, cidade, uf, limites_fps').eq('ativo', true).order('nome')))
     .filter((c) => c.limites_fps && Object.keys(c.limites_fps).length);
+  // Vindo de um evento, a calculadora usa as regras daquele jogo (próprias ou o padrão do campo)
+  if (p.get('evento')) {
+    const ev = await q(sb.from('vitrine_eventos').select('id, titulo, campo_nome, limites_fps').eq('id', p.get('evento')).maybeSingle()).catch(() => null);
+    if (ev && Object.keys(ev.limites_fps || {}).length) { campos.unshift({ id: 'ev-' + ev.id, nome: `Jogo: ${ev.titulo}`, cidade: ev.campo_nome, limites_fps: ev.limites_fps }); p.set('campo', 'ev-' + ev.id); }
+  }
   const pesoIni = Number(p.get('peso')) || 0.25;
-  app.innerHTML = `${capaPagina('central', 'Ferramenta', 'Calculadora de FPS', 'Converta FPS em joules, compare pesos de BB e veja se a sua réplica passa no limite do campo.')}
+  app.innerHTML = `${capaPagina('central', 'Ferramenta', 'Calculadora de FPS', 'Converta FPS em joules, compare pesos de BB e veja se a sua réplica passa no limite do campo ou do jogo.')}
     <div class="duas calc">
       <form class="caixa campos-form" id="calc" onsubmit="return false">
         <div class="grupo-radio"><b>O que você sabe?</b>
@@ -33,7 +38,7 @@ async function calculadoraPagina(consulta) {
         <label id="cx-j" hidden>Energia (joules)<input type="number" id="calc-j" min="0.1" max="10" step="0.01" inputmode="decimal" value="${esc(p.get('j') || '')}" placeholder="Ex.: 1,30"></label>
         <label>Peso da BB usada na medição<select id="calc-peso">${PESOS_BB.map((g) => `<option value="${g}"${g === pesoIni ? ' selected' : ''}>${pesoTxt(g)}</option>`).join('')}<option value="outro"${PESOS_BB.includes(pesoIni) ? '' : ' selected'}>Outro peso</option></select></label>
         <label id="cx-outro"${PESOS_BB.includes(pesoIni) ? ' hidden' : ''}>Outro peso (gramas)<input type="number" id="calc-outro" min="0.1" max="1" step="0.01" inputmode="decimal" value="${PESOS_BB.includes(pesoIni) ? '' : pesoIni}"></label>
-        <label>Campo (opcional)<select id="calc-campo"><option value="">Sem campo</option>${campos.map((c) => `<option value="${c.id}"${c.id === p.get('campo') ? ' selected' : ''}>${esc(c.nome)}${c.cidade ? ' · ' + esc(localTxt(c.cidade, c.uf)) : ''}</option>`).join('')}</select></label>
+        <label>Campo ou jogo (opcional)<select id="calc-campo"><option value="">Sem campo</option>${campos.map((c) => `<option value="${c.id}"${c.id === p.get('campo') ? ' selected' : ''}>${esc(c.nome)}${c.cidade ? ' · ' + esc(localTxt(c.cidade, c.uf)) : ''}</option>`).join('')}</select></label>
         <label id="cx-classe">Classe da réplica<select id="calc-classe">${CLASSES_FPS.map((c) => `<option value="${c.k}"${c.k === (p.get('classe') || 'aeg') ? ' selected' : ''}>${c.rot}</option>`).join('')}</select></label>
         ${campos.length ? '' : '<p class="vazio">Nenhum campo cadastrou os limites de FPS ainda. A calculadora mostra a faixa de referência de cada classe.</p>'}
       </form>
@@ -43,7 +48,7 @@ async function calculadoraPagina(consulta) {
     <div class="caixa"><h2>Como a conta é feita</h2>
       <p>Energia (joules) = ½ × massa da BB (kg) × velocidade² (m/s). Um pé por segundo equivale a 0,3048 m/s.</p>
       <p>Os campos costumam medir com BB de 0,20 g. Por isso o resultado mostra também quanto a sua réplica daria com 0,20 g. Réplicas a gás e HPA podem ganhar energia com BB mais pesada: na dúvida, meça com a BB que você vai usar no jogo.</p>
-      <p>O limite que vale é sempre o do campo. Confira na página do campo ou na portaria.</p></div>`;
+      <p>O limite que vale é o do jogo: cada evento usa o padrão do campo ou regras próprias. Confira na página do evento ou na portaria.</p></div>`;
 
   const peso = () => ($('#calc-peso').value === 'outro' ? Number(String($('#calc-outro').value).replace(',', '.')) : Number($('#calc-peso').value));
   const desenhar = () => {
@@ -90,26 +95,52 @@ async function calculadoraPagina(consulta) {
 
 /* ---------------- Limites de FPS do campo (painel e página pública) ---------------- */
 
-const formLimitesCampo = (c) => `<fieldset class="limites-fps"><legend>Limites de FPS do campo (medidos com BB de 0,20 g)</legend>
-  <div class="campos-form">${CLASSES_FPS.map((k) => `<label>${k.rot}<input type="number" min="100" max="800" step="1" inputmode="numeric" id="c-lim-${k.k}" value="${c.limites_fps?.[k.k] ?? ''}" placeholder="Ex.: ${k.ref}"></label>`).join('')}</div>
-  <p class="vazio">Deixe em branco a classe que o campo não aceita. Os jogadores veem esses limites na página do campo e na calculadora.</p></fieldset>
-  <label class="inline"><input type="checkbox" id="c-iniciante"${c.aceita_iniciante ? ' checked' : ''}> Recebe bem quem nunca jogou (aparece no guia do iniciante)</label>
-  <label class="inline"><input type="checkbox" id="c-aluga"${c.aluga_equipamento ? ' checked' : ''}> Aluga equipamento para jogar</label>`;
-function lerLimitesCampo() {
+const gradeLimites = (pre, lim) => `<div class="campos-form">${CLASSES_FPS.map((k) => `<label>${k.rot}<input type="number" min="100" max="800" step="1" inputmode="numeric" id="${pre}-lim-${k.k}" value="${lim?.[k.k] ?? ''}" placeholder="Ex.: ${k.ref}"></label>`).join('')}</div>`;
+function lerGradeLimites(pre) {
   const lim = {};
   for (const k of CLASSES_FPS) {
-    const v = $('#c-lim-' + k.k)?.value;
+    const v = $(`#${pre}-lim-${k.k}`)?.value;
     if (v === '' || v == null) continue;
     const n = Math.round(Number(v));
     if (!(n >= 100 && n <= 800)) throw new Error(`O limite de ${k.rot} precisa ficar entre 100 e 800 FPS.`);
     lim[k.k] = n;
   }
-  return { limites_fps: lim, aceita_iniciante: !!$('#c-iniciante')?.checked, aluga_equipamento: !!$('#c-aluga')?.checked };
+  return lim;
 }
-function blocoLimitesCampo(c) {
+// CAMPO: só o padrão. Cada jogo pode usar o padrão ou ter regras próprias.
+const formLimitesCampo = (c) => `<fieldset class="limites-fps"><legend>Padrão do campo: limites de FPS (BB de 0,20 g)</legend>
+  ${gradeLimites('c', c.limites_fps)}
+  <p class="vazio">Vale para todos os jogos deste campo, a não ser que o jogo tenha regras próprias. Deixe em branco a classe que o campo não aceita.</p></fieldset>
+  <label class="inline"><input type="checkbox" id="c-iniciante"${c.aceita_iniciante ? ' checked' : ''}> Padrão do campo: os jogos recebem quem nunca jogou (cada jogo pode mudar)</label>
+  <label class="inline"><input type="checkbox" id="c-aluga"${c.aluga_equipamento ? ' checked' : ''}> O campo aluga equipamento para jogar</label>`;
+function lerLimitesCampo() {
+  return { limites_fps: lerGradeLimites('c'), aceita_iniciante: !!$('#c-iniciante')?.checked, aluga_equipamento: !!$('#c-aluga')?.checked };
+}
+// JOGO: usar o padrão do campo (nulo) ou regras próprias deste jogo
+const formLimitesJogo = (e, campo) => {
+  const proprio = e.limites_fps != null, padrao = campo?.limites_fps || {};
+  const txtPadrao = CLASSES_FPS.filter((k) => padrao[k.k]).map((k) => `${k.rot} ${numBR(padrao[k.k])}`).join(' · ') || 'o campo ainda não informou';
+  const ini = e.aceita_iniciante == null ? '' : e.aceita_iniciante ? 'sim' : 'nao';
+  return `<fieldset class="limites-fps"><legend>Regras deste jogo: limites de FPS (BB de 0,20 g)</legend>
+    <label class="inline"><input type="radio" name="e-lim-modo" value="padrao"${proprio ? '' : ' checked'}> Usar o padrão do campo (${esc(txtPadrao)})</label>
+    <label class="inline"><input type="radio" name="e-lim-modo" value="proprio"${proprio ? ' checked' : ''}> Regras próprias deste jogo</label>
+    <div id="e-lim-grade"${proprio ? '' : ' hidden'}>${gradeLimites('e', proprio ? e.limites_fps : padrao)}<p class="vazio">Deixe em branco a classe que não entra neste jogo.</p></div>
+    <label>Iniciantes neste jogo<select id="e-iniciante">
+      <option value=""${ini === '' ? ' selected' : ''}>Usar o padrão do campo (${campo?.aceita_iniciante ? 'recebe iniciantes' : 'não indicado para iniciantes'})</option>
+      <option value="sim"${ini === 'sim' ? ' selected' : ''}>Sim, este jogo recebe quem nunca jogou</option>
+      <option value="nao"${ini === 'nao' ? ' selected' : ''}>Não, este jogo não é para iniciantes</option></select></label></fieldset>`;
+};
+function ligarLimitesJogo() {
+  $$('[name="e-lim-modo"]').forEach((r) => r.addEventListener('change', () => { $('#e-lim-grade').hidden = $('[name="e-lim-modo"]:checked').value !== 'proprio'; }));
+}
+function lerLimitesJogo() {
+  const proprio = $('[name="e-lim-modo"]:checked')?.value === 'proprio', v = $('#e-iniciante')?.value;
+  return { limites_fps: proprio ? lerGradeLimites('e') : null, aceita_iniciante: v === 'sim' ? true : v === 'nao' ? false : null };
+}
+function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', nota = 'Cada jogo pode ter regras próprias: confira na página do evento.', link = `#/calculadora?campo=${c.id}` } = {}) {
   const lim = c.limites_fps || {};
   const tem = CLASSES_FPS.filter((k) => lim[k.k]);
-  return `<div class="caixa"><div class="linha"><h2>Limites de FPS</h2><a class="btn sec mini" href="#/calculadora?campo=${c.id}">Testar minha réplica</a></div>
+  return `<div class="caixa"><div class="linha"><h2>${titulo}</h2><a class="btn sec mini" href="${link}">Testar minha réplica</a></div>${nota ? `<p class="vazio">${nota}</p>` : ''}
     ${tem.length ? `<div class="tabela-box"><table><thead><tr><th>Classe</th><th>Limite (BB 0,20 g)</th><th>Energia</th></tr></thead><tbody>
       ${tem.map((k) => `<tr><td>${k.rot}</td><td>${numBR(lim[k.k])} FPS</td><td>${numBR(joules(lim[k.k], 0.20), 2)} J</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="vazio">O campo ainda não informou os limites. Confirme na portaria antes de jogar.</p>'}</div>`;

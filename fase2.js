@@ -73,6 +73,8 @@ async function evento(id) {
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
         <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Copiar link do evento</button></div></div>
     </div>
+    ${(e.aceita_iniciante || e.campo_aluga_equipamento) ? `<div class="acoes">${e.aceita_iniciante ? '<span class="chip ok">Recebe iniciantes</span>' : ''}${e.campo_aluga_equipamento ? '<span class="chip ok">Campo aluga equipamento</span>' : ''}</div>` : ''}
+    ${blocoLimitesCampo({ id: e.campo_id, limites_fps: e.limites_fps }, { titulo: 'Limites de FPS deste jogo', nota: e.limites_proprios ? 'Regras próprias deste jogo.' : 'Este jogo usa o padrão do campo.', link: `#/calculadora?evento=${e.id}` })}
     <div id="mapa-evento"></div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
   $('#ics')?.addEventListener('click', () => baixarIcs(e));

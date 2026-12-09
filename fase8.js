@@ -11,7 +11,7 @@ async function jogoAoVivo(id) {
   if (!exigirLogin()) return;
   pararJogo();
   const [e, perms] = await comCache('jogo-base:' + id, async () => {
-    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, campo:campos(id, nome)').eq('id', id).maybeSingle());
+    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, limites_fps, campo:campos(id, nome, limites_fps)').eq('id', id).maybeSingle());
     return [ev, ev?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: ev.campo.id })) : []];
   });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
@@ -23,6 +23,8 @@ async function jogoAoVivo(id) {
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
+    ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
+      return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
     <div id="jg-partidas"></div><div id="jg-painel"></div><div id="jg-mapa"></div>`;
   blocoMapaMissao('#jg-mapa', id).catch(() => {});
 
