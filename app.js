@@ -1,5 +1,5 @@
 /* Airsoft Base Brasil — site de ingressos de airsoft. Dados e login: Supabase. */
-// O endereço de teste (teste.campo-de-batalha.pages.dev) usa o banco de teste; os demais, o banco oficial.
+// O endereço de teste (teste.airsoftbasebrasil.pages.dev) usa o banco de teste; os demais, o banco oficial.
 const AMBIENTE_TESTE = /^teste\./.test(location.hostname);
 const SUPABASE_URL = AMBIENTE_TESTE ? 'https://oqtxyetuuptpgdmkhemk.supabase.co' : 'https://cfofwpyaeotdecbractt.supabase.co';
 const SUPABASE_KEY = AMBIENTE_TESTE ? 'sb_publishable_lI9sP0L47P_y-2lz1ApxAQ_5suYibpk' : 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1'; // chaves públicas; o acesso é controlado pelas regras do banco
