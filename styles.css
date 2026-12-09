@@ -7,7 +7,7 @@
   --ok: #8DBF8F; --alerta: #D9B866; --perigo: #D99480;
   --titulo: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
   --corpo: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --r-g: 16px; --r-m: 12px; --r-p: 9px;
+  --r-g: 10px; --r-m: 8px; --r-p: 6px;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -35,7 +35,7 @@ p { margin: 0; }
 #nav a.btn:hover { background: var(--caqui-claro); color: #1B1A14; }
 #nav .chip { align-self: center; }
 
-main { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 22px 18px 52px; display: flex; flex-direction: column; gap: 18px; }
+main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 22px 18px 52px; display: flex; flex-direction: column; gap: 18px; }
 .rodape { padding: 18px; text-align: center; font-size: 12px; color: var(--texto-2); border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .rodape nav { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; }
 .rodape a { color: var(--texto-2); }
@@ -274,8 +274,6 @@ main:has(> .inicio) { max-width: none; padding: 0; gap: 0; }
 .hero-cine { position: relative; overflow: hidden; min-height: clamp(480px, 62vw, 620px); display: flex; align-items: center;
   background: radial-gradient(120% 90% at 85% 30%, #454D3F 0%, #292F25 45%, #10120F 100%); }
 .hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 45%; transform: scaleX(-1); filter: saturate(.85) brightness(.9); background: #292F25; }
-.hero-credito { position: absolute; z-index: 2; right: 14px; top: 12px; font-size: 11px; color: rgba(224, 214, 196, .75); text-decoration: none; padding: 4px 8px; border-radius: 4px; background: rgba(16, 18, 15, .45); }
-.hero-credito:hover { color: #F4F1E8; }
 .hero-cine::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #10120F 0%, rgba(16, 18, 15, .92) 34%, rgba(16, 18, 15, .4) 64%, rgba(16, 18, 15, .1) 100%); }
 .hero-cine:not(.com-foto)::before { background: linear-gradient(90deg, rgba(16, 18, 15, .85) 0%, rgba(16, 18, 15, .2) 100%); }
 .hero-cine::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 200px; z-index: 1; background: linear-gradient(180deg, rgba(16, 18, 15, 0), #10120F); }
@@ -317,3 +315,20 @@ main:has(> .inicio) { max-width: none; padding: 0; gap: 0; }
   .faixa.agenda-hero { margin-top: -120px; }
   .agenda-caixa { padding: 16px; }
 }
+
+/* Direção visual — base e páginas de descoberta */
+.btn { border-radius: 6px; font-weight: 700; letter-spacing: .03em; }
+.btn:not(.mini) { min-height: 44px; text-transform: uppercase; font-size: 12.5px; }
+.chip { border-radius: 4px; }
+#nav a, #nav button { border-radius: 6px; }
+.caixa, .cartao { border-color: var(--borda-forte); }
+.capa-pagina { position: relative; overflow: hidden; min-height: clamp(190px, 24vw, 260px); display: flex; align-items: flex-end; border-radius: 10px; border: 1px solid var(--borda-forte); background: linear-gradient(135deg, #454D3F, #292F25); }
+.capa-pagina img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8) brightness(.85); }
+.capa-pagina::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(16, 18, 15, .94) 0%, rgba(16, 18, 15, .7) 42%, rgba(16, 18, 15, .15) 100%); }
+.capa-pagina-texto { position: relative; z-index: 2; padding: 24px; display: flex; flex-direction: column; gap: 6px; max-width: 34em; }
+.capa-pagina-texto h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1; }
+.capa-pagina-texto > p:not(.rotulo) { color: var(--caqui-claro); font-size: 15px; }
+.caixa.busca { border-top: 3px solid var(--caqui); }
+.agenda-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+main > .campos-grade, #bc-resultado .campos-grade { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+@media (max-width: 640px) { .capa-pagina::before { background: linear-gradient(180deg, rgba(16, 18, 15, .35) 0%, rgba(16, 18, 15, .92) 75%); } .capa-pagina-texto { padding: 18px; } }

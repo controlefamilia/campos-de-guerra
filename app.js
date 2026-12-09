@@ -135,10 +135,9 @@ function cartaoEvento(e) {
     <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
   </a>`;
 }
-const cartaoCampo = (c) => `<a class="cartao" href="#/campo/${c.id}">
-  ${c.banner_path ? `<img class="capa" src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : ''}
-  <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(localTxt(c.cidade, c.uf))}</span>${c.modalidades ? `<span>${esc(c.modalidades)}</span>` : ''}</div>
-  <p>${esc((c.descricao || '').slice(0, 140))}</p></a>`;
+const cartaoCampo = (c) => `<a class="campo-cartao" href="#/campo/${c.id}">
+  ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
+  <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
 
 // Links de navegação até a ENTRADA cadastrada do campo. Sem coordenadas, não inventa: mostra estado pendente.
 function blocoMapa(c) {
@@ -160,8 +159,8 @@ async function eventosPagina() {
   const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
   const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
-    <h1>Eventos</h1><p class="sub">Todos os eventos abertos nos campos da plataforma.</p>
-    <div class="caixa" id="busca-eventos"><h2>Buscar eventos</h2>
+    ${capaPagina('eventos', 'Agenda', 'Eventos', 'Todos os jogos abertos nos campos da plataforma.')}
+    <div class="caixa busca" id="busca-eventos"><h2>Buscar eventos</h2>
       <div class="campos-form">
         <label>Campo, evento ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
         <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
@@ -171,7 +170,7 @@ async function eventosPagina() {
       </div>
       <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
     </div>
-    <div class="linha"><h2>Próximos eventos</h2><span class="vazio" id="b-total"></span></div>
+    <div class="linha"><div><p class="rotulo">// Próximos jogos</p><h2>Agenda aberta</h2></div><span class="vazio" id="b-total"></span></div>
     <div id="b-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
@@ -179,7 +178,7 @@ async function eventosPagina() {
     const r = eventos.filter((e) => (!t || sem([e.titulo, e.campo_nome, e.campo_cidade, e.modalidade].join(' ')).includes(t)) && (!uf || e.campo_uf === uf) && (!mod || e.modalidade === mod)
       && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || precoDe(e) <= preco * 100) && (!vagas || e.vagas_restantes > 0));
     $('#b-total').textContent = `${r.length} de ${eventos.length} evento${eventos.length === 1 ? '' : 's'}`;
-    $('#b-resultado').innerHTML = r.length ? `<div class="grade">${r.map(cartaoEvento).join('')}</div>`
+    $('#b-resultado').innerHTML = r.length ? `<div class="agenda-lista">${r.map(linhaEvento).join('')}</div>`
       : `<p class="vazio">${eventos.length ? 'Nenhum evento com estes filtros. Tente limpar a busca.' : 'Nenhum evento aberto no momento.'}</p>`;
   };
   ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas'].forEach((s) => $(s).addEventListener('input', filtrar));
@@ -192,15 +191,15 @@ async function campos() {
   const ufs = [...new Set(lista.map((c) => c.uf).filter(Boolean))].sort();
   const favs = user ? (await q(sb.from('favoritos').select('campo_id').eq('user_id', user.id))).map((f) => f.campo_id) : [];
   const favoritos = lista.filter((c) => favs.includes(c.id));
-  app.innerHTML = `<h1>Campos</h1><p class="sub">Todos os campos da plataforma. Busque pelo nome ou pela cidade.</p>
-    ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
-    <div class="caixa campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
+  app.innerHTML = `${capaPagina('campos', 'Onde jogar', 'Campos', 'Todos os campos da plataforma. Busque pelo nome ou pela cidade.')}
+    ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="campos-grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
+    <div class="caixa busca campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
     <div id="bc-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
     const t = sem($('#bc-texto').value.trim()), uf = $('#bc-uf').value;
     const r = lista.filter((c) => (!t || sem(c.nome + ' ' + (c.cidade || '')).includes(t)) && (!uf || c.uf === uf));
-    $('#bc-resultado').innerHTML = r.length ? `<div class="grade">${r.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo encontrado.</p>';
+    $('#bc-resultado').innerHTML = r.length ? `<div class="campos-grade">${r.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo encontrado. Tente outro nome ou cidade.</p>';
   };
   $('#bc-texto').addEventListener('input', filtrar); $('#bc-uf').addEventListener('input', filtrar); filtrar();
 }

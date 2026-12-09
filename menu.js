@@ -120,9 +120,21 @@ function linhaEvento(e) {
     <span class="preco">${brl(precoDe(e))}</span></a>`;
 }
 
-// Foto do hero: banco de imagens com uso comercial livre (Licença Unsplash); crédito exibido no próprio hero
+// Foto do hero: banco de imagens com uso comercial livre (Licença Unsplash); autor e origem registrados em docs/creditos-de-imagens.md
 const FOTO_HERO = { base: 'https://images.unsplash.com/photo-1541513982013-5dc4f56697f9', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/Um9WPLvWV_M' };
-const fotoHero = (w) => `${FOTO_HERO.base}?auto=format&fit=crop&q=70&w=${w}`;
+const fotoBanco = (base, w) => `${base}?auto=format&fit=crop&q=70&w=${w}`;
+const fotoHero = (w) => fotoBanco(FOTO_HERO.base, w);
+const FOTOS_CAPA = {
+  eventos: { base: 'https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', autor: 'Taiwangun', pagina: 'https://unsplash.com/photos/y_9LlasV5K0', pos: '50% 30%' },
+  campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%' },
+};
+// Faixa de abertura das páginas de descoberta: foto, rótulo, título e apoio
+function capaPagina(chave, rotulo, titulo, apoio) {
+  const f = FOTOS_CAPA[chave];
+  return `<section class="capa-pagina">
+    <img src="${fotoBanco(f.base, 1400)}" srcset="${fotoBanco(f.base, 700)} 700w, ${fotoBanco(f.base, 1400)} 1400w" sizes="(min-width: 1160px) 1120px, 100vw" alt="" style="object-position:${f.pos}">
+    <div class="capa-pagina-texto"><p class="rotulo">// ${rotulo}</p><h1>${titulo}</h1><p>${apoio}</p></div></section>`;
+}
 
 async function inicio() {
   await carregarPrecos();
@@ -133,9 +145,6 @@ async function inicio() {
   const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
   const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
   const recurso = (titulo, texto) => `<div class="recurso"><h3>${titulo}</h3><p>${texto}</p></div>`;
-  const campoCartao = (c) => `<a class="campo-cartao" href="#/campo/${c.id}">
-    ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
-    <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
   app.innerHTML = `<div class="inicio">
     <section class="hero-cine com-foto">
       <img class="hero-foto" src="${fotoHero(1600)}" srcset="${fotoHero(800)} 800w, ${fotoHero(1600)} 1600w, ${fotoHero(2400)} 2400w" sizes="100vw" alt="" fetchpriority="high">
@@ -145,7 +154,6 @@ async function inicio() {
         <p>Encontre campos de airsoft, descubra os próximos jogos e garanta sua vaga.</p>
         <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos eventos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
       </div>
-      <a class="hero-credito" href="${FOTO_HERO.pagina}" target="_blank" rel="noopener">Foto: ${FOTO_HERO.autor} / Unsplash</a>
     </section>
     <section class="faixa agenda-hero" aria-labelledby="t-agenda">
       <div class="agenda-caixa">
@@ -156,7 +164,7 @@ async function inicio() {
     </section>
     ${destaque.length ? `<section class="faixa" aria-labelledby="t-campos">
       <div class="linha"><div>${rotulo('Onde jogar')}<h2 id="t-campos">Campos em destaque</h2></div><a class="seta" href="#/campos">Ver todos os campos →</a></div>
-      <div class="campos-grade">${destaque.map(campoCartao).join('')}</div>
+      <div class="campos-grade">${destaque.map(cartaoCampo).join('')}</div>
     </section>` : ''}
     <section class="faixa" aria-labelledby="t-jogador">
       <div>${rotulo('Para o jogador')}<h2 id="t-jogador">Do ingresso à carreira</h2></div>
