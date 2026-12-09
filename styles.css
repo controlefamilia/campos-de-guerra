@@ -456,3 +456,5 @@ html.anima [data-rev].visivel { animation: cb-subir .4s cubic-bezier(.2, .7, .2,
 .lt-item, .lt-sub a, #nav a { transition: background .15s, color .15s; }
 .carregando { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 .carregando::before { content: ''; width: 8px; height: 8px; background: var(--caqui); animation: cb-pulso 1s ease-in-out infinite; }
+
+main > .voltar + h1 { padding-left: 14px; border-left: 4px solid var(--caqui); font-size: clamp(34px, 5vw, 48px); }
