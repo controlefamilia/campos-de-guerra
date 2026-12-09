@@ -1,4 +1,4 @@
-"""Monta o zip do backup do Campo de Batalha a partir do resultado de `select public.backup_completo_servico() as backup`.
+"""Monta o zip do backup do Airsoft Base Brasil a partir do resultado de `select public.backup_completo_servico() as backup`.
 
 Uso: python3 montar_backup.py <arquivo com o resultado da consulta> <zip de saída>
 Aceita o resultado como o JSON puro da função ou como a resposta completa da ferramenta de SQL.
@@ -44,7 +44,7 @@ with zipfile.ZipFile(zbuf, 'w', zipfile.ZIP_DEFLATED) as z:
         'arquivos_guardados': len(arquivos), 'alteracoes_do_banco': len(migracoes),
         'linhas_por_tabela': {t: len(dados[t]) for t in sorted(dados)}}, ensure_ascii=False, indent=2))
     z.writestr('LEIA-ME.txt', '\r\n'.join([
-        'Backup do Campo de Batalha',
+        'Backup do Airsoft Base Brasil',
         'Gerado em (UTC): ' + gerado,
         '',
         'dados/                  uma tabela por arquivo, em JSON (todas as linhas)',

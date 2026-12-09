@@ -120,7 +120,7 @@ function renderNav() {
   if (AREA === 'site' || user) renderLateral();
 }
 
-/* ---------------- Página inicial: o que é o Campo de Batalha ---------------- */
+/* ---------------- Página inicial: o que é o Airsoft Base Brasil ---------------- */
 
 // Ícones de modalidade e de classe (kit oficial, traço 2 na grade 24). A cor vem do texto ao redor.
 const ICONES_JOGO = {
@@ -253,7 +253,7 @@ async function inicio() {
       </div>
     </section>
     <section class="faixa">
-      <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Campo de Batalha também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
+      <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Airsoft Base Brasil também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
       <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>
       <div id="patrocinio-home"></div>
     </section></div>`;

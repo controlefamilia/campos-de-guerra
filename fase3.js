@@ -121,7 +121,7 @@ async function operador() {
   $('#pf-exportar').addEventListener('click', async () => {
     try {
       const blob = new Blob([JSON.stringify(await q(sb.rpc('exportar_meus_dados')), null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meus-dados-campo-de-batalha.json'; a.click(); URL.revokeObjectURL(a.href);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meus-dados-airsoft-base-brasil.json'; a.click(); URL.revokeObjectURL(a.href);
     } catch (err) { falha(err); }
   });
   $('#pf-excluir')?.addEventListener('submit', async (ev) => {
@@ -165,7 +165,7 @@ async function perfilOperador(nick) {
     <div class="caixa identidade">${o.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(o.banner_path))}" alt="">` : ''}
       <div class="identidade-linha">${avatarHtml(o, 'grande')}
         <div><h1>${esc(o.nickname)}</h1>
-          <div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}<span>${o.seguidores} ${o.seguidores === 1 ? 'seguidor' : 'seguidores'}</span><span>No Campo de Batalha desde ${diaBR(o.desde).slice(3)}</span></div>
+          <div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}<span>${o.seguidores} ${o.seguidores === 1 ? 'seguidor' : 'seguidores'}</span><span>No Airsoft Base Brasil desde ${diaBR(o.desde).slice(3)}</span></div>
           ${o.bio ? `<p class="regras">${esc(o.bio)}</p>` : ''}
           <div class="acoes">${o.sou_eu ? '<a class="btn sec mini" href="#/operador">Editar meu perfil</a>'
             : user ? `<button class="btn mini" type="button" id="po-seguir">${o.sigo ? 'Deixar de seguir' : 'Seguir'}</button>

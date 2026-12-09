@@ -1,4 +1,4 @@
-/* Campo de Batalha — visual caqui militar e verde, cantos arredondados, tipografia leve */
+/* Airsoft Base Brasil — visual caqui militar e verde, cantos arredondados, tipografia leve */
 :root {
   --fundo: #10120F; --painel: #191C17; --painel-2: #22271F; --borda: #292F25; --borda-forte: #3A4234;
   --caqui: #B5A181; --caqui-claro: #E0D6C4; --caqui-escuro: #8A7A5E;
@@ -23,7 +23,7 @@ p { margin: 0; }
 
 .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 9px 20px; background: rgba(16, 18, 15, .9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--borda); position: sticky; top: 0; z-index: 10; }
 .marca { display: flex; align-items: center; gap: 9px; text-decoration: none; }
-.marca img { height: 34px; width: auto; }
+.marca img { height: 44px; width: auto; }
 .marca-texto { display: flex; flex-direction: column; font-family: var(--titulo); line-height: 1.05; }
 .marca-1 { font-size: 10px; font-weight: 500; color: var(--verde-claro); letter-spacing: .22em; }
 .marca-2 { font-size: 19px; font-weight: 400; color: var(--caqui); letter-spacing: .12em; }
@@ -590,7 +590,7 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 #nav a.btn.mini { min-height: 34px; text-transform: none; letter-spacing: 0; font-size: 13px; }
 @media (max-width: 760px) {
   .topo { gap: 6px; padding: 8px 10px; }
-  .marca img { height: 30px; }
+  .marca img { height: 38px; }
   .marca-texto { display: none; }
   #abrir-menu { width: 36px; height: 36px; }
   #nav { gap: 3px; overflow: visible; }

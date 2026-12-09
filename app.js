@@ -1,4 +1,4 @@
-/* Campo de Batalha — site de ingressos de airsoft. Dados e login: Supabase. */
+/* Airsoft Base Brasil — site de ingressos de airsoft. Dados e login: Supabase. */
 const SUPABASE_URL = 'https://cfofwpyaeotdecbractt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1'; // chave pública; o acesso é controlado pelas regras do banco
 const RECUPERANDO = /type=recovery/.test(location.hash); // voltou do link de "esqueci minha senha"
@@ -262,9 +262,9 @@ function baixarIcs(e) {
   const f = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const limpa = (t) => String(t || '').replace(/[,;\\]/g, (m) => '\\' + m).replace(/\n/g, ' ');
   const fim = e.data_fim || new Date(new Date(e.data_inicio).getTime() + 4 * 3600e3);
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Campo de Batalha//PT-BR', 'BEGIN:VEVENT', `UID:${e.id}@campodebatalha`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(e.data_inicio)}`, `DTEND:${f(fim)}`,
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Airsoft Base Brasil//PT-BR', 'BEGIN:VEVENT', `UID:${e.id}@airsoftbasebrasil`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(e.data_inicio)}`, `DTEND:${f(fim)}`,
     `SUMMARY:${limpa(e.titulo)}`, `LOCATION:${limpa([e.campo_nome, e.campo_endereco, localTxt(e.campo_cidade, e.campo_uf)].filter(Boolean).join(' - '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'evento-campo-de-batalha.ics';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'evento-airsoft-base-brasil.ics';
   document.body.appendChild(a); a.click(); a.remove();
 }
 
@@ -749,7 +749,7 @@ function recuperar() {
 /* ---------------- Páginas legais ---------------- */
 
 // Preencha para aparecer nas páginas legais (razão social, CNPJ e canal de contato do responsável pela plataforma)
-const ORG = { nome: 'Campo de Batalha', documento: '', contato: '' };
+const ORG = { nome: 'Airsoft Base Brasil', documento: '', contato: '' };
 const ATUALIZADO = '08/12/2026';
 const LEGAIS = [['#/termos', 'Termo de responsabilidade'], ['#/uso', 'Termos de uso'], ['#/privacidade', 'Privacidade e cookies'], ['#/cancelamento', 'Cancelamento e reembolso']];
 const secao = (titulo, itens) => `<div class="caixa"><h2>${titulo}</h2><ol class="legal">${itens.map((i) => `<li>${i}</li>`).join('')}</ol></div>`;
@@ -806,9 +806,9 @@ function termos() {
 }
 
 function termosDeUso() {
-  paginaLegal('Termos de uso', 'Regras para usar a plataforma Campo de Batalha.', [
+  paginaLegal('Termos de uso', 'Regras para usar a plataforma Airsoft Base Brasil.', [
     secao('O que é a plataforma', [
-      'O Campo de Batalha divulga eventos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
+      'O Airsoft Base Brasil divulga eventos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
       'Cada evento é organizado pelo Comando do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
     ]),
     secao('Conta', [
@@ -888,7 +888,7 @@ function cancelamento() {
 
 function renderRodape() {
   const base = AREA === 'site' ? '' : '../';
-  $('.rodape').innerHTML = `<span>Campo de Batalha · Plataforma de eventos de airsoft</span>
+  $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de eventos de airsoft</span>
     <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}${AREA === 'site' ? '<a href="equipe/">Área da equipe</a>' : ''}</nav>`;
   let aceito = false;
   try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }
@@ -1045,7 +1045,7 @@ async function seguranca() {
   $('#mfa-ativar')?.addEventListener('click', async () => {
     // Remove tentativas anteriores que não foram concluídas
     for (const f of (data?.all || []).filter((x) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
-    const { data: novo, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Campo de Batalha ' + Date.now() });
+    const { data: novo, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Airsoft Base Brasil ' + Date.now() });
     if (error) return falha(error);
     $('#mfa-area').innerHTML = `<p>1. Instale um aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou Authy).<br>2. No aplicativo, leia este QR Code.<br>3. Digite abaixo o código de 6 números que aparecer.</p>
       <div class="qr"><img src="${esc(novo.totp.qr_code)}" alt="QR Code para o aplicativo autenticador" style="width:100%;height:100%"></div>

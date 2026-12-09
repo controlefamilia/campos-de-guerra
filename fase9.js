@@ -28,7 +28,7 @@ async function plataforma() {
   const situacao = (c) => (c.status !== 'ativo' ? `<span class="chip cinza">${c.status === 'suspenso' ? 'Suspenso' : 'Encerrado'}</span>` : emCortesia(c) ? `<span class="chip ok">Cortesia até ${diaBR(c.cortesia_ate)}</span>` : '<span class="chip">Ativo</span>');
 
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Receita da plataforma</h1>
-    <p class="sub">Quanto os campos, as lojas e os patrocinadores pagam para estar no Campo de Batalha. Só o Admin Master vê esta tela; ela não tem relação com o financeiro de cada campo.</p>
+    <p class="sub">Quanto os campos, as lojas e os patrocinadores pagam para estar no Airsoft Base Brasil. Só o Admin Master vê esta tela; ela não tem relação com o financeiro de cada campo.</p>
     <div class="stats">${stat(brl(mensal), 'Receita mensal recorrente')}${stat(brl(porTipo('campo')), 'Campos, por mês')}${stat(brl(porTipo('loja')), 'Lojas, por mês')}${stat(brl(porTipo('patrocinador')), 'Patrocinadores, por mês')}
       ${stat(brl(recebidoMes), 'Recebido neste mês')}${stat(brl(aReceber), `A receber${atrasadas ? ` (${atrasadas} em atraso)` : ''}`)}${stat(cortesias.length, 'Cortesias ativas')}</div>
     <div class="caixa busca"><h2>Novo contrato</h2>
@@ -120,7 +120,7 @@ async function chamados() {
   const lista = await q(sb.from('chamados').select('*, autor:profiles!chamados_aberto_por_fkey(nome, email), campo:campos(nome)').order('created_at', { ascending: false }).limit(200));
   const abertos = lista.filter((c) => c.status === 'aberto' || c.status === 'em_andamento').length;
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${admin ? 'Chamados de suporte' : 'Suporte'}</h1>
-    <p class="sub">${admin ? `Problemas, dúvidas e sugestões enviados por Comandos, colaboradores e jogadores. ${abertos} em aberto.` : 'Fale com a equipe do Campo de Batalha: relate um problema, tire uma dúvida ou sugira uma melhoria.'}</p>
+    <p class="sub">${admin ? `Problemas, dúvidas e sugestões enviados por Comandos, colaboradores e jogadores. ${abertos} em aberto.` : 'Fale com a equipe do Airsoft Base Brasil: relate um problema, tire uma dúvida ou sugira uma melhoria.'}</p>
     ${admin ? '' : `<div class="caixa busca"><h2>Abrir chamado</h2><form id="ch-novo"><div class="campos-form">
       <label>Assunto<select id="ch-cat">${Object.entries(CAT_CHAMADO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label>Urgência<select id="ch-prio">${Object.entries(PRIO_CHAMADO).map(([k, v]) => `<option value="${k}"${k === 'media' ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
@@ -168,7 +168,7 @@ async function anuncios() {
       ${parceiros.length ? `<form id="an-novo"><div class="campos-form">
         <label>Parceiro<select id="an-parc">${parceiros.map((p) => `<option value="${p.id}">${esc(p.nome)}${p.banner_path ? '' : ' (sem banner)'}${p.ativo ? '' : ' (desligado)'}</option>`).join('')}</select></label>
         <label>Espaço<select id="an-pos">${Object.entries(POSICOES_ANUNCIO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-        <label>Chamada (opcional)<input id="an-titulo" maxlength="80" placeholder="Ex.: 10% para operadores do Campo de Batalha"></label>
+        <label>Chamada (opcional)<input id="an-titulo" maxlength="80" placeholder="Ex.: 10% para operadores do Airsoft Base Brasil"></label>
         <label>De<input type="date" id="an-ini" required value="${hoje}"></label><label>Até (vazio = sem data para sair)<input type="date" id="an-fim"></label>
         <label>Peso no rodízio (1 a 10)<input type="number" id="an-peso" min="1" max="10" value="1"></label></div>
         <button class="btn" type="submit">Ativar neste espaço</button></form>` : '<p class="vazio">Cadastre primeiro o parceiro em Patrocínio, lojas e fidelidade.</p>'}</div>
@@ -253,7 +253,7 @@ async function anuncios() {
     document.body.insertAdjacentHTML('beforeend', `<div class="convite-app" role="dialog" aria-modal="true" aria-label="Baixe nosso aplicativo"><div class="convite-caixa">
       <button type="button" class="popup-fechar" aria-label="Fechar">×</button>
       <img src="${FOTO_CONVITE_APP}" alt="">
-      <div class="convite-texto"><p class="rotulo">// No seu bolso</p><h2>Campo de Batalha no celular</h2>
+      <div class="convite-texto"><p class="rotulo">// No seu bolso</p><h2>Airsoft Base Brasil no celular</h2>
         <p>Ingresso com QR Code, agenda dos jogos e sua carreira de operador, direto da tela inicial.</p>
         <button type="button" class="btn grande convite-botao" id="convite-baixar">Baixe nosso aplicativo</button>
         <p class="vazio" id="convite-ajuda" hidden></p></div></div></div>`);
@@ -334,7 +334,7 @@ async function pontosAdmin() {
     <div class="caixa busca"><h2>Novo produto</h2><form id="pm-form"><div class="campos-form">
       <label>Nome do produto<input id="pm-nome" required maxlength="100" placeholder="Ex.: Magazine mid-cap 120 BBs"></label>
       <label>Categoria<input id="pm-cat" maxlength="40" placeholder="Ex.: Réplicas, Magazines, Coletes"></label>
-      <label>Oferecido por<select id="pm-parc"><option value="">Campo de Batalha</option>${parceiros.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></label>
+      <label>Oferecido por<select id="pm-parc"><option value="">Airsoft Base Brasil</option>${parceiros.map((p) => `<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></label>
       <label>Valor do produto (R$)<input type="number" id="pm-valor" min="0" step="0.01" required value="0"></label>
       <label>Custo em pontos<input type="number" id="pm-pontos" min="1" required value="${ppr}"></label>
       <label>Estoque<input type="number" id="pm-estoque" min="0" required value="1"></label></div>
@@ -342,7 +342,7 @@ async function pontosAdmin() {
       <label class="inline"><input type="checkbox" id="pm-dest"> Mostrar como destaque</label>
       <button class="btn" type="submit">Adicionar ao catálogo</button></form></div>
     <div class="caixa"><div class="linha"><h2>Catálogo</h2><span class="vazio">${premios.length} ${premios.length === 1 ? 'produto' : 'produtos'}</span></div>
-      ${premios.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Valor</th><th>Pontos</th><th>Estoque</th><th>Situação</th><th></th></tr></thead><tbody>${premios.map((p) => `<tr><td><b>${esc(p.nome)}</b><br><span class="vazio">${esc(p.categoria || 'Sem categoria')} · ${esc(p.parceiro?.nome || 'Campo de Batalha')}</span></td><td>${brl(p.valor_centavos)}</td><td>${milhar(p.pontos)}</td>
+      ${premios.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Valor</th><th>Pontos</th><th>Estoque</th><th>Situação</th><th></th></tr></thead><tbody>${premios.map((p) => `<tr><td><b>${esc(p.nome)}</b><br><span class="vazio">${esc(p.categoria || 'Sem categoria')} · ${esc(p.parceiro?.nome || 'Airsoft Base Brasil')}</span></td><td>${brl(p.valor_centavos)}</td><td>${milhar(p.pontos)}</td>
         <td><input type="number" min="0" value="${p.estoque}" data-pm-estoque="${p.id}" aria-label="Estoque de ${esc(p.nome)}" style="width:86px"></td><td>${p.ativo ? '<span class="chip ok">No catálogo</span>' : '<span class="chip cinza">Fora do catálogo</span>'}</td>
         <td><button class="btn sec mini" type="button" data-pm-alternar="${p.id}" data-ativo="${p.ativo}">${p.ativo ? 'Tirar' : 'Recolocar'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum produto cadastrado.</p>'}</div>
     <div class="caixa"><h2>Trocas pedidas</h2>${resgates.length ? `<div class="tabela-box"><table><thead><tr><th>Operador</th><th>Produto</th><th>Pontos</th><th>Pedido em</th><th>Situação</th></tr></thead><tbody>${resgates.map((r) => `<tr><td><b>${esc(r.pessoa?.nickname || r.pessoa?.nome || '')}</b><br><span class="vazio">${esc(r.pessoa?.email || '')}${r.pessoa?.telefone ? ' · ' + esc(r.pessoa.telefone) : ''}</span></td><td>${esc(r.premio_nome)}</td><td>${milhar(r.pontos)}</td><td>${dataBR(r.created_at)}</td>
@@ -408,7 +408,7 @@ async function backupPagina() {
       const total = Object.values(contagem).reduce((s, n) => s + n, 0);
       zip.file('resumo.json', JSON.stringify({ gerado_em: agora.toISOString(), gerado_por: user.email, tabelas: tabelas.length, linhas: total, arquivos_guardados: arquivos.length, alteracoes_do_banco: migracoes.length, linhas_por_tabela: contagem }, null, 2));
       zip.file('LEIA-ME.txt', [
-        'Backup do Campo de Batalha',
+        'Backup do Airsoft Base Brasil',
         'Gerado em: ' + agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
         '',
         'dados/                  uma tabela por arquivo, em JSON (todas as linhas)',
@@ -422,7 +422,7 @@ async function backupPagina() {
       status.textContent = 'Compactando…';
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
       const dia = agora.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16).replace(' ', '_').replace(':', 'h');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `campo-de-batalha-backup-${dia}.zip`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `airsoft-base-brasil-backup-${dia}.zip`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       status.textContent = `Backup pronto: ${tabelas.length} tabelas, ${total} linhas, ${(blob.size / 1024).toFixed(0)} KB.`;
     } catch (err) { status.textContent = ''; falha(err); }

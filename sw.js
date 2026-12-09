@@ -1,7 +1,7 @@
 // Aplicativo instalável: guarda só os arquivos do próprio site (telas, estilos, scripts, logo).
 // Nada que venha do banco é guardado: ingressos, perfis e financeiro sempre vêm da rede.
-const CACHE = 'cdb-v3';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'assets/logo.png?v=3']).catch(() => {}))); });
+const CACHE = 'cdb-v4';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'assets/logo.png?v=4']).catch(() => {}))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', (e) => { if (e.data === 'limpar') caches.delete(CACHE); });
 self.addEventListener('fetch', (e) => {

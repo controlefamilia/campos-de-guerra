@@ -48,13 +48,13 @@ async function dados(tipo, chave, origem) {
   if (tipo === 'unidade' && ID.test(chave)) {
     const u = await api('rpc/equipe_detalhe', { p_equipe: chave });
     if (!u) return null;
-    return { titulo: `${u.nome} [${u.sigla}] · unidade de airsoft`, descricao: curto(u.descricao || `Unidade ${u.nome} no Campo de Batalha.`), imagem: u.banner_path ? midia(u.banner_path) : u.brasao_path ? midia(u.brasao_path) : null,
+    return { titulo: `${u.nome} [${u.sigla}] · unidade de airsoft`, descricao: curto(u.descricao || `Unidade ${u.nome} no Airsoft Base Brasil.`), imagem: u.banner_path ? midia(u.banner_path) : u.brasao_path ? midia(u.brasao_path) : null,
       corpo: `<h1>${esc(u.nome)} [${esc(u.sigla)}]</h1><p>${esc(local(u.cidade, u.uf))}</p><p>${esc(u.descricao || '')}</p>`, ld: null };
   }
   if (tipo === 'operador' && /^[A-Za-z0-9_.-]{3,20}$/.test(chave)) {
     const o = await api('rpc/perfil_publico', { p_nickname: chave });
     if (!o) return null;
-    return { titulo: `${o.nickname} · operador no Campo de Batalha`, descricao: curto(o.bio || `Perfil público do operador ${o.nickname} no Campo de Batalha.`),
+    return { titulo: `${o.nickname} · operador no Airsoft Base Brasil`, descricao: curto(o.bio || `Perfil público do operador ${o.nickname} no Airsoft Base Brasil.`),
       imagem: o.avatar_path ? midia(o.avatar_path) : null, corpo: `<h1>${esc(o.nickname)}</h1>${o.classe ? `<p>${esc(o.classe)}</p>` : ''}<p>${esc(o.bio || '')}</p>`, ld: null };
   }
   return null;
@@ -82,11 +82,11 @@ export async function onRequest(context) {
   const d = await dados(tipo, chave, url.origin);
   const rota = `/${tipo}/${encodeURIComponent(chave)}`;
   const canonica = `${url.origin}${rota}`;
-  const titulo = d ? d.titulo : 'Página não encontrada · Campo de Batalha';
+  const titulo = d ? d.titulo : 'Página não encontrada · Airsoft Base Brasil';
   const descricao = d ? d.descricao : 'Esta página não existe ou não é pública.';
   const imagem = d?.imagem || `${url.origin}/assets/logo.png`;
   const cabeca = `<base href="/">\n<title>${esc(titulo)}</title>\n<meta name="description" content="${esc(descricao)}">\n${d ? `<link rel="canonical" href="${esc(canonica)}">` : '<meta name="robots" content="noindex">'}
-<meta property="og:type" content="website"><meta property="og:site_name" content="Campo de Batalha"><meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Airsoft Base Brasil"><meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
 <meta property="og:url" content="${esc(canonica)}"><meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="${d?.imagem ? 'summary_large_image' : 'summary'}">
 ${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</g, '\\u003c')}</script>` : ''}
 <meta name="rota-inicial" content="${esc(rota)}">`;

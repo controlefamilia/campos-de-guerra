@@ -544,7 +544,7 @@ async function leitor(id) {
     if (codigo === ultimo && Date.now() - ultimoEm < 4000) return;
     ocupado = true; ultimo = codigo; ultimoEm = Date.now();
     try {
-      if (!UUID.test(codigo)) return mostrar('negado', 'QR inválido', ['Este código não é um ingresso do Campo de Batalha.']);
+      if (!UUID.test(codigo)) return mostrar('negado', 'QR inválido', ['Este código não é um ingresso do Airsoft Base Brasil.']);
       let r = null;
       if (OFF.online) { try { r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo })); } catch (err) { if (!ehFalhaDeRede(err)) throw err; marcarOffline(); } }
       if (!r) r = validarLocal(codigo);
@@ -715,7 +715,7 @@ async function exportarPdf(nome, titulo, subtitulo, resumo, cabecalho, linhas) {
   if (!window.jspdf) await carregarScript(RAIZ + 'vendor/jspdf.umd.min.js?v=1');
   if (!window.jspdf.jsPDF.API.autoTable) await carregarScript(RAIZ + 'vendor/jspdf.plugin.autotable.min.js?v=1');
   const doc = new window.jspdf.jsPDF({ orientation: cabecalho.length > 6 ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
-  doc.setFontSize(16); doc.text('Campo de Batalha', 40, 44);
+  doc.setFontSize(16); doc.text('Airsoft Base Brasil', 40, 44);
   doc.setFontSize(12); doc.text(titulo, 40, 64);
   doc.setFontSize(9); doc.setTextColor(90); doc.text(subtitulo + ' · gerado em ' + dataBR(new Date().toISOString()), 40, 80);
   let y = 96;

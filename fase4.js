@@ -159,7 +159,7 @@ async function aar(id) {
   $('#aar-compartilhar')?.addEventListener('click', async () => {
     const link = new URL(RAIZ || '.', document.baseURI).href + '#/resultado/' + id;
     const texto = `Missão concluída: ${r.titulo}, no campo ${r.campo}. ${L.filter((l) => l.resultado === 'vitoria').length} vitórias em ${L.length} ${L.length === 1 ? 'partida' : 'partidas'}${somaDe('objetivos') != null ? `, ${somaDe('objetivos')} objetivos` : ''}.`;
-    try { if (navigator.share) await navigator.share({ title: 'Campo de Batalha', text: texto, url: link }); else { await navigator.clipboard.writeText(texto + ' ' + link); aviso('Texto e link copiados.'); } } catch (err) { if (err?.name !== 'AbortError') aviso('Não foi possível compartilhar.', true); }
+    try { if (navigator.share) await navigator.share({ title: 'Airsoft Base Brasil', text: texto, url: link }); else { await navigator.clipboard.writeText(texto + ' ' + link); aviso('Texto e link copiados.'); } } catch (err) { if (err?.name !== 'AbortError') aviso('Não foi possível compartilhar.', true); }
   });
   $('#aar-ct')?.addEventListener('submit', async (ev) => { ev.preventDefault(); try { await q(sb.rpc('contestar_resultado', { p_evento: id, p_texto: $('#aar-texto').value })); aviso('Contestação enviada para a organização.'); rotear(); } catch (err) { falha(err); } });
 }
