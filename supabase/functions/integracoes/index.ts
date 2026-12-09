@@ -38,17 +38,41 @@ async function usarEstado(state: string | null, plataforma: string) {
   const { data } = await adm.from("integracao_estados").delete().eq("state", state).eq("plataforma", plataforma).gt("expira_em", new Date().toISOString()).select().maybeSingle();
   return data;
 }
-async function salvarConexao(parceiro: string, plataforma: string, loja: string, url: string | null, token: string) {
+type Tok = { access_token: string; refresh_token?: string; expires_in?: number; refresh_token_expires_in?: number };
+const emSeg = (s?: number) => (s ? new Date(Date.now() + s * 1000).toISOString() : null);
+async function guardarToken(integracaoId: string, t: Tok) {
+  await adm.from("lojas_tokens").upsert({
+    integracao_id: integracaoId, access_token: t.access_token, refresh_token: t.refresh_token ?? null,
+    expira_em: emSeg(t.expires_in), refresh_expira_em: emSeg(t.refresh_token_expires_in), atualizado_em: new Date().toISOString(),
+  });
+}
+async function salvarConexao(parceiro: string, plataforma: string, loja: string, url: string | null, token: string | Tok) {
   const { data: integ, error } = await adm.from("lojas_integracoes")
     .upsert({ parceiro_id: parceiro, plataforma, loja_externa: loja, loja_url: url, status: "ativa", conectado_em: new Date().toISOString(), ultimo_erro: null }, { onConflict: "parceiro_id,plataforma" })
     .select().single();
   if (error) throw error;
-  await adm.from("lojas_tokens").upsert({ integracao_id: integ.id, access_token: token, atualizado_em: new Date().toISOString() });
+  await guardarToken(integ.id, typeof token === "string" ? { access_token: token } : token);
   return integ;
 }
+// Token válido da loja. Shopify: o token dura 1 h; renova com o refresh_token (que também se renova).
 async function tokenDe(integracaoId: string) {
-  const { data } = await adm.from("lojas_tokens").select("access_token").eq("integracao_id", integracaoId).maybeSingle();
-  return data?.access_token as string | undefined;
+  const { data } = await adm.from("lojas_tokens").select("access_token, refresh_token, expira_em, lojas_integracoes(plataforma, loja_externa)")
+    .eq("integracao_id", integracaoId).maybeSingle();
+  if (!data) return undefined;
+  const venceLogo = data.expira_em && new Date(data.expira_em).getTime() - Date.now() < 5 * 60 * 1000;
+  const integ = (data as any).lojas_integracoes;
+  if (!venceLogo || !data.refresh_token || integ?.plataforma !== "shopify") return data.access_token as string;
+  const r = await fetch(`https://${integ.loja_externa}/admin/oauth/access_token`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ client_id: Deno.env.get("SHOPIFY_CLIENT_ID") ?? "", client_secret: Deno.env.get("SHOPIFY_CLIENT_SECRET") ?? "", grant_type: "refresh_token", refresh_token: data.refresh_token }),
+  });
+  const t = await r.json().catch(() => ({}));
+  if (!t.access_token) {
+    await adm.from("lojas_integracoes").update({ status: "erro", ultimo_erro: "A Shopify pediu nova autorização. Clique em Conectar de novo." }).eq("id", integracaoId);
+    return undefined;
+  }
+  await guardarToken(integracaoId, t);
+  return t.access_token as string;
 }
 
 /* ---------- Venda: liga o pedido ao clique da vitrine ---------- */
@@ -83,6 +107,11 @@ async function registrarVenda(integ: { parceiro_id: string; plataforma: string }
 }
 
 /* ---------- Produtos ---------- */
+async function recontar(integ: { id: string; parceiro_id: string; plataforma: string }) {
+  const { count } = await adm.from("produtos").select("id", { count: "exact", head: true })
+    .eq("parceiro_id", integ.parceiro_id).eq("origem", integ.plataforma).eq("ativo", true);
+  await adm.from("lojas_integracoes").update({ produtos_importados: count ?? 0, ultima_sinc: new Date().toISOString() }).eq("id", integ.id);
+}
 async function gravarProdutos(parceiro: string, origem: string, itens: Record<string, unknown>[], completo: boolean) {
   const vistos: string[] = [];
   for (const it of itens) {
@@ -187,6 +216,7 @@ async function nsWebhook(req: Request) {
     const p = await (await nsApi(integ.loja_externa, token, `/products/${ev.id}`)).json();
     const x = nsProduto(p); if (x) await gravarProdutos(integ.parceiro_id, "nuvemshop", [x], false);
   }
+  await recontar(integ);
   return json({ ok: true });
 }
 
@@ -234,13 +264,13 @@ async function shCallback(url: URL) {
   const loja = url.searchParams.get("shop") ?? "";
   if (!est || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(loja) || (est.loja_externa && est.loja_externa !== loja)) return voltar(false, "Conexão expirada. Tente de novo pela página Minha loja.");
   const r = await fetch(`https://${loja}/admin/oauth/access_token`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: Deno.env.get("SHOPIFY_CLIENT_ID"), client_secret: Deno.env.get("SHOPIFY_CLIENT_SECRET"), code: url.searchParams.get("code") }),
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ client_id: Deno.env.get("SHOPIFY_CLIENT_ID") ?? "", client_secret: Deno.env.get("SHOPIFY_CLIENT_SECRET") ?? "", code: url.searchParams.get("code") ?? "", expiring: "1" }),
   });
   const t = await r.json().catch(() => ({}));
   if (!t.access_token) return voltar(false, "Não foi possível autorizar na Shopify.");
   const shop = (await (await shApi(loja, t.access_token, "/shop.json")).json().catch(() => ({}))).shop ?? {};
-  const integ = await salvarConexao(est.parceiro_id, "shopify", loja, shop.domain ? `https://${shop.domain}` : null, t.access_token);
+  const integ = await salvarConexao(est.parceiro_id, "shopify", loja, shop.domain ? `https://${shop.domain}` : null, t);
   for (const topic of ["orders/paid", "orders/cancelled", "products/create", "products/update", "products/delete"]) {
     await shApi(loja, t.access_token, "/webhooks.json", { method: "POST", body: JSON.stringify({ webhook: { topic, address: `${BASE}/shopify/webhook`, format: "json" } }) }).catch(() => {});
   }
@@ -273,6 +303,7 @@ async function shWebhook(req: Request) {
     const dominio = (integ.loja_url ?? `https://${loja}`).replace(/^https?:\/\//, "");
     await gravarProdutos(integ.parceiro_id, "shopify", [shProduto(o, dominio)], false);
   }
+  await recontar(integ);
   return json({ ok: true });
 }
 
