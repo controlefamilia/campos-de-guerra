@@ -214,10 +214,8 @@ async function campo(id) {
   const futuros = todos.filter((e) => e.status === 'publicado' && new Date(e.data_inicio) > agora);
   const passados = todos.filter((e) => new Date(e.data_inicio) <= agora).reverse();
   const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
-  app.innerHTML = `<a class="voltar" href="#/campos">← Todos os campos</a>
-    ${c.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(c.banner_path))}" alt="Foto do campo ${esc(c.nome)}">` : ''}
-    <div class="linha"><div class="titulo-campo">${c.logo_path ? `<img src="${esc(urlMidia(c.logo_path))}" alt="">` : ''}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc(localTxt(c.cidade, c.uf))}</p></div></div>
-      <div class="acoes"><button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button></div></div>
+  app.innerHTML = `${cabecaDetalhe({ foto: c.banner_path ? urlMidia(c.banner_path) : '', voltar: { href: '#/campos', texto: 'Todos os campos' }, etiqueta: 'Campo', titulo: c.nome, linhas: [esc(localTxt(c.cidade, c.uf))],
+      acoes: `<button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button>` })}
     ${c.modalidades ? `<div class="acoes">${c.modalidades.split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
     <div class="duas">
       <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
@@ -230,8 +228,8 @@ async function campo(id) {
     <div class="caixa"><div class="linha"><h2>Calendário de eventos</h2>
       <div class="acoes"><button class="btn sec mini" type="button" id="cal-ant" aria-label="Mês anterior">‹</button><b id="cal-titulo"></b><button class="btn sec mini" type="button" id="cal-prox" aria-label="Próximo mês">›</button></div></div>
       <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
-    <h2>Próximos eventos</h2>
-    ${futuros.length ? `<div class="grade">${futuros.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto neste campo.</p>'}
+    <div><p class="rotulo">// Agenda do campo</p><h2>Próximos jogos</h2></div>
+    ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os eventos</a></div>'}
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Eventos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;

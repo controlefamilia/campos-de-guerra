@@ -63,14 +63,10 @@ async function evento(id) {
     </form>`;
   }
   const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
-  app.innerHTML = `<a class="voltar" href="#/campo/${e.campo_id}">← ${esc(e.campo_nome)}</a>
-    ${e.banner_path || e.campo_banner_path ? `<img class="capa-campo" src="${esc(urlMidia(e.banner_path || e.campo_banner_path))}" alt="">` : ''}
-    <span class="chip">${esc(e.modalidade)}</span>
-    <h1>${esc(e.titulo)}</h1>
-    <div class="meta"><span><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span>
-      <span>Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}</span></div>
+  app.innerHTML = `${cabecaDetalhe({ foto: e.banner_path || e.campo_banner_path ? urlMidia(e.banner_path || e.campo_banner_path) : '', voltar: { href: '#/campo/' + e.campo_id, texto: e.campo_nome }, etiqueta: e.modalidade, titulo: e.titulo, data: e.data_inicio,
+      linhas: [`<a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
     <div class="duas">
-      <div class="caixa"><div class="linha"><span class="preco">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
+      <div class="caixa busca"><p class="rotulo">// Garanta sua vaga</p><div class="linha"><span class="preco grande">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
       <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
         <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Copiar link do evento</button></div></div>

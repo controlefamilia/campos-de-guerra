@@ -144,6 +144,22 @@ function vestirAcesso() {
   tela.querySelector('.acesso-form').appendChild(caixa);
 }
 
+// Cabeçalho das páginas de campo e de evento: usa a foto cadastrada (quando existe) como fundo
+function cabecaDetalhe({ foto, voltar, etiqueta, titulo, linhas = [], data, acoes = '' }) {
+  const d = data ? new Date(data) : null;
+  const mes = d ? d.toLocaleDateString(LOCAL.idioma, { month: 'short' }).replace('.', '') : '';
+  return `<section class="cabeca-detalhe${foto ? ' com-foto' : ''}">
+    ${foto ? `<img src="${esc(foto)}" alt="">` : ''}
+    <div class="cabeca-detalhe-texto">
+      ${voltar ? `<a class="voltar" href="${voltar.href}">← ${esc(voltar.texto)}</a>` : ''}
+      <div class="cabeca-detalhe-linha">
+        ${d ? `<span class="data-bloco grande"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>` : ''}
+        <div>${etiqueta ? `<p class="rotulo">// ${esc(etiqueta)}</p>` : ''}<h1>${esc(titulo)}</h1>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>
+      </div>
+      ${acoes ? `<div class="acoes">${acoes}</div>` : ''}
+    </div></section>`;
+}
+
 // Faixa de abertura das páginas de descoberta: foto, rótulo, título e apoio
 function capaPagina(chave, rotulo, titulo, apoio) {
   const f = FOTOS_CAPA[chave];
