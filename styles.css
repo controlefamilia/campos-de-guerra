@@ -343,7 +343,9 @@ main:has(> .acesso) { max-width: none; padding: 0; gap: 0; }
 .acesso .caixa.estreita { margin: 0; max-width: none; background: rgba(25, 28, 23, .94); border-top: 3px solid var(--caqui); }
 .acesso .caixa.estreita h1 { font-size: 40px; }
 .acesso-admin { background: #000; }
-.acesso-admin > img { object-fit: contain; object-position: 82% 50%; filter: none; }
+.acesso-admin > img { inset: 0 8% 0 auto; width: auto; height: 100%; object-fit: contain; filter: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 80%, transparent 100%); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%), linear-gradient(180deg, #000 80%, transparent 100%); mask-composite: intersect; }
 .acesso-admin::before { background: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, .85) 40%, rgba(0, 0, 0, 0) 70%); }
 .acesso-admin .caixa.estreita { background: rgba(10, 11, 9, .92); }
 .acesso-equipe > img { object-position: 50% 55%; }
@@ -351,6 +353,6 @@ main:has(> .acesso) { max-width: none; padding: 0; gap: 0; }
   .acesso { align-items: flex-end; }
   .acesso::before { background: linear-gradient(180deg, rgba(16, 18, 15, .45) 0%, rgba(16, 18, 15, .94) 55%); }
   .acesso-form { margin: 0 auto; padding: 150px 16px 28px; }
-  .acesso-admin > img { object-fit: cover; object-position: 50% 15%; }
+  .acesso-admin > img { inset: 0; width: 100%; object-fit: cover; object-position: 50% 15%; -webkit-mask-image: none; mask-image: none; }
   .acesso-admin::before { background: linear-gradient(180deg, rgba(0, 0, 0, .2) 0%, #000 60%); }
 }
