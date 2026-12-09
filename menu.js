@@ -40,6 +40,7 @@ function menusLaterais() {
     { ic: 'inicio', rot: 'Início', href: '#/' },
     { ic: 'evento', rot: 'Eventos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
+    { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
@@ -106,9 +107,9 @@ function renderLateral() {
 // Barra superior: só o essencial. O resto fica no menu lateral.
 function renderNav() {
   const h = location.hash || '#/';
-  const link = (href, txt) => `<a href="${href}"${AREA === 'site' && h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
+  const link = (href, txt, extra = '') => `<a href="${href}" class="${extra}${AREA === 'site' && h === href ? ' ativo' : ''}"${AREA === 'site' && h === href ? ' aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
-  if (!user) html = AREA === 'site' ? link('#/', 'Início') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn sec mini" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
+  if (!user) html = AREA === 'site' ? link('#/', 'Início', 'so-largo') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas', 'so-largo') + '<a class="nav-login" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
   else html = link(elo('site', '#/'), 'Início') + link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
@@ -234,11 +235,6 @@ async function inicio() {
           : `<p class="vazio">Nenhum jogo aberto na agenda agora. Conheça os campos e acompanhe o calendário de cada um.</p><div class="acoes"><a class="btn acao" href="#/campos">Explorar campos</a></div>`}
       </div>
     </section>
-    ${user ? '' : `<section class="faixa" aria-labelledby="t-cadastro"><div class="caixa chamada-cadastro">
-      <div><p class="rotulo">// Para operadores</p><h2 id="t-cadastro">Crie sua conta em 1 minuto</h2>
-        <ol class="passos-cadastro"><li><b>1</b> Toque em Cadastre-se</li><li><b>2</b> Informe nome, telefone, e-mail e uma senha</li><li><b>3</b> Pronto: garanta sua vaga e comece a juntar pontos</li></ol></div>
-      <a class="btn acao grande-cadastro" href="#/cadastro">Cadastre-se</a></div></section>
-    <a class="cadastro-fixo" href="#/cadastro">Cadastre-se <span>é grátis</span></a>`}
     ${destaque.length ? `<section class="faixa" aria-labelledby="t-campos">
       <div class="linha"><div>${rotulo('Onde jogar')}<h2 id="t-campos">Campos em destaque</h2></div><a class="seta" href="#/campos">Ver todos os campos →</a></div>
       <div class="campos-grade">${destaque.map(cartaoCampo).join('')}</div>

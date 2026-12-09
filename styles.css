@@ -571,20 +571,7 @@ label.btn { flex-direction: row; color: var(--texto); cursor: pointer; }
 #nav a.nav-cadastro { background: var(--caqui); color: #1B1A14; font-weight: 700; padding: 7px 16px; border: 0; }
 .hero-cadastro { color: var(--caqui-claro); font-size: 14.5px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hero-cadastro b { color: var(--caqui); text-decoration: underline; text-underline-offset: 4px; }
-.chamada-cadastro { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; border: 1px solid var(--caqui); border-top: 3px solid var(--caqui); background: linear-gradient(120deg, #292F25 0%, var(--painel) 75%); }
-.chamada-cadastro > div { flex: 1 1 320px; display: flex; flex-direction: column; gap: 10px; }
-.passos-cadastro { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; }
-.passos-cadastro li { display: flex; align-items: center; gap: 10px; }
-.passos-cadastro b { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--caqui); color: #1B1A14; display: inline-flex; align-items: center; justify-content: center; font: 400 18px/1 var(--titulo); }
-.btn.grande-cadastro { min-height: 64px; padding: 0 40px; font-size: 18px; animation: cb-piscar 1.800s ease-in-out infinite; }
-.cadastro-fixo { display: none; }
-@media (max-width: 760px) {
-  .cadastro-fixo { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 35; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 8px; background: var(--caqui); color: #1B1A14; font: 700 16px var(--corpo); letter-spacing: .05em; text-transform: uppercase; text-decoration: none; box-shadow: 0 8px 26px rgba(0, 0, 0, .6); }
-  .cadastro-fixo span { font-size: 11px; font-weight: 600; opacity: .8; }
-  main:has(.cadastro-fixo) .inicio { padding-bottom: 96px; }
-  .btn.grande-cadastro { width: 100%; }
-  #nav a.btn.sec { display: none; }
-}
+
 
 .acesso-cadastro > img { object-position: 62% 22%; }
 
@@ -596,3 +583,24 @@ img.medalha-icone.arte { width: 84px; height: 84px; object-fit: contain; filter:
 .com-ic { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rotulo.com-ic .ic-jogo { width: 18px; height: 18px; }
 body { background-image: url('assets/textura.png'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
+
+/* Barra superior: Login como botão de contorno, Cadastre-se cheio, os dois do tamanho dos links */
+#nav a.nav-login { border: 1px solid var(--caqui); color: var(--caqui-claro); padding: 6px 13px; font-weight: 600; }
+#nav a.nav-login:hover { background: rgba(181, 161, 129, .14); }
+#nav a.btn.mini { min-height: 34px; text-transform: none; letter-spacing: 0; font-size: 13px; }
+@media (max-width: 760px) {
+  .topo { gap: 6px; padding: 8px 10px; }
+  .marca img { height: 30px; }
+  .marca-texto { display: none; }
+  #abrir-menu { width: 36px; height: 36px; }
+  #nav { gap: 3px; overflow: visible; }
+  #nav a, #nav button { font-size: 12px; padding: 7px 6px; white-space: nowrap; }
+  #nav a.so-largo { display: none; }
+  #nav a.nav-login { padding: 6px 9px; }
+  #nav a.btn.mini { min-height: 30px; padding: 6px 9px; font-size: 12px; font-weight: 700; }
+}
+@media (max-width: 350px) { #nav a, #nav button { font-size: 11px; padding: 6px 4px; } #nav a.nav-login, #nav a.btn.mini { padding: 6px 6px; font-size: 11px; } }
+.linha-evento-info .com-ic { display: inline; }
+.linha-evento-info .com-ic .ic-jogo { display: inline-block; vertical-align: -3px; margin-right: 5px; }
+@media (max-width: 350px) { #nav a:not(.nav-login):not(.btn) { display: none; } }
+@media (max-width: 760px) { #app .btn.mini { min-height: 40px; padding: 6px 14px; } }
