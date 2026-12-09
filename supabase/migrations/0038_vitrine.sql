@@ -109,11 +109,13 @@ create table if not exists public.produtos (
   disponivel boolean not null default true,
   ativo boolean not null default true,
   destaque boolean not null default false,
+  oculto boolean not null default false,
   ordem integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (parceiro_id, origem, externo_id)
 );
+alter table public.produtos add column if not exists oculto boolean not null default false; -- produto do catálogo que a loja tirou da vitrine
 create index if not exists produtos_parceiro_idx on public.produtos (parceiro_id);
 
 -- Limites do pacote: quantos produtos ativos e quantos destaques
@@ -122,7 +124,11 @@ language plpgsql security definer set search_path = '' as $$
 declare v_limite integer; v_dest integer; v_qtd integer;
 begin
   new.updated_at := now();
-  if not new.ativo then new.destaque := false; return new; end if;
+  -- Na leitura do catálogo os produtos são desligados e religados: o destaque escolhido pela loja é mantido
+  if not new.ativo then
+    if coalesce(current_setting('abb.catalogo', true), '') <> '1' then new.destaque := false; end if;
+    return new;
+  end if;
   select limite_produtos, destaques into v_limite, v_dest from public.plano_da_loja(new.parceiro_id);
   if v_limite is null then raise exception 'A loja não tem pacote ativo. Fale com a plataforma para ativar.'; end if;
   select count(*) into v_qtd from public.produtos where parceiro_id = new.parceiro_id and ativo and id <> new.id;
@@ -262,8 +268,9 @@ declare
   v_pedido bigint; v_codigo integer; v_corpo text; v_doc xml; v_n integer; i integer; b text;
   ns text[] := array[array['g', 'http://base.google.com/ns/1.0'], array['a', 'http://www.w3.org/2005/Atom']];
   v_limite integer; v_manuais integer; v_vagas integer; v_total integer := 0; v_ativos integer := 0; v_ids text[] := '{}';
-  v_ext text; v_nome text; v_link text; v_img text; v_preco integer; v_promo integer; v_disp text; v_cat text; v_desc text; v_status text;
+  v_ext text; v_nome text; v_link text; v_img text; v_preco integer; v_promo integer; v_disp text; v_cat text; v_desc text; v_status text; v_ok boolean;
 begin
+  perform set_config('abb.catalogo', '1', true);
   select catalogo_pedido into v_pedido from public.parceiros where id = p_parceiro;
   if v_pedido is null then return 'sem pedido'; end if;
   select status_code, content into v_codigo, v_corpo from net._http_response where id = v_pedido;
@@ -303,8 +310,9 @@ begin
                 v_disp not in ('out of stock', 'out_of_stock', 'fora de estoque'), v_ativos < v_vagas, v_total)
         on conflict (parceiro_id, origem, externo_id) do update set nome = excluded.nome, descricao = excluded.descricao, categoria = excluded.categoria,
           preco_centavos = excluded.preco_centavos, preco_promo_centavos = excluded.preco_promo_centavos, imagem_url = excluded.imagem_url, link = excluded.link,
-          disponivel = excluded.disponivel, ativo = excluded.ativo, ordem = excluded.ordem;
-        if v_ativos < v_vagas then v_ativos := v_ativos + 1; end if;
+          disponivel = excluded.disponivel, ativo = excluded.ativo and not public.produtos.oculto, ordem = excluded.ordem
+        returning ativo into v_ok;
+        if v_ok then v_ativos := v_ativos + 1; end if;
       end loop;
       delete from public.produtos where parceiro_id = p_parceiro and origem = 'catalogo' and not (externo_id = any (v_ids));
       v_status := case when v_total = 0 then 'Catálogo lido, mas nenhum produto válido encontrado (cada produto precisa de id, título e link https).'
@@ -312,6 +320,7 @@ begin
     end if;
   end if;
   update public.parceiros set catalogo_pedido = null, catalogo_status = v_status, catalogo_atualizado_em = now() where id = p_parceiro;
+  perform set_config('abb.catalogo', '', true);
   return v_status;
 end $$;
 

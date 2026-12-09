@@ -160,7 +160,8 @@ async function minhaLoja(idEscolhido) {
     try { await q(sb.from('produtos').delete().eq('id', p.id)); if (p.imagem_path) sb.storage.from('midia').remove([p.imagem_path]).catch(() => {}); aviso('Produto excluído.'); minhaLoja(l.id); } catch (err) { falha(err); }
   }));
   $$('[data-ativo]').forEach((c) => c.addEventListener('change', async () => {
-    try { await q(sb.from('produtos').update({ ativo: c.checked }).eq('id', c.dataset.ativo)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
+    const p = produtosL.find((x) => x.id === c.dataset.ativo);
+    try { await q(sb.from('produtos').update({ ativo: c.checked, ...(p.origem === 'catalogo' ? { oculto: !c.checked } : {}) }).eq('id', p.id)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
   }));
   $$('[data-dest]').forEach((c) => c.addEventListener('change', async () => {
     try { await q(sb.from('produtos').update({ destaque: c.checked }).eq('id', c.dataset.dest)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
