@@ -127,3 +127,8 @@ Conferido no banco: presença 100 XP; publicação 360 e 300 conforme a regra; r
 
 Ficou para depois: filtro do Hall por cidade, campo e squad na tela; insígnias desenhadas para cada patente; banner e patrocinadores da
 temporada; ledger de fidelidade (Fase 6); contestação específica de posição no ranking.
+
+### Hospedagem (09/12/2026)
+O site saiu da Netlify (publicações pausadas por créditos do plano gratuito) e passou para a Cloudflare Pages:
+https://campo-de-batalha.pages.dev, projeto "campo-de-batalha", ligado à linha principal deste repositório, sem etapa de montagem.
+As páginas indexáveis são a Pages Function em functions/_middleware.js, limitada pelas rotas de _routes.json.
