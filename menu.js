@@ -42,7 +42,7 @@ function menusLaterais() {
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
-      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }] }] : []),
+      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
   ] }];
   if (!user) return menus;
@@ -56,6 +56,7 @@ function menusLaterais() {
     { ic: 'painel', rot: 'Painel e campos', href: '#/' },
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
+    { ic: 'usuarios', rot: 'Menores de idade', href: '#/painel/menores' },
     { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
     { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },

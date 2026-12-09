@@ -270,7 +270,7 @@ function baixarIcs(e) {
 function entrar() {
   if (user) return ir('#/');
   app.innerHTML = `<div class="caixa estreita"><h1>${AREA === 'site' ? 'Entrar' : AREA === 'admin' ? 'Admin Master' : 'Área da equipe'}</h1>
-    <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="email"></label>
+    <form id="f"><label>${AREA === 'site' ? 'E-mail ou usuário' : 'E-mail'}<input type="${AREA === 'site' ? 'text' : 'email'}" id="email" required autocomplete="username" autocapitalize="none"></label>
     <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
     <button class="btn" type="submit">Entrar</button></form>
     <p><a href="#/recuperar">Esqueci minha senha</a></p>
@@ -278,8 +278,11 @@ function entrar() {
   vestirAcesso();
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#senha').value });
-    if (error) return aviso(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message === 'Email not confirmed' ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : error.message, true);
+    const ident = $('#email').value.trim().toLowerCase();
+    // Menor de idade entra com o usuário criado pelo responsável
+    const email = ident.includes('@') ? ident : `${ident}@dependentes.campo-de-batalha.pages.dev`;
+    const { error } = await sb.auth.signInWithPassword({ email, password: $('#senha').value });
+    if (error) return aviso(/banned/i.test(error.message) ? 'Este login ainda não foi liberado pelo responsável.' : error.message === 'Invalid login credentials' ? 'E-mail, usuário ou senha incorretos.' : error.message === 'Email not confirmed' ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : error.message, true);
     await carregarSessao();
     const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
     ir(voltar || '#/');
@@ -293,7 +296,7 @@ function cadastro() {
     <label>Telefone (WhatsApp)<input type="tel" id="telefone" required autocomplete="tel" placeholder="(34) 90000-0000"></label>
     <label>E-mail<input type="email" id="email" required autocomplete="email"></label>
     <label>Senha (mínimo 8 caracteres)<input type="password" id="senha" required minlength="8" autocomplete="new-password"></label>
-    <label>Data de nascimento (é preciso ter 18 anos ou mais; ingresso de menor é comprado pelo responsável)<input type="date" id="nascimento" required autocomplete="bday"></label>
+    <label>Data de nascimento (é preciso ter 18 anos ou mais; conta de menor é criada pelo responsável em Meus dependentes)<input type="date" id="nascimento" required autocomplete="bday"></label>
     <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a>, os <a href="#/uso" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>
     <button class="btn" type="submit">Criar conta</button></form>
     <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
@@ -358,7 +361,7 @@ async function painel() {
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
   if (ehAdmin() || meus.length || ehGerente()) {
-    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/plataforma">Receita da plataforma</a><a class="btn sec mini" href="#/painel/chamados">Chamados</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a><a class="btn sec mini" href="#/painel/parceiros">Patrocínio e lojas</a><a class="btn sec mini" href="#/painel/metricas">Métricas</a><a class="btn sec mini" href="#/painel/backup">Backup</a></div>' : ''}</div>
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/plataforma">Receita da plataforma</a><a class="btn sec mini" href="#/painel/chamados">Chamados</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a><a class="btn sec mini" href="#/painel/parceiros">Patrocínio e lojas</a><a class="btn sec mini" href="#/painel/metricas">Métricas</a><a class="btn sec mini" href="#/painel/menores">Menores de idade</a><a class="btn sec mini" href="#/painel/backup">Backup</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
@@ -517,7 +520,7 @@ async function painelEvento(id) {
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
-      q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at')),
+      q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at')),
       q(sb.from('evento_colaboradores').select('*, user:profiles!evento_colaboradores_user_id_fkey(nome, email)').eq('evento_id', id).order('created_at')),
       q(sb.from('lancamentos').select('*').eq('evento_id', id)),
     ]);
@@ -588,7 +591,7 @@ async function painelEvento(id) {
   app.innerHTML = html;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (!gerencia) return;
-  ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at'))));
+  ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at'))));
   $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
     try { await q(sb.from('evento_colaboradores').update({ [c.dataset.colab]: c.checked }).eq('evento_id', id).eq('user_id', c.dataset.user)); aviso('Permissão atualizada.'); }
     catch (err) { c.checked = !c.checked; falha(err); }
@@ -786,8 +789,8 @@ function termos() {
       'Respondo pelos danos que eu causar a pessoas, ao campo e a equipamentos de terceiros ou alugados. A organização não responde por perda, furto ou dano de objetos pessoais.',
     ]),
     secao('Menores de idade', [
-      'Menores de 18 anos só participam quando o campo permitir, com autorização por escrito do responsável legal apresentada na portaria, junto com documento de ambos.',
-      'O cadastro e a compra do ingresso do menor são feitos pelo responsável legal, que declara conhecer este termo e responde pelos atos do menor durante o evento.',
+      'Menores de 18 anos só participam quando o campo permitir e com conta própria criada pelo responsável legal (pai, mãe ou responsável legal) em Meus dependentes. A plataforma confere o documento do responsável antes de liberar ingressos para o menor.',
+      'O ingresso do menor é comprado pelo responsável legal, que declara conhecer este termo, responde pelos atos do menor durante o evento e apresenta documento e autorização assinada na portaria.',
     ]),
     secao('Imagem', [
       'Autorizo o uso gratuito de fotos e vídeos feitos durante os eventos para divulgação da organização e do campo, em redes sociais e materiais de comunicação. Posso pedir a retirada de uma imagem específica pelo contato da organização.',
@@ -807,7 +810,7 @@ function termosDeUso() {
     ]),
     secao('Conta', [
       'O cadastro exige nome, telefone e e-mail verdadeiros. A senha é pessoal: não compartilhe.',
-      'Para criar conta é preciso ter 18 anos ou mais. O ingresso de menor é comprado pelo responsável legal.',
+      'Para criar conta é preciso ter 18 anos ou mais. A conta de menor de idade é criada pelo responsável legal em Meus dependentes, com as fotos do documento do responsável, guardadas em área privada e vistas só pela administração da plataforma.',
       'Contas com dados falsos, uso abusivo de reservas ou conduta inadequada nos eventos podem ser suspensas.',
     ]),
     secao('Reserva, pagamento e ingresso', [
@@ -1211,14 +1214,14 @@ const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
   [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
-  [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
+  [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
-  [/^\/hall$/, hallPage], [/^\/lojas$/, lojas], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
+  [/^\/hall$/, hallPage], [/^\/lojas$/, lojas], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
 ];

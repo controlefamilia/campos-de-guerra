@@ -43,6 +43,7 @@ async function evento(id) {
   if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Evento encerrado</span> Este evento já aconteceu e fica aqui como histórico.</p>';
   else if (e.status !== 'publicado') compra = '<p><span class="chip vermelho">Vendas encerradas</span></p>';
   else if (!user) compra = `${livres <= 0 ? '<p><span class="chip vermelho">Vagas esgotadas</span> Entre na sua conta para entrar na lista de espera.</p>' : '<p>Entre na sua conta para garantir a vaga.</p>'}<button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>`;
+  else if (perfil?.responsavel_id) compra = '<p>O ingresso de menor de idade é comprado pelo responsável, na conta dele.</p>';
   else if (naFila) {
     const pos = await q(sb.rpc('minha_posicao_espera', { p_evento: id }));
     compra = `<p><span class="chip alerta">Lista de espera</span></p><p>Você está na lista de espera${pos ? `, na posição ${pos}` : ''}, pedindo ${minha.quantidade} ${minha.quantidade > 1 ? 'vagas' : 'vaga'}. Quando a vaga abrir, o aviso aparece em Meus ingressos.</p>
@@ -53,12 +54,13 @@ async function evento(id) {
     compra = `<form id="comprar">
       ${chamado ? `<div class="pix"><b>Chegou a sua vez</b><span>${minha.quantidade} ${minha.quantidade > 1 ? 'vagas reservadas' : 'vaga reservada'} para você até ${dataBR(minha.expira_em)}.</span></div>` : ''}
       ${aVenda.length ? `<div class="grupo-radio"><b>Ingresso</b>${aVenda.map((l, i) => `<label class="inline"><input type="radio" name="lote" value="${l.id}" data-preco="${l.preco_centavos}"${i ? '' : ' checked'}> <span>${esc(l.nome)} · ${brl(l.preco_centavos)}${l.quantidade ? ` <span class="vazio">(restam ${l.quantidade - l.vendidos})</span>` : ''}${l.fim_venda ? ` <span class="vazio">até ${dataBR(l.fim_venda)}</span>` : ''}</span></label>`).join('')}</div>` : ''}
-      <label>Quantos ingressos?<select id="qtd">${numOpcoes(Math.min(limite, livres))}</select></label>
-      <div id="participantes"></div>
+      <div class="operadores-compra"><b>Quem vai jogar</b><div id="lista-op"></div>
+        <div class="busca-op"><label>Comprar também para outro operador cadastrado<input id="op-termo" placeholder="nickname ou e-mail" autocomplete="off" autocapitalize="none"></label><button class="btn sec mini" type="button" id="op-add">Adicionar</button></div>
+        <div class="acoes" id="op-deps"></div></div>
       <label class="inline"><input type="radio" name="forma" value="pix" checked> Pix (pague agora, o organizador confirma)</label>
       <label class="inline"><input type="radio" name="forma" value="dinheiro"> Dinheiro (pague na portaria)</label>
       <p class="total-compra">Total: <b id="total"></b></p>
-      <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a>, e confirmo que todos os participantes têm 18 anos ou mais e também aceitam o termo</span></label>
+      <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a>, e confirmo que os participantes conhecem e aceitam o termo; menores de idade só com o responsável legal cadastrado no site</span></label>
       <button class="btn grande" type="submit">Garantir ${'vaga'}</button>
     </form>`;
   }
@@ -88,27 +90,48 @@ async function evento(id) {
   const form = $('#comprar');
   if (!form) return;
   const precoAtual = () => { const r = $('input[name=lote]:checked'); return r ? +r.dataset.preco : e.preco_centavos; };
+  const maxOp = Math.max(1, Math.min(limite, livres));
+  const ops = [{ id: user.id, nome: perfil?.nome || 'Você', eu: true }];
+  const deps = (await q(sb.rpc('meus_dependentes')).catch(() => [])).filter((d) => d.menor_status === 'aprovado' && d.login_liberado);
   const desenhar = () => {
-    const n = parseInt($('#qtd').value, 10);
-    const antes = $$('#participantes [data-p-nome]').map((inp, i) => ({ nome: inp.value, tel: $$('#participantes [data-p-tel]')[i].value }));
-    $('#participantes').innerHTML = Array.from({ length: n }, (_, i) => `<div class="campos-form">
-        <label>Nome completo${n > 1 ? ` do participante ${i + 1}` : ' de quem vai jogar'}<input data-p-nome required minlength="3" maxlength="120" value="${esc(antes[i]?.nome ?? (i === 0 ? perfil?.nome || '' : ''))}"></label>
-        <label>Telefone (opcional)<input data-p-tel inputmode="tel" maxlength="30" value="${esc(antes[i]?.tel ?? '')}"></label></div>`).join('')
-      + (n > 1 ? '<p class="vazio">Cada participante recebe um QR Code próprio, que aparece em Meus ingressos para você repassar.</p>' : '');
-    $('#total').textContent = brl(precoAtual() * n);
-    $('button[type=submit]', form).textContent = n > 1 ? `Garantir ${n} vagas` : 'Garantir minha vaga';
+    $('#lista-op').innerHTML = ops.length ? ops.map((o, i) => `<div class="op-item"><span><b>${esc(o.nome)}</b>${o.eu ? ' <span class="vazio">(você)</span>' : o.nickname ? ` <span class="vazio">@${esc(o.nickname)}</span>` : ''}${o.menor ? ' <span class="chip alerta">Menor</span>' : ''}</span>
+      <button class="btn sec mini" type="button" data-op-tirar="${i}">Tirar</button></div>`).join('') : '<p class="vazio">Adicione ao menos um operador.</p>';
+    const livresDeps = deps.filter((d) => !ops.some((o) => o.id === d.id));
+    $('#op-deps').innerHTML = (ops.some((o) => o.eu) ? '' : '<button class="btn sec mini" type="button" data-op-eu>+ Eu também vou jogar</button>')
+      + livresDeps.map((d) => `<button class="btn sec mini" type="button" data-op-dep="${d.id}">+ ${esc(d.nome)} (dependente)</button>`).join('');
+    $('#total').textContent = brl(precoAtual() * ops.length);
+    $('button[type=submit]', form).textContent = ops.length > 1 ? `Garantir ${ops.length} vagas` : 'Garantir a vaga';
+    $$('[data-op-tirar]').forEach((b) => b.addEventListener('click', () => { ops.splice(+b.dataset.opTirar, 1); desenhar(); }));
+    $('[data-op-eu]')?.addEventListener('click', () => { if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true); ops.unshift({ id: user.id, nome: perfil?.nome || 'Você', eu: true }); desenhar(); });
+    $$('[data-op-dep]').forEach((b) => b.addEventListener('click', () => {
+      if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true);
+      const d = deps.find((x) => x.id === b.dataset.opDep); ops.push({ id: d.id, nome: d.nome, nickname: d.nickname, menor: true }); desenhar();
+    }));
   };
+  const adicionar = async () => {
+    const termo = $('#op-termo').value.trim();
+    if (termo.length < 3) return aviso('Digite o nickname ou o e-mail do operador.', true);
+    if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true);
+    try {
+      const r = (await q(sb.rpc('buscar_operador_compra', { p_termo: termo })))[0];
+      if (!r) return aviso('Nenhum operador com esse nickname ou e-mail. A pessoa precisa ter cadastro no site.', true);
+      if (r.impedimento) return aviso(r.impedimento, true);
+      if (ops.some((o) => o.id === r.id)) return aviso('Este operador já está na compra.', true);
+      ops.push({ id: r.id, nome: r.nome, nickname: r.nickname, menor: r.menor, eu: r.id === user.id });
+      $('#op-termo').value = ''; desenhar();
+    } catch (err) { falha(err); }
+  };
+  $('#op-add').addEventListener('click', adicionar);
+  $('#op-termo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
   desenhar();
-  $('#qtd').addEventListener('change', desenhar);
   $$('input[name=lote]').forEach((r) => r.addEventListener('change', desenhar));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (!ops.length) return aviso('Adicione ao menos um operador.', true);
     const botao = $('button[type=submit]', form); botao.disabled = true;
-    const tels = $$('#participantes [data-p-tel]');
-    const participantes = $$('#participantes [data-p-nome]').map((inp, i) => ({ nome: inp.value.trim(), telefone: tels[i].value.trim() || null }));
     try {
-      await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: $('input[name=forma]:checked').value, p_participantes: participantes, p_lote: $('input[name=lote]:checked')?.value || null }));
-      aviso(participantes.length > 1 ? 'Vagas reservadas. Veja o pagamento e os QR Codes em Meus ingressos.' : 'Vaga reservada. Veja o pagamento e o QR Code em Meus ingressos.');
+      await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: $('input[name=forma]:checked').value, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
+      aviso(ops.length > 1 ? 'Vagas reservadas. Veja o pagamento em Meus ingressos.' : 'Vaga reservada. Veja o pagamento em Meus ingressos.');
       ir('#/ingressos');
     } catch (err) {
       falha(err); botao.disabled = false;
@@ -156,7 +179,7 @@ const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D
 async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas] = await Promise.all([
-    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp))').eq('cliente_id', user.id).order('created_at', { ascending: false })),
+    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
   ]);
   const classesJogo = await q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem'));
@@ -173,14 +196,19 @@ async function ingressos() {
       const c = i.evento.campo;
       const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < agora;
       const eventoCancelado = i.evento.status === 'cancelado';
-      const mostraQr = !eventoCancelado && (i.status === 'pago' || i.status === 'aguardando_pagamento' || i.status === 'utilizado');
+      const souComprador = (i.comprador_id || i.cliente_id) === user.id, souTitular = i.cliente_id === user.id;
+      // QR de entrada só depois do pagamento (no dinheiro, ele é mostrado na portaria para pagar lá)
+      const mostraQr = !eventoCancelado && (i.status === 'pago' || i.status === 'utilizado' || (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'dinheiro'));
+      const qrEmEspera = !eventoCancelado && i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix';
       const futuro = new Date(i.evento.data_inicio) > agora;
-      const irmaos = i.compra_id ? lista.filter((x) => x.compra_id === i.compra_id && x.status === 'aguardando_pagamento') : [];
+      const irmaos = i.compra_id ? lista.filter((x) => x.compra_id === i.compra_id && x.status === 'aguardando_pagamento' && (x.comprador_id || x.cliente_id) === user.id) : [];
       const grupo = irmaos.length > 1 ? `<span><b>Esta compra tem ${irmaos.length} ingressos: total ${brl(irmaos.reduce((s, x) => s + x.valor_centavos, 0))}.</b> Pode pagar tudo em um Pix só e enviar o mesmo comprovante.</span>` : '';
       const editavel = futuro && !eventoCancelado && (i.status === 'aguardando_pagamento' || i.status === 'pago');
       let pagamento = '';
       if (eventoCancelado && (i.status === 'pago' || i.status === 'utilizado')) {
         pagamento = `<div class="pix"><b>Evento cancelado pelo organizador</b><span>O valor pago (${brl(i.valor_centavos)}) será devolvido por ${esc(c.nome)}. Você recebe um aviso quando a devolução for registrada.</span></div>`;
+      } else if (i.status === 'aguardando_pagamento' && !souComprador) {
+        pagamento = '<div class="pix"><span>Aguardando o pagamento de quem comprou este ingresso para você.</span></div>';
       } else if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
         const compra = irmaos.length > 1 ? irmaos : [i];
         const total = compra.reduce((s, x) => s + x.valor_centavos, 0);
@@ -203,18 +231,18 @@ async function ingressos() {
         pagamento = `<div class="pix">Leve ${brl(i.valor_centavos)} em dinheiro e pague na portaria, mostrando este QR Code.${grupo}</div>`;
       }
       return `<div class="caixa ingresso">
-        ${mostraQr ? `<div class="qr" data-qr="${i.codigo}" role="img" aria-label="QR Code do ingresso"></div>` : ''}
+        ${mostraQr ? `<div class="qr-entrada"><div class="qr" data-qr="${i.codigo}" role="img" aria-label="QR Code de entrada"></div><span>QR de entrada · ${String(i.codigo).slice(0, 8).toUpperCase()}</span></div>` : qrEmEspera ? '<div class="qr-espera">O QR de entrada aparece aqui quando o pagamento for confirmado.</div>' : ''}
         <div class="ingresso-info">
           ${eventoCancelado && i.status !== 'cancelado' ? '<span class="chip vermelho">Evento cancelado</span>' : expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(i.status)}
           <h3>${esc(i.evento.titulo)}</h3>
           <div class="meta"><span>${esc(c.nome)}${c.endereco ? ' · ' + esc(c.endereco) : ''}</span><span>${dataBR(i.evento.data_inicio)}</span>
           <span>${brl(i.valor_centavos)} · ${pagto(i.forma_pagamento)}${i.lote ? ' · ' + esc(i.lote.nome) : ''}</span></div>
-          ${i.participante_nome ? `<p>Participante: <b>${esc(i.participante_nome)}</b></p>` : ''}
-          ${editavel ? `<label>Função que pretende jogar (opcional; a organização confirma no dia)<select data-classe="${i.id}"><option value="">Sem preferência</option>${classesJogo.map((c) => `<option value="${c.chave}"${c.chave === i.classe ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
+          ${i.participante_nome ? `<p>${souTitular ? 'Operador' : 'Ingresso de'}: <b>${esc(i.participante_nome)}</b>${souTitular ? '' : ' <span class="vazio">(comprado por você)</span>'}</p>` : ''}
+          ${editavel && souTitular ? `<label>Função que pretende jogar (opcional; a organização confirma no dia)<select data-classe="${i.id}"><option value="">Sem preferência</option>${classesJogo.map((c) => `<option value="${c.chave}"${c.chave === i.classe ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
           ${i.status === 'cancelado' && i.cancelado_motivo ? `<p class="vazio">Motivo: ${esc(i.cancelado_motivo)}</p>` : ''}
           ${i.estorno_centavos != null ? `<p class="vazio">${i.estorno_centavos > 0 ? `Valor devolvido: ${brl(i.estorno_centavos)} (${pagto(i.estorno_forma)}) em ${dataBR(i.estornado_em)}.` : 'Cancelado sem devolução de valor.'}</p>` : ''}
           ${pagamento}
-          <div class="acoes">${editavel ? `<button class="btn sec mini" type="button" data-renomear="${i.id}" data-nome="${esc(i.participante_nome || '')}" data-tel="${esc(i.participante_telefone || '')}">Trocar participante</button>` : ''}
+          <div class="acoes">${editavel && souComprador ? `<button class="btn sec mini" type="button" data-transferir="${i.id}">Passar para outro operador</button>` : ''}
           ${i.status === 'aguardando_pagamento' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar reserva</button>` : ''}</div>
         </div></div>`;
     }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver eventos</a>')}`;
@@ -230,15 +258,23 @@ async function ingressos() {
   $$('[data-classe]').forEach((s) => s.addEventListener('change', async () => {
     try { await q(sb.rpc('definir_classe_ingresso', { p_ingresso: s.dataset.classe, p_classe: s.value })); aviso('Função registrada.'); } catch (e) { falha(e); }
   }));
-  $$('[data-renomear]').forEach((b) => b.addEventListener('click', () => {
-    b.outerHTML = `<form class="campos-form" data-form-renomear="${b.dataset.renomear}">
-      <label>Nome completo do novo participante<input data-rn-nome required minlength="3" maxlength="120" value="${esc(b.dataset.nome)}"></label>
-      <label>Telefone (opcional)<input data-rn-tel maxlength="30" value="${esc(b.dataset.tel)}"></label>
-      <button class="btn mini" type="submit">Salvar participante</button></form>`;
-    const f = $(`[data-form-renomear="${b.dataset.renomear}"]`);
+  $$('[data-transferir]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.transferir;
+    b.outerHTML = `<form class="campos-form" data-form-transf="${id}"><label>Nickname ou e-mail do operador cadastrado<input data-tf-termo required minlength="3" autocomplete="off" autocapitalize="none"></label>
+      <button class="btn mini" type="submit">Buscar operador</button><p data-tf-res></p></form>`;
+    const f = $(`[data-form-transf="${id}"]`);
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      try { await q(sb.rpc('renomear_participante', { p_ingresso: f.dataset.formRenomear, p_nome: $('[data-rn-nome]', f).value, p_telefone: $('[data-rn-tel]', f).value || null })); aviso('Participante atualizado.'); rotear(); } catch (e) { falha(e); }
+      try {
+        const r = (await q(sb.rpc('buscar_operador_compra', { p_termo: $('[data-tf-termo]', f).value })))[0];
+        const res = $('[data-tf-res]', f);
+        if (!r) { res.textContent = 'Nenhum operador com esse nickname ou e-mail. A pessoa precisa ter cadastro no site.'; return; }
+        if (r.impedimento) { res.textContent = r.impedimento; return; }
+        res.innerHTML = `Passar para <b>${esc(r.nome)}</b>${r.nickname ? ' (@' + esc(r.nickname) + ')' : ''}? <button class="btn mini" type="button" data-tf-ok>Confirmar</button>`;
+        $('[data-tf-ok]', f).addEventListener('click', async () => {
+          try { await q(sb.rpc('transferir_ingresso', { p_ingresso: id, p_titular: r.id })); aviso('Ingresso passado para ' + r.nome + '.'); rotear(); } catch (e) { falha(e); }
+        });
+      } catch (e) { falha(e); }
     });
   }));
 }
@@ -250,7 +286,7 @@ function tabelaIngressos(ings) {
     const pendentesCompra = i.compra_id ? ings.filter((x) => x.compra_id === i.compra_id && x.status === 'aguardando_pagamento') : [];
     const primeiroDaCompra = pendentesCompra.length > 1 && pendentesCompra[0].id === i.id;
     const estorno = i.estorno_centavos != null ? `<br><span class="vazio">${i.estorno_centavos > 0 ? `Devolvido ${brl(i.estorno_centavos)} (${pagto(i.estorno_forma)})` : 'Sem devolução'}</span>` : '';
-    return `<tr><td><b>${esc(i.participante_nome || i.cliente?.nome || '')}</b>${i.avulso ? '<br><span class="chip cinza">Venda na hora</span>' : i.participante_nome && i.cliente?.nome && i.participante_nome !== i.cliente.nome ? `<br><span class="vazio">Comprado por ${esc(i.cliente.nome)}</span>` : ''}</td>
+    return `<tr><td><b>${esc(i.participante_nome || i.cliente?.nome || '')}</b>${i.cliente?.responsavel_id ? ' <span class="chip alerta">Menor</span>' : ''}${i.avulso ? '<br><span class="chip cinza">Venda na hora</span>' : i.participante_nome && i.cliente?.nome && i.participante_nome !== i.cliente.nome ? `<br><span class="vazio">Comprado por ${esc(i.cliente.nome)}</span>` : ''}</td>
       <td>${esc(i.participante_telefone || i.cliente?.telefone || '')}<br>${esc(i.cliente?.email || '')}</td>
       <td>${pagto(i.forma_pagamento)} · ${brl(i.valor_centavos)}${i.lote ? `<br><span class="vazio">${esc(i.lote.nome)}</span>` : ''}${i.classe ? `<br><span class="vazio">Função: ${esc(i.classe)}</span>` : ''}</td>
       <td>${chipStatus(i.status)}${i.checkout_em ? '<br><span class="vazio">Saiu ' + dataBR(i.checkout_em) + '</span>' : ''}${i.cancelado_motivo ? '<br>' + esc(i.cancelado_motivo) : ''}${estorno}</td>
@@ -261,7 +297,7 @@ function tabelaIngressos(ings) {
       ${i.status === 'pago' || i.status === 'utilizado' ? `<button class="btn sec mini" type="button" data-perm="ingressos.estornar" data-estornar="${i.id}" data-valor="${i.valor_centavos}" data-forma="${i.forma_pagamento}">Estornar</button>` : ''}</div></td></tr>`;
   };
   return `<div class="caixa" data-perm="ingressos.ver"><h2>Ingressos</h2>
-    ${ings.length ? `<div class="tabela-box"><table><thead><tr><th>Participante</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>${ings.map(linha).join('')}</tbody></table></div>
+    ${ings.length ? `<div class="tabela-box"><table class="cartoes-celular tab-ingressos"><thead><tr><th>Participante</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>${ings.map(linha).join('')}</tbody></table></div>
       <button class="btn sec mini" type="button" id="csv-inscritos">Exportar lista de inscritos (CSV)</button>` : '<p class="vazio">Nenhum ingresso vendido ainda.</p>'}</div>`;
 }
 
@@ -430,7 +466,7 @@ async function leitor(id) {
     <div class="stats" id="pt-stats"></div>
     <div id="leitor"></div>
     <div id="resultado" class="resultado" aria-live="assertive"><p class="vazio">Aguardando leitura…</p></div>
-    <form id="manual" class="campos-form"><label>Sem câmera? Digite o código do ingresso<input id="codigo-manual" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label><button class="btn sec" type="submit">Validar código</button></form>
+    <form id="manual" class="campos-form"><label>Sem câmera? Digite o código que aparece embaixo do QR<input id="codigo-manual" placeholder="Ex.: 3F2A9C1E" autocomplete="off" autocapitalize="characters" maxlength="36"></label><button class="btn sec" type="submit">Validar código</button></form>
     <div class="caixa"><h2>Buscar por nome ou telefone</h2>
       <form id="pt-busca" class="campos-form"><label>Nome do participante, de quem comprou ou telefone<input id="pt-termo" autocomplete="off"></label><button class="btn sec" type="submit">Buscar</button></form>
       <div id="pt-lista"><p class="vazio">Digite ao menos 2 letras, ou busque em branco para ver todos.</p></div></div>
@@ -478,13 +514,15 @@ async function leitor(id) {
       const r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo }));
       const quem = r.cliente ? `<b>${esc(r.cliente)}</b>` : '';
       const comprador = r.comprador && r.comprador !== r.cliente ? `Comprado por ${esc(r.comprador)}` : '';
-      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem, comprador]);
+      const menor = r.menor ? `<span class="chip alerta">Menor de idade</span> Responsável: <b>${esc(r.responsavel || '')}</b>${r.parentesco ? ' (' + ({ pai: 'pai', mae: 'mãe', responsavel_legal: 'responsável legal' }[r.parentesco] || '') + ')' : ''}. Confira o documento do responsável e a autorização assinada.` : '';
+      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem, menor, comprador]);
+      else if (r.resultado === 'fora_do_dia') mostrar('pendente', 'Ainda não é o dia do evento', [quem, 'A entrada só é registrada a partir de 12 horas antes do início (' + dataBR(r.data_inicio) + ').']);
       else if (r.resultado === 'ja_utilizado') {
         mostrar('negado', r.checkout_em ? 'Já saiu do campo' : 'Já utilizado', [quem, 'Este ingresso entrou em ' + dataBR(r.checkin_em) + '.', r.checkout_em ? 'Saída registrada em ' + dataBR(r.checkout_em) + '.' : ''],
           `<button class="btn sec" type="button" id="res-saida">${r.checkout_em ? 'Registrar retorno ao campo' : 'Registrar saída'}</button>`);
         $('#res-saida').addEventListener('click', async () => { await saida(r.ingresso_id, !r.checkout_em); ultimo = ''; painelRes.innerHTML = '<p class="vazio">Aguardando leitura…</p>'; painelRes.className = 'resultado'; });
       } else if (r.resultado === 'aguardando_pagamento') {
-        mostrar('pendente', 'Pagamento pendente', [quem, comprador, `${pagto(r.forma_pagamento)} · ${brl(r.valor_centavos)}`],
+        mostrar('pendente', 'Pagamento pendente', [quem, menor, comprador, `${pagto(r.forma_pagamento)} · ${brl(r.valor_centavos)}`],
           receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao Comando para confirmar o pagamento.</p>');
         $('#receber')?.addEventListener('click', async () => {
           try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })); ultimo = ''; await validar(codigo); } catch (err) { falha(err); }
@@ -567,7 +605,16 @@ async function leitor(id) {
   }
   async function atualizar() { await Promise.all([contadores(), buscar()]); }
 
-  $('#manual').addEventListener('submit', (ev) => { ev.preventDefault(); ultimo = ''; validar($('#codigo-manual').value); });
+  $('#manual').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); ultimo = '';
+    const v = $('#codigo-manual').value.trim();
+    if (UUID.test(v)) return validar(v);
+    try {
+      const cod = await q(sb.rpc('portaria_por_codigo', { p_evento: id, p_inicio: v }));
+      if (!cod) return mostrar('negado', 'Não encontrado', ['Nenhum ingresso deste evento começa com esse código. Confira ou busque pelo nome.']);
+      validar(cod);
+    } catch (err) { mostrar('negado', 'Código incompleto', [esc(err.message || '')]); }
+  });
   $('#pt-busca').addEventListener('submit', async (ev) => { ev.preventDefault(); const t = $('#pt-termo').value.trim(); if (t.length === 1) return aviso('Digite ao menos 2 letras.', true); termoAtual = t; try { await buscar(); } catch (err) { falha(err); } });
   $('#pt-avulso')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -697,7 +744,7 @@ async function reservasPendentes() {
   const dias = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 86400000); return n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : `há ${n} dias`; };
   caixa.innerHTML = `<div class="caixa"><h2>Reservas aguardando pagamento</h2>
     <p class="sub">${grupos.length} ${grupos.length > 1 ? 'reservas' : 'reserva'}, ${brl(soma(lista))}. Confira os comprovantes no WhatsApp e os Pix no banco.</p>
-    <div class="tabela-box"><table><thead><tr><th>Reserva</th><th>Evento</th><th>Quem reservou</th><th>Valor</th><th></th></tr></thead><tbody>
+    <div class="tabela-box"><table class="cartoes-celular tab-reservas"><thead><tr><th>Reserva</th><th>Evento</th><th>Quem reservou</th><th>Valor</th><th></th></tr></thead><tbody>
     ${grupos.map((g) => { const i = g[0], cod = 'CDB' + String(i.compra_id || i.id).replace(/-/g, '').slice(0, 10).toUpperCase(); const tel = i.cliente?.telefone ? String(i.cliente.telefone).replace(/\D/g, '') : '';
       return `<tr><td><b>${cod}</b><br><span class="vazio">${dias(i.created_at)}</span></td>
       <td><a href="#/painel/evento/${i.evento.id}">${esc(i.evento.titulo)}</a><br><span class="vazio">${dataBR(i.evento.data_inicio)}</span></td>
