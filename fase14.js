@@ -205,6 +205,7 @@ async function vitrineAdmin() {
   const dono = new Map(prods.map((p) => [p.id, p.parceiro_id]));
   const soma = (pid, k) => mets.filter((m) => dono.get(m.produto_id) === pid).reduce((s, m) => s + m[k], 0);
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Vitrine de lojas</h1>
+    ${VITRINE_LIGADA ? '' : '<p><span class="chip alerta">EM BREVE</span> A vitrine está desligada no site: os visitantes veem a página "Em breve". Esta tela já pode ser usada para preparar pacotes e lojas.</p>'}
     <p class="sub">Pacotes, lojas na vitrine, logins das lojas e resultado dos últimos 30 dias. Cadastre a loja primeiro em Comercial → Patrocínio, lojas e fidelidade, com o tipo "loja".</p>
     <div class="caixa"><h2>Pacotes</h2><form id="planos-form"><div class="tabela-box"><table><thead><tr><th>Pacote</th><th>Produtos</th><th>Destaques</th><th>Preço mensal (R$)</th></tr></thead><tbody>
       ${planos.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.limite_produtos}</td><td>${p.destaques || '—'}</td><td><input type="number" min="0" step="0.01" data-preco="${p.codigo}" value="${(p.preco_centavos / 100).toFixed(2)}"></td></tr>`).join('')}
@@ -253,4 +254,22 @@ async function vitrineAdmin() {
     const [pid, uid] = b.dataset.desvincular.split('|');
     try { await q(sb.from('parceiro_usuarios').delete().eq('parceiro_id', pid).eq('user_id', uid)); aviso('Acesso removido.'); rotear(); } catch (err) { falha(err); }
   }));
+}
+
+/* ---------------- Em breve: a vitrine fica desligada no site até ser liberada ---------------- */
+
+const VITRINE_LIGADA = false;
+async function lojasEmBreve() {
+  app.innerHTML = `${capaPagina('lojas', 'Lojas', 'Vitrine de lojas', 'Os produtos das lojas de airsoft num só lugar, com o nome da loja embaixo de cada um.')}
+    <div class="caixa em-breve"><span class="chip alerta">EM BREVE</span>
+      <h2>O que vem por aí</h2>
+      <ul class="lista-guia">
+        <li><b>Produtos das lojas parceiras</b>: réplicas, BBs, proteção e equipamentos, com foto, preço e o nome da loja que vende.</li>
+        <li><b>Compra direto na loja</b>: você escolhe aqui e finaliza no site da loja, com segurança.</li>
+        <li><b>Cupons exclusivos</b> para quem joga pela plataforma.</li>
+        <li><b>Busca e filtros</b> por categoria e por loja, e os destaques da semana.</li>
+      </ul>
+      <h3>Tem uma loja de airsoft?</h3>
+      <p>As lojas vão poder colocar os produtos na vitrine em pacotes (Básico, Premium, Pro e Master), cadastrando à mão ou ligando o catálogo da própria loja. ${ORG.contato ? 'Para entrar na lista de espera, fale com ' + esc(ORG.contato) + '.' : 'O contato para as lojas será divulgado aqui no lançamento.'}</p>
+      <div class="acoes"><a class="btn sec" href="#/eventos">Ver próximos eventos</a><a class="btn sec" href="#/guia">Guia do iniciante</a></div></div>`;
 }
