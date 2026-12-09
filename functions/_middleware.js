@@ -6,7 +6,7 @@ const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
 // Mesmos cabeçalhos de segurança do arquivo _headers (que não vale para respostas geradas aqui)
 const SEGURANCA = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=()', 'strict-transport-security': 'max-age=31536000; includeSubDomains',
-  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cfofwpyaeotdecbractt.supabase.co; connect-src 'self' https://cfofwpyaeotdecbractt.supabase.co wss://cfofwpyaeotdecbractt.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cfofwpyaeotdecbractt.supabase.co https://images.unsplash.com; connect-src 'self' https://cfofwpyaeotdecbractt.supabase.co wss://cfofwpyaeotdecbractt.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" };
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const api = async (caminho, corpo) => {

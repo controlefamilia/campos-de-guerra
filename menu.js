@@ -120,14 +120,16 @@ function linhaEvento(e) {
     <span class="preco">${brl(precoDe(e))}</span></a>`;
 }
 
+// Foto do hero: banco de imagens com uso comercial livre (Licença Unsplash); crédito exibido no próprio hero
+const FOTO_HERO = { base: 'https://images.unsplash.com/photo-1541513982013-5dc4f56697f9', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/Um9WPLvWV_M' };
+const fotoHero = (w) => `${FOTO_HERO.base}?auto=format&fit=crop&q=70&w=${w}`;
+
 async function inicio() {
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
     q(sb.from('campos').select('id, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
   ]);
-  // Foto do hero: usa a capa de um campo cadastrado; sem foto, o hero fica só com o fundo desenhado
-  const foto = listaCampos.find((c) => c.banner_path)?.banner_path;
   const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
   const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
   const recurso = (titulo, texto) => `<div class="recurso"><h3>${titulo}</h3><p>${texto}</p></div>`;
@@ -135,14 +137,15 @@ async function inicio() {
     ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
     <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
   app.innerHTML = `<div class="inicio">
-    <section class="hero-cine${foto ? ' com-foto' : ''}">
-      ${foto ? `<img class="hero-foto" src="${esc(urlMidia(foto))}" alt="" fetchpriority="high">` : ''}
+    <section class="hero-cine com-foto">
+      <img class="hero-foto" src="${fotoHero(1600)}" srcset="${fotoHero(800)} 800w, ${fotoHero(1600)} 1600w, ${fotoHero(2400)} 2400w" sizes="100vw" alt="" fetchpriority="high">
       <div class="hero-cine-texto">
         ${rotulo('Airsoft esportivo · Brasil')}
         <h1>Sua próxima missão <em>começa aqui.</em></h1>
         <p>Encontre campos de airsoft, descubra os próximos jogos e garanta sua vaga.</p>
         <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos eventos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
       </div>
+      <a class="hero-credito" href="${FOTO_HERO.pagina}" target="_blank" rel="noopener">Foto: ${FOTO_HERO.autor} / Unsplash</a>
     </section>
     <section class="faixa agenda-hero" aria-labelledby="t-agenda">
       <div class="agenda-caixa">
