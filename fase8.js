@@ -77,7 +77,10 @@ async function jogoAoVivo(id) {
           <label id="jr-grav-l">Gravidade<select id="jr-grav"><option value="leve">Leve</option><option value="media">Média</option><option value="grave">Grave</option></select></label>
           <label>Facção envolvida (opcional)<select id="jr-fac"><option value="">Nenhuma</option>${(p.faccoes || []).map((f) => `<option>${esc(f)}</option>`).join('')}</select></label></div>
           <label>O que aconteceu<textarea id="jr-desc" maxlength="1000" placeholder="Ex.: jogador sem óculos na zona de jogo; objetivo B tomado às 14h10"></textarea></label>
-          <label>Foto (opcional, tirada na hora ou da galeria)<input type="file" id="jr-foto" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+          <div class="jg-foto-opcoes"><span class="rotulo-campo">Foto (opcional)</span>
+            <div class="acoes"><label class="btn sec" for="jr-camera">Tirar foto agora</label><label class="btn sec" for="jr-galeria">Escolher da galeria</label><button class="btn sec mini" type="button" id="jr-sem-foto" hidden>Remover foto</button></div>
+            <input type="file" id="jr-camera" accept="image/*" capture="environment" class="so-leitor"><input type="file" id="jr-galeria" accept="image/jpeg,image/png,image/webp" class="so-leitor">
+            <p class="vazio" id="jr-foto-nome">Nenhuma foto anexada.</p></div>
           <button class="btn" type="submit">Registrar</button></form>
         <p class="vazio">Cada registro guarda o minuto do jogo e quem registrou. As fotos ficam visíveis só para a equipe do campo.</p></div>
       ${conduz || destaques.length ? `<div class="caixa"><h2>Destaques da partida</h2>
@@ -98,6 +101,10 @@ async function jogoAoVivo(id) {
             ${r.foto_path ? `<button class="btn sec mini" type="button" data-foto="${esc(r.foto_path)}">Ver foto</button>` : ''}
             <p class="vazio">${esc(r.autor?.nome || 'Equipe')} · ${dataBR(r.em)}</p></div>
           ${!r.anulado && ['ponto', 'ocorrencia', 'nota'].includes(r.tipo) && (conduz || r.registrado_por === user.id) ? `<button class="btn sec mini" type="button" data-anular="${r.id}">Anular</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nada registrado ainda nesta partida.</p>'}</div>`;
+    let fotoEscolhida = null;
+    const marcarFoto = (arq) => { fotoEscolhida = arq || null; $('#jr-foto-nome').textContent = arq ? `Foto anexada: ${arq.name || 'câmera'} (${Math.max(1, Math.round(arq.size / 1024))} KB)` : 'Nenhuma foto anexada.'; $('#jr-sem-foto').hidden = !arq; };
+    ['#jr-camera', '#jr-galeria'].forEach((s) => $(s).addEventListener('change', (ev) => marcarFoto(ev.target.files[0])));
+    $('#jr-sem-foto').addEventListener('click', () => { $('#jr-camera').value = ''; $('#jr-galeria').value = ''; marcarFoto(null); });
     $('#jr-tipo').addEventListener('change', () => { $('#jr-grav-l').hidden = $('#jr-tipo').value !== 'ocorrencia'; });
     $$('[data-ctl]').forEach((b) => b.addEventListener('click', async () => {
       if (b.dataset.ctl === 'encerrar' && !b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Toque de novo para encerrar'; return; }
@@ -129,7 +136,7 @@ async function jogoAoVivo(id) {
       ev.preventDefault();
       const botao = $('button[type=submit]', ev.target); botao.disabled = true;
       try {
-        let foto = null; const arq = $('#jr-foto').files[0];
+        let foto = null; const arq = fotoEscolhida;
         if (arq) {
           const blob = await prepararImagem(arq, 1600, 'image/jpeg');
           foto = `${id}/${p.id}-${Date.now()}.jpg`;
