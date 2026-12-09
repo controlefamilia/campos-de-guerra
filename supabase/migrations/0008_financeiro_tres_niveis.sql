@@ -1,7 +1,3 @@
--- Financeiro em três níveis (geral > campo > evento) sobre os mesmos lançamentos, sem duplicar valores.
--- Ingressos nunca viram lançamento: a receita deles é sempre calculada a partir da tabela de ingressos.
-
--- ---------- Permissões financeiras por usuário (concedidas pelo Admin Master) ----------
 create table public.financeiro_permissoes (
   campo_id uuid not null references public.campos (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -35,10 +31,8 @@ create policy fin_perm_insert on public.financeiro_permissoes for insert to auth
 create policy fin_perm_update on public.financeiro_permissoes for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy fin_perm_delete on public.financeiro_permissoes for delete to authenticated using (public.is_admin());
 
--- Quem tem permissão financeira enxerga o nome do campo liberado, mesmo oculto do site
 create policy campos_select_financeiro on public.campos for select to authenticated using (public.pode_ver_financeiro(id));
 
--- ---------- Categorias personalizáveis (campo_id nulo = padrão da plataforma) ----------
 create table public.categorias_financeiras (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid references public.campos (id) on delete cascade,
@@ -62,7 +56,6 @@ create policy cat_fin_insert on public.categorias_financeiras for insert to auth
 create policy cat_fin_delete on public.categorias_financeiras for delete to authenticated
   using ((campo_id is null and public.is_admin()) or (campo_id is not null and public.pode_editar_financeiro(campo_id)));
 
--- ---------- Despesas e receitas fixas (recorrentes) ----------
 create table public.recorrencias (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid not null references public.campos (id) on delete cascade,
@@ -87,7 +80,6 @@ create policy recorrencias_insert on public.recorrencias for insert to authentic
 create policy recorrencias_update on public.recorrencias for update to authenticated using (public.pode_editar_financeiro(campo_id)) with check (public.pode_editar_financeiro(campo_id));
 create policy recorrencias_delete on public.recorrencias for delete to authenticated using (public.pode_editar_financeiro(campo_id));
 
--- ---------- Lançamentos: origem, recorrência, comprovante e permissões extras ----------
 alter table public.lancamentos
   add column origem text not null default 'manual' check (origem in ('manual', 'recorrente')),
   add column recorrencia_id uuid references public.recorrencias (id) on delete set null,
@@ -99,10 +91,9 @@ create policy lancamentos_insert_perm on public.lancamentos for insert to authen
 create policy lancamentos_update_perm on public.lancamentos for update to authenticated using (public.pode_editar_financeiro(campo_id)) with check (public.pode_editar_financeiro(campo_id));
 create policy lancamentos_delete_perm on public.lancamentos for delete to authenticated using (public.pode_editar_financeiro(campo_id));
 
--- Gera os lançamentos das recorrências ativas, do início até o mês que vem, uma única vez por mês
 create function public.gerar_recorrencias(p_campo uuid) returns integer
 language plpgsql security definer set search_path = '' as $$
-declare v_total integer := 0; v_n integer;
+declare v_n integer;
 begin
   if not public.pode_ver_financeiro(p_campo) then return 0; end if;
   insert into public.lancamentos (campo_id, tipo, categoria, descricao, valor_centavos, vencimento, pago, origem, recorrencia_id, competencia, criado_por)
@@ -114,12 +105,10 @@ begin
     interval '1 month') as m
   where r.campo_id = p_campo and r.ativo
   on conflict (recorrencia_id, competencia) where recorrencia_id is not null do nothing;
-  get diagnostics v_n = row_count; v_total := v_n;
-  return v_total;
+  get diagnostics v_n = row_count;
+  return v_n;
 end $$;
 
--- Receita de ingressos agregada (sem dados de clientes), para quem pode ver o financeiro do campo.
--- p_campo nulo: todos os campos, só para o Admin Master.
 create function public.financeiro_ingressos(p_campo uuid default null)
 returns table (campo_id uuid, evento_id uuid, titulo text, situacao text, forma text, dia date, qtd integer, total bigint)
 language sql stable security definer set search_path = '' as $$
@@ -136,7 +125,6 @@ $$;
 revoke execute on function public.gerar_recorrencias(uuid), public.financeiro_ingressos(uuid) from public, anon;
 grant execute on function public.gerar_recorrencias(uuid), public.financeiro_ingressos(uuid) to authenticated;
 
--- ---------- Comprovantes de lançamentos (arquivos privados, pasta = id do campo) ----------
 create function public.pasta_campo(p_nome text) returns uuid
 language plpgsql immutable set search_path = '' as $$
 begin
@@ -151,7 +139,6 @@ create policy financeiro_anexo_insert on storage.objects for insert to authentic
 create policy financeiro_anexo_select on storage.objects for select to authenticated
   using (bucket_id = 'financeiro' and public.pode_ver_financeiro(public.pasta_campo(name)));
 
--- ---------- Histórico: registra o campo, para o responsável ver só as movimentações do seu ----------
 alter table public.auditoria add column campo_id uuid;
 create index auditoria_campo_idx on public.auditoria (campo_id, quando desc);
 create or replace function public.auditar() returns trigger

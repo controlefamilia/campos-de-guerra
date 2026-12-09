@@ -1,4 +1,3 @@
--- Recuperação de senha pelo próprio cliente (e-mail + telefone + data de nascimento) e idade conferida no cadastro
 alter table public.profiles add column data_nascimento date;
 
 create or replace function public.handle_new_user() returns trigger
@@ -18,7 +17,6 @@ begin
   return new;
 end $$;
 
--- Tentativas erradas de recuperação (só o servidor lê e grava)
 create table public.recuperacao_tentativas (
   id bigint generated always as identity primary key,
   email text not null,

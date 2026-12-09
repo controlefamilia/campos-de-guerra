@@ -1,4 +1,3 @@
--- Fase 1 (descoberta): dados públicos do campo para página própria, mapa e agenda; detalhes do evento
 alter table public.campos
   add column uf text check (uf is null or uf ~ '^[A-Z]{2}$'),
   add column cep text,
@@ -16,7 +15,6 @@ alter table public.eventos
   add column briefing text,
   add column checklist text;
 
--- Vitrine: eventos com dados do campo para busca por cidade/UF e vagas restantes (respeita as regras de acesso de quem consulta)
 create view public.eventos_vitrine with (security_invoker = true) as
 select e.*, c.nome as campo_nome, c.endereco as campo_endereco, c.cidade as campo_cidade, c.uf as campo_uf,
        c.latitude as campo_latitude, c.longitude as campo_longitude,

@@ -1,5 +1,3 @@
--- Colaboradores por evento e permissão de leitura de QR Code na portaria
-
 create table public.evento_colaboradores (
   evento_id uuid not null references public.eventos (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -29,7 +27,6 @@ language sql stable security definer set search_path = '' as $$
   );
 $$;
 
--- Gerente localiza um usuário já cadastrado pelo e-mail para adicioná-lo como colaborador
 create function public.buscar_usuario_por_email(p_email text) returns table (id uuid, nome text, email text)
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -50,7 +47,6 @@ begin
   return v_ing;
 end $$;
 
--- p_evento: o evento aberto na tela de leitura. Ingresso de outro evento é recusado.
 drop function public.validar_ingresso(uuid);
 create function public.validar_ingresso(p_evento uuid, p_codigo uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$

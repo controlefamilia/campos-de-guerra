@@ -1,5 +1,3 @@
--- Fase 1, pendências: proteção do último Admin Master, encerramento de sessões, verificação em duas etapas valendo no servidor,
--- vídeo do campo, favoritos e avaliações de quem realmente esteve no campo.
 create or replace function public.definir_papel(p_user uuid, p_papel public.papel) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -11,28 +9,12 @@ begin
   update public.profiles set papel = p_papel where id = p_user;
 end $$;
 
--- Admin Master com verificação em duas etapas ativada só é reconhecido como admin depois de informar o código
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles where id = (select auth.uid()) and papel = 'admin')
     and (not exists (select 1 from auth.mfa_factors f where f.user_id = (select auth.uid()) and f.status = 'verified')
          or coalesce((select auth.jwt()) ->> 'aal', 'aal1') = 'aal2');
 $$;
-
--- Encerra as sessões abertas de um usuário: os aparelhos conectados deixam de renovar o acesso
-create function public.encerrar_sessoes(p_user uuid) returns integer
-language plpgsql security definer set search_path = '' as $$
-declare v_n integer;
-begin
-  if not (public.is_admin() or p_user = (select auth.uid())) then raise exception 'Sem permissão.'; end if;
-  update auth.refresh_tokens set revoked = true, updated_at = now() where user_id = p_user::text and not revoked;
-  update auth.sessions set not_after = now() where user_id = p_user and (not_after is null or not_after > now());
-  get diagnostics v_n = row_count;
-  insert into public.auditoria (quem, acao, tabela, registro_id) values ((select auth.uid()), 'encerrou as sessões', 'profiles', p_user::text);
-  return v_n;
-end $$;
-revoke execute on function public.encerrar_sessoes(uuid) from public, anon;
-grant execute on function public.encerrar_sessoes(uuid) to authenticated;
 
 alter table public.campos add column video_url text check (video_url is null or video_url ~ '^https://');
 
@@ -60,13 +42,11 @@ create table public.avaliacoes (
   unique (campo_id, user_id)
 );
 create index avaliacoes_user_idx on public.avaliacoes (user_id);
--- Só avalia quem teve entrada registrada na portaria em algum evento do campo
 create function public.pode_avaliar(p_campo uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.ingressos i join public.eventos e on e.id = i.evento_id
                  where i.cliente_id = (select auth.uid()) and i.status = 'utilizado' and e.campo_id = p_campo);
 $$;
--- Leitura pública sem expor quem avaliou além do primeiro nome
 create function public.avaliacoes_do_campo(p_campo uuid)
 returns table (nota integer, comentario text, autor text, dia date, media numeric, total integer)
 language sql stable security definer set search_path = '' as $$
