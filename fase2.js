@@ -78,6 +78,7 @@ async function evento(id) {
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   blocoResultado(id).catch(() => {});
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
+  rastrear('ver_evento', { id, nome: e.titulo, centavos: precoBase });
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
   $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
@@ -131,8 +132,11 @@ async function evento(id) {
     ev.preventDefault();
     if (!ops.length) return aviso('Adicione ao menos um operador.', true);
     const botao = $('button[type=submit]', form); botao.disabled = true;
+    const precoSel = Number($('input[name=lote]:checked')?.dataset.preco ?? precoBase);
+    rastrear('iniciar_compra', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length });
     try {
       await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: $('input[name=forma]:checked').value, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
+      rastrear('reservar', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length, transacao: id + ':' + Date.now() });
       aviso(ops.length > 1 ? 'Vagas reservadas. Veja o pagamento em Meus ingressos.' : 'Vaga reservada. Veja o pagamento em Meus ingressos.');
       ir('#/ingressos');
     } catch (err) {

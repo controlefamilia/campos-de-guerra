@@ -321,6 +321,7 @@ function cadastro() {
       options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim(), aceite_termos: 'true', data_nascimento: nasc } },
     });
     if (error) return aviso(/already registered/i.test(error.message) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.' : error.message, true);
+    rastrear('cadastro', {});
     if (!data.session) { app.innerHTML = '<div class="caixa estreita"><h1>Confirme seu e-mail</h1><p>Enviamos um link de confirmação para o seu e-mail. Abra o link e depois entre com sua senha.</p><a class="btn" href="#/entrar">Ir para o login</a></div>'; return; }
     await carregarSessao();
     const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
@@ -866,8 +867,9 @@ function privacidade() {
       'Os pedidos são feitos pelo canal de contato da organização e respondidos dentro do prazo legal.',
     ]),
     secao('Cookies e armazenamento no navegador', [
-      'Usamos somente armazenamento essencial no seu navegador, para manter você conectado e lembrar que este aviso já foi lido.',
-      'Não usamos cookies de publicidade nem de rastreamento. As fontes do site são carregadas do Google Fonts, que pode registrar o endereço IP do acesso.',
+      'Usamos armazenamento essencial no seu navegador para manter você conectado, guardar dados para o uso sem internet e lembrar as suas escolhas.',
+      'Somente com a sua permissão, usamos ferramentas de medição e anúncios de terceiros (Google Analytics e Google Ads, Meta e TikTok). Elas registram as páginas visitadas e ações como ver um evento, reservar uma vaga ou criar a conta, para medir o uso do site e mostrar anúncios de eventos de airsoft. Se você escolher "Só os essenciais", essas ferramentas não são carregadas.',
+      'Você pode mudar a sua escolha a qualquer momento em "Preferências de cookies", no rodapé do site. As fontes do site são carregadas do Google Fonts, que pode registrar o endereço IP do acesso.',
     ]),
   ]);
 }
@@ -1234,7 +1236,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/menores$/, menoresAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
 ];
@@ -1267,4 +1269,5 @@ async function rotear() {
 
 window.addEventListener('hashchange', rotear);
 renderRodape();
+carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});
 carregarSessao().then(() => { if (RECUPERANDO && user) location.hash = '#/senha'; else rotear(); });
