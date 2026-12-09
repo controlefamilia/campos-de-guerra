@@ -48,13 +48,15 @@ function menusLaterais() {
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
   if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
     { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
+    { ic: 'comunidade', rot: 'Suporte', href: '#/painel/chamados' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
   if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
     { ic: 'painel', rot: 'Painel e campos', href: '#/' },
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
-    { ic: 'financeiro', rot: 'Financeiro geral', href: '#/painel/financeiro' },
+    { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
+    { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }] },
     { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }] },
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
