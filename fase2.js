@@ -134,7 +134,7 @@ async function ingressos() {
     : `<div class="caixa"><span class="chip alerta">Lista de espera</span><h3>${esc(w.evento.titulo)}</h3>
         <p class="vazio">${dataBR(w.evento.data_inicio)} · ${w.quantidade} ${w.quantidade > 1 ? 'vagas' : 'vaga'}. O aviso aparece aqui quando a vaga abrir.</p>
         <a class="btn sec mini" href="#/evento/${w.evento_id}">Ver evento</a></div>`)).join('');
-  app.innerHTML = `<h1>Meus ingressos</h1>${avisos}
+  app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}${avisos}
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;
       const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < agora;

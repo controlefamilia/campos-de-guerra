@@ -139,6 +139,7 @@ const FOTOS_CAPA = {
   operadores: { base: 'https://images.unsplash.com/photo-1687349150004-9aceffe89a42', pos: '50% 24%' },
   unidades: { base: 'https://images.unsplash.com/photo-1661339050715-007ee06d4dc7', pos: '80% 35%' },
   lojas: { base: 'https://images.unsplash.com/photo-1539164497212-44b208124bbe', pos: '60% 45%' },
+  ingressos: { base: 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', pos: '50% 28%' },
   hall: { base: 'https://images.unsplash.com/photo-1695812230481-219d762e7eb8', pos: '70% 35%' },
   campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%', espelhar: true },
 };
