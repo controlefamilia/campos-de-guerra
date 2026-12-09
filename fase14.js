@@ -68,10 +68,12 @@ async function relatorioLoja(parceiroId, dias = 30) {
   const tv = linhas.reduce((s, l) => s + l.vistas, 0), tc = linhas.reduce((s, l) => s + l.cliques, 0);
   return { linhas, vendas, tv, tc, dias };
 }
+const comissaoDe = (vs) => vs.reduce((t, v) => t + Math.round(v.valor_centavos * (Number(v.comissao_pct) || 0) / 100), 0);
 const taxa = (c, v) => (v ? (100 * c / v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
 const htmlRelatorio = (r) => `<div class="stats"><div class="stat"><b>${r.tv}</b><span>Vistas na vitrine (${r.dias} dias)</span></div>
     <div class="stat"><b>${r.tc}</b><span>Cliques para a loja</span></div><div class="stat"><b>${taxa(r.tc, r.tv)}</b><span>Cliques por vista</span></div>
-    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com o cupom (total informado)</span></div></div>
+    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com o cupom (total informado)</span></div>
+    <div class="stat"><b>${brl(comissaoDe(r.vendas))}</b><span>Comissão da plataforma sobre essas vendas</span></div></div>
   ${r.linhas.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Vistas</th><th>Cliques</th><th>Cliques por vista</th></tr></thead><tbody>
     ${r.linhas.map((l) => `<tr><td>${esc(l.nome)}${l.ativo ? '' : ' <span class="chip cinza">fora da vitrine</span>'}</td><td>${l.vistas}</td><td>${l.cliques}</td><td>${taxa(l.cliques, l.vistas)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum produto ainda.</p>'}`;
 const mesLoja = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -113,7 +115,7 @@ async function minhaLoja(idEscolhido) {
       <form id="cupom-form" class="campos-form"><label>Mês<input type="month" id="cp-mes" required value="${new Date().toISOString().slice(0, 7)}"></label>
         <label>Pedidos<input type="number" id="cp-pedidos" min="0" step="1" required></label><label>Valor vendido (R$)<input type="number" id="cp-valor" min="0" step="0.01" required></label>
         <button class="btn sec" type="submit">Salvar mês</button></form>
-      ${rel.vendas.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th></tr></thead><tbody>${rel.vendas.map((v) => `<tr><td>${mesLoja(v.mes)}</td><td>${v.pedidos}</td><td>${brl(v.valor_centavos)}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+      ${rel.vendas.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th><th>Comissão</th></tr></thead><tbody>${rel.vendas.map((v) => `<tr><td>${mesLoja(v.mes)}</td><td>${v.pedidos}</td><td>${brl(v.valor_centavos)}</td><td>${brl(comissaoDe([v]))} (${Number(v.comissao_pct || 0).toLocaleString('pt-BR')}%)</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
 
   const formProduto = (p = {}) => {
     $('#prod-form-box').innerHTML = `<form id="prod-form" class="caixa campos-form"><h3>${p.id ? 'Editar produto' : 'Novo produto'}</h3>
@@ -200,17 +202,17 @@ async function vitrineAdmin() {
     q(sb.from('parceiro_usuarios').select('parceiro_id, user_id, user:profiles!parceiro_usuarios_user_id_fkey(nome, email)')),
     q(sb.from('produtos').select('id, parceiro_id, ativo')),
     q(sb.from('produto_metricas').select('produto_id, vistas, cliques').gte('dia', new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10))),
-    q(sb.from('loja_vendas_cupom').select('parceiro_id, valor_centavos, pedidos')),
+    q(sb.from('loja_vendas_cupom').select('parceiro_id, valor_centavos, pedidos, comissao_pct')),
   ]);
   const dono = new Map(prods.map((p) => [p.id, p.parceiro_id]));
   const soma = (pid, k) => mets.filter((m) => dono.get(m.produto_id) === pid).reduce((s, m) => s + m[k], 0);
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Vitrine de lojas</h1>
     ${VITRINE_LIGADA ? '' : '<p><span class="chip alerta">EM BREVE</span> A vitrine está desligada no site: os visitantes veem a página "Em breve". Esta tela já pode ser usada para preparar pacotes e lojas.</p>'}
     <p class="sub">Pacotes, lojas na vitrine, logins das lojas e resultado dos últimos 30 dias. Cadastre a loja primeiro em Comercial → Patrocínio, lojas e fidelidade, com o tipo "loja".</p>
-    <div class="caixa"><h2>Pacotes</h2><form id="planos-form"><div class="tabela-box"><table><thead><tr><th>Pacote</th><th>Produtos</th><th>Destaques</th><th>Preço mensal (R$)</th></tr></thead><tbody>
-      ${planos.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.limite_produtos}</td><td>${p.destaques || '—'}</td><td><input type="number" min="0" step="0.01" data-preco="${p.codigo}" value="${(p.preco_centavos / 100).toFixed(2)}"></td></tr>`).join('')}
-    </tbody></table></div><button class="btn sec" type="submit">Salvar preços</button></form>
-    <p class="vazio">O valor é a referência comercial. A cobrança de cada loja continua em Financeiro → Receita da plataforma, no contrato da loja.</p></div>
+    <div class="caixa"><h2>Pacotes</h2><form id="planos-form"><div class="tabela-box"><table><thead><tr><th>Pacote</th><th>Produtos</th><th>Destaques</th><th>Mensalidade (R$)</th><th>Comissão sobre vendas (%)</th></tr></thead><tbody>
+      ${planos.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.limite_produtos}</td><td>${p.destaques || '—'}</td><td><input type="number" min="0" step="0.01" data-preco="${p.codigo}" value="${(p.preco_centavos / 100).toFixed(2)}"></td><td><input type="number" min="0" max="100" step="0.1" data-com="${p.codigo}" value="${Number(p.comissao_pct || 0)}"></td></tr>`).join('')}
+    </tbody></table></div><button class="btn sec" type="submit">Salvar pacotes</button></form>
+    <p class="vazio">Cada loja paga a mensalidade do pacote mais a % sobre as vendas que vieram da plataforma (cupom). Cada mês guarda a % do pacote daquele mês. O valor é a referência comercial. A cobrança de cada loja continua em Financeiro → Receita da plataforma, no contrato da loja.</p></div>
     <div class="caixa"><h2>Lojas</h2>${lojasA.length ? lojasA.map((l) => {
       const us = vinc.filter((v) => v.parceiro_id === l.id), ativosL = prods.filter((p) => p.parceiro_id === l.id && p.ativo).length;
       const vd = vendas.filter((v) => v.parceiro_id === l.id);
@@ -222,14 +224,15 @@ async function vitrineAdmin() {
           <button class="btn sec" type="submit">Salvar</button></form>
         <p class="vazio">Catálogo: ${l.catalogo_url ? esc(l.catalogo_status || 'endereço cadastrado') : 'não cadastrado'}.</p>
         <div class="stats"><div class="stat"><b>${soma(l.id, 'vistas')}</b><span>Vistas (30 dias)</span></div><div class="stat"><b>${soma(l.id, 'cliques')}</b><span>Cliques (30 dias)</span></div>
-          <div class="stat"><b>${brl(vd.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com cupom (informadas)</span></div></div>
+          <div class="stat"><b>${brl(vd.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com cupom (informadas)</span></div>
+          <div class="stat"><b>${brl(comissaoDe(vd))}</b><span>Comissão sobre as vendas</span></div></div>
         <h3>Logins da loja</h3>${us.length ? `<ul class="lista-guia">${us.map((u) => `<li>${esc(u.user?.nome || '')} · ${esc(u.user?.email || '')} <button class="btn sec mini" type="button" data-desvincular="${l.id}|${u.user_id}">Remover acesso</button></li>`).join('')}</ul>` : '<p class="vazio">Nenhum login ligado a esta loja.</p>'}
         <form class="campos-form" data-vincular="${l.id}"><label>E-mail de uma conta já cadastrada no site<input type="email" name="email" required></label><button class="btn sec" type="submit">Dar acesso à loja</button></form>
       </details>`;
     }).join('') : '<p class="vazio">Nenhuma loja cadastrada. Cadastre em Comercial → Patrocínio, lojas e fidelidade.</p>'}</div>`;
   $('#planos-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { for (const i of $$('[data-preco]')) await q(sb.from('loja_planos').update({ preco_centavos: Math.round(Number(i.value || 0) * 100) }).eq('codigo', i.dataset.preco)); aviso('Preços salvos.'); rotear(); } catch (err) { falha(err); }
+    try { for (const i of $$('[data-preco]')) { const pct = Number($(`[data-com="${i.dataset.preco}"]`).value || 0); if (!(pct >= 0 && pct <= 100)) throw new Error('A comissão precisa ficar entre 0% e 100%.'); await q(sb.from('loja_planos').update({ preco_centavos: Math.round(Number(i.value || 0) * 100), comissao_pct: pct }).eq('codigo', i.dataset.preco)); } aviso('Pacotes salvos.'); rotear(); } catch (err) { falha(err); }
   });
   $$('form[data-loja]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
