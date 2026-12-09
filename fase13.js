@@ -69,12 +69,16 @@ function ligarFerramentas() {
     carregarScript('https://connect.facebook.net/en_US/fbevents.js');
   }
   if (c.tiktok_pixel) {
+    // Mesmo preparo do código oficial do TikTok, sem script embutido na página
+    window.TiktokAnalyticsObject = 'ttq';
     const t = window.ttq = window.ttq || [];
-    t.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+    t.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie', 'holdConsent', 'revokeConsent', 'grantConsent'];
     t.setAndDefer = (o, m) => { o[m] = function () { o.push([m].concat(Array.prototype.slice.call(arguments, 0))); }; };
     t.methods.forEach((m) => t.setAndDefer(t, m));
-    t._i = {}; t._i[c.tiktok_pixel] = []; t._t = {}; t._t[c.tiktok_pixel] = Date.now(); t._o = {}; t._o[c.tiktok_pixel] = {};
-    carregarScript('https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=' + encodeURIComponent(c.tiktok_pixel) + '&lib=ttq');
+    t.instance = (id) => { const e = t._i[id] || []; t.methods.forEach((m) => t.setAndDefer(e, m)); return e; };
+    const url = 'https://analytics.tiktok.com/i18n/pixel/events.js', id = c.tiktok_pixel;
+    t._i = t._i || {}; t._i[id] = []; t._i[id]._u = url; t._t = t._t || {}; t._t[id] = Date.now(); t._o = t._o || {}; t._o[id] = {};
+    carregarScript(url + '?sdkid=' + encodeURIComponent(id) + '&lib=ttq');
   }
   rastrearPagina();
 }
