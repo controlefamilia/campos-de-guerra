@@ -149,3 +149,88 @@ async function chamados() {
       aviso('Chamado atualizado.'); chamados(); } catch (e) { falha(e); }
   }));
 }
+
+/* ---------------- Espaços de patrocínio durante a navegação ---------------- */
+const POSICOES_ANUNCIO = { home_meio: 'Home, entre a agenda e os campos', eventos_topo: 'Eventos, abaixo da capa', campos_topo: 'Campos, abaixo da capa', evento_pagina: 'Página do evento, abaixo da compra',
+  hall_topo: 'Hall dos Operadores, abaixo da capa', central_topo: 'Central do Operador, abaixo da capa', rodape: 'Rodapé de todas as páginas do site', popup: 'Pop-up depois de um tempo navegando' };
+const POPUP_SEGUNDOS = 45;
+
+// Admin Master: define qual parceiro aparece em cada espaço. A imagem é o banner já cadastrado no parceiro.
+async function anuncios() {
+  if (!exigirLogin()) return;
+  if (!ehAdmin()) return negado('Esta área é só do Admin Master.');
+  const [lista, parceiros] = await Promise.all([q(sb.from('anuncios').select('*, parceiro:parceiros(nome, banner_path, logo_path, ativo)').order('created_at', { ascending: false })), q(sb.from('parceiros').select('id, nome, tipo, banner_path, ativo').order('nome'))]);
+  const hoje = hojeISO();
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Espaços de patrocínio</h1>
+    <p class="sub">Onde os patrocinadores aparecem enquanto as pessoas navegam. Cada espaço só é exibido quando há um parceiro ativo nele; sem parceiro, o site não mostra nada no lugar.</p>
+    <div class="caixa"><h2>Os espaços do site</h2><div class="tabela-box"><table><thead><tr><th>Espaço</th><th>Em uso por</th></tr></thead><tbody>${Object.entries(POSICOES_ANUNCIO).map(([k, v]) => { const u = lista.filter((a) => a.posicao === k && a.ativo && a.inicio <= hoje && (!a.fim || a.fim >= hoje));
+      return `<tr><td><b>${v}</b></td><td>${u.length ? u.map((a) => esc(a.parceiro?.nome || '')).join(', ') : '<span class="vazio">Livre</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="vazio">Todo espaço aparece marcado como "Patrocinado". O pop-up surge uma vez por visita, depois de ${POPUP_SEGUNDOS} segundos de navegação, e nunca nas telas de login, compra ou ingresso.</p></div>
+    <div class="caixa busca"><h2>Colocar um parceiro em um espaço</h2>
+      ${parceiros.length ? `<form id="an-novo"><div class="campos-form">
+        <label>Parceiro<select id="an-parc">${parceiros.map((p) => `<option value="${p.id}">${esc(p.nome)}${p.banner_path ? '' : ' (sem banner)'}${p.ativo ? '' : ' (desligado)'}</option>`).join('')}</select></label>
+        <label>Espaço<select id="an-pos">${Object.entries(POSICOES_ANUNCIO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+        <label>Chamada (opcional)<input id="an-titulo" maxlength="80" placeholder="Ex.: 10% para operadores do Campo de Batalha"></label>
+        <label>De<input type="date" id="an-ini" required value="${hoje}"></label><label>Até (vazio = sem data para sair)<input type="date" id="an-fim"></label>
+        <label>Peso no rodízio (1 a 10)<input type="number" id="an-peso" min="1" max="10" value="1"></label></div>
+        <button class="btn" type="submit">Ativar neste espaço</button></form>
+        <p class="vazio">Quando dois parceiros dividem o mesmo espaço, eles se alternam; o peso define quem aparece mais. O banner e o site vêm do cadastro do parceiro em Patrocínio, lojas e fidelidade.</p>` : '<p class="vazio">Cadastre primeiro o parceiro em Patrocínio, lojas e fidelidade.</p>'}</div>
+    <div class="caixa"><h2>Veiculações</h2>${lista.length ? `<div class="tabela-box"><table><thead><tr><th>Parceiro</th><th>Espaço</th><th>Período</th><th>Situação</th><th></th></tr></thead><tbody>${lista.map((a) => `<tr><td><b>${esc(a.parceiro?.nome || '')}</b>${a.titulo ? `<br><span class="vazio">${esc(a.titulo)}</span>` : ''}</td><td>${POSICOES_ANUNCIO[a.posicao]}</td>
+      <td>${diaBR(a.inicio)}${a.fim ? ' a ' + diaBR(a.fim) : ' em diante'}</td><td>${!a.ativo ? '<span class="chip cinza">Desligado</span>' : a.fim && a.fim < hoje ? '<span class="chip cinza">Encerrado</span>' : a.inicio > hoje ? '<span class="chip alerta">Agendado</span>' : !a.parceiro?.ativo ? '<span class="chip alerta">Parceiro desligado</span>' : !(a.parceiro?.banner_path || a.parceiro?.logo_path) ? '<span class="chip alerta">Sem imagem</span>' : '<span class="chip ok">No ar</span>'}</td>
+      <td><button class="btn sec mini" type="button" data-an-alternar="${a.id}" data-ativo="${a.ativo}">${a.ativo ? 'Desligar' : 'Religar'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma veiculação criada.</p>'}</div>`;
+  $('#an-novo')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try { await q(sb.from('anuncios').insert({ parceiro_id: $('#an-parc').value, posicao: $('#an-pos').value, titulo: $('#an-titulo').value.trim() || null, inicio: $('#an-ini').value, fim: $('#an-fim').value || null, peso: +$('#an-peso').value || 1 }));
+      aviso('Veiculação criada.'); anuncios(); } catch (e) { falha(e); }
+  });
+  $$('[data-an-alternar]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.from('anuncios').update({ ativo: b.dataset.ativo !== 'true' }).eq('id', b.dataset.anAlternar)); anuncios(); } catch (e) { falha(e); }
+  }));
+}
+
+// Site: encaixa o patrocinado da página atual, se houver. Sem parceiro no espaço, nada é exibido.
+(() => {
+  if (document.body.dataset.area && document.body.dataset.area !== 'site') return;
+  let cache = null, quando = 0, fila = null, popupArmado = false;
+  const carregar = async () => { if (!cache || Date.now() - quando > 5 * 60 * 1000) { const r = await sb.rpc('anuncios_ativos'); cache = r.error ? [] : (r.data || []); quando = Date.now(); } return cache; };
+  const sortear = (lista) => { const total = lista.reduce((t, a) => t + a.peso, 0); let x = Math.random() * total; return lista.find((a) => (x -= a.peso) < 0) || lista[0]; };
+  const registrar = (a, clique) => { sb.rpc('registrar_parceiro', { p_ids: [a.parceiro_id], p_local: 'anuncio:' + a.posicao, p_clique: clique }).then(() => {}, () => {}); };
+  const cartao = (a, classe) => { const img = a.banner_path || a.logo_path; return `<a class="vaga-anuncio ${classe}${a.banner_path ? '' : ' so-logo'}" href="${esc(a.site_url)}" target="_blank" rel="sponsored noopener" data-anuncio="${a.id}">
+    <span class="chip cinza">Patrocinado</span><img src="${esc(urlMidia(img))}" alt="${esc(a.nome)}" loading="lazy"><span class="vaga-texto"><b>${esc(a.titulo || a.nome)}</b><span>${esc(a.nome)} · abrir o site</span></span></a>`; };
+  const rotaAtual = () => (location.hash.slice(1) || '/');
+  const POSICAO_DA_ROTA = [[/^\/?$/, 'home_meio'], [/^\/eventos$/, 'eventos_topo'], [/^\/campos$/, 'campos_topo'], [/^\/evento\//, 'evento_pagina'], [/^\/hall$/, 'hall_topo'], [/^\/operador$/, 'central_topo']];
+  const SEM_ANUNCIO = /^\/(entrar|cadastro|recuperar|senha|ingressos|termos|uso|privacidade|cancelamento)/;
+  const encaixar = async () => {
+    const app = document.getElementById('app'); if (!app || app.querySelector('.carregando') || app.dataset.vagas === location.hash) return;
+    const rota = rotaAtual(); if (SEM_ANUNCIO.test(rota)) return;
+    const todos = await carregar(); if (!todos.length || rotaAtual() !== rota) return;
+    app.dataset.vagas = location.hash;
+    const por = (pos) => todos.filter((a) => a.posicao === pos);
+    const pos = (POSICAO_DA_ROTA.find(([re]) => re.test(rota)) || [])[1];
+    const postos = [];
+    if (pos && por(pos).length) {
+      const a = sortear(por(pos)), html = cartao(a, 'faixa-vaga');
+      const ancora = pos === 'home_meio' ? app.querySelector('.inicio .agenda-hero') : pos === 'evento_pagina' ? app.querySelector('.duas') : app.querySelector('.capa-pagina');
+      if (ancora) { ancora.insertAdjacentHTML('afterend', pos === 'home_meio' ? `<section class="faixa">${html}</section>` : html); postos.push(a); }
+    }
+    if (por('rodape').length) { const a = sortear(por('rodape')); (app.querySelector('.inicio') ? app.querySelector('.inicio > .faixa:last-child') : app).insertAdjacentHTML('beforeend', cartao(a, 'faixa-vaga rodape-vaga')); postos.push(a); }
+    postos.forEach((a) => registrar(a, false));
+    app.querySelectorAll('[data-anuncio]').forEach((el) => el.addEventListener('click', () => { const a = todos.find((x) => x.id === el.dataset.anuncio); if (a) registrar(a, true); }));
+    if (!popupArmado && por('popup').length) { popupArmado = true; setTimeout(() => abrirPopup(sortear(por('popup'))), POPUP_SEGUNDOS * 1000); }
+  };
+  const abrirPopup = (a) => {
+    let visto = false; try { visto = sessionStorage.getItem('cb-popup') === '1'; } catch { /* sem armazenamento: mostra uma vez nesta página */ }
+    if (visto || SEM_ANUNCIO.test(rotaAtual()) || document.querySelector('.popup-anuncio')) return;
+    try { sessionStorage.setItem('cb-popup', '1'); } catch { /* segue */ }
+    document.body.insertAdjacentHTML('beforeend', `<div class="popup-anuncio" role="dialog" aria-modal="true" aria-label="Patrocinado: ${esc(a.nome)}"><div class="popup-caixa"><button type="button" class="popup-fechar" aria-label="Fechar">×</button>${cartao(a, 'no-popup')}</div></div>`);
+    const p = document.querySelector('.popup-anuncio'), fechar = () => p.remove();
+    registrar(a, false);
+    p.querySelector('.popup-fechar').addEventListener('click', fechar); p.querySelector('.popup-fechar').focus();
+    p.addEventListener('click', (ev) => { if (ev.target === p) fechar(); });
+    p.querySelector('[data-anuncio]').addEventListener('click', () => { registrar(a, true); fechar(); });
+    document.addEventListener('keydown', function esc1(ev) { if (ev.key === 'Escape') { fechar(); document.removeEventListener('keydown', esc1); } });
+  };
+  const agendar = () => { clearTimeout(fila); fila = setTimeout(() => encaixar().catch(() => {}), 350); };
+  document.addEventListener('DOMContentLoaded', () => { const app = document.getElementById('app'); if (app) new MutationObserver(agendar).observe(app, { childList: true }); });
+  window.addEventListener('hashchange', () => { const app = document.getElementById('app'); if (app) delete app.dataset.vagas; });
+})();
