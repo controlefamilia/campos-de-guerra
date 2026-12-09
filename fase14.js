@@ -35,6 +35,7 @@ async function vitrineProdutos(alvo) {
         ${p.cupom ? `<p class="produto-cupom">Cupom <b>${esc(p.cupom)}</b> ao comprar na loja</p>` : ''}
         <a class="btn mini" href="${esc(UTM(p.link, p.loja_nome))}" target="_blank" rel="sponsored noopener" data-produto="${p.id}">Ver na loja</a></article>`).join('')
       || '<p class="vazio">Nenhum produto encontrado.</p>';
+    $$('.produto-img img', $('#vt-grade')).forEach((img) => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'produto-sem-img', textContent: 'Sem foto' })); }, { once: true }));
     $$('[data-produto]', $('#vt-grade')).forEach((a) => a.addEventListener('click', () => {
       const p = itens.find((x) => x.id === a.dataset.produto);
       sb.rpc('registrar_produto', { p_produtos: [p.id], p_tipo: 'clique' }).then(() => {}, () => {});
