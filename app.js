@@ -46,7 +46,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const chipStatus = (s) => `<span class="chip ${STATUS_INGRESSO[s][1]}">${STATUS_INGRESSO[s][0]}</span>`;
 const opcoes = (lista, atual) => lista.map((o) => `<option${o === atual ? ' selected' : ''}>${esc(o)}</option>`).join('');
 
-let user = null, perfil = null, ehColaborador = false, leitorAtivo = null, avisoTimer = null;
+let user = null, perfil = null, ehColaborador = false, ehFinanceiro = false, leitorAtivo = null, avisoTimer = null;
 const ehAdmin = () => perfil?.papel === 'admin';
 const ehGerente = () => perfil?.papel === 'gerente' || ehAdmin();
 const temPainel = () => ehGerente() || ehColaborador;
@@ -64,11 +64,13 @@ const ir = (hash) => { if (location.hash === hash) rotear(); else location.hash 
 
 async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
-  user = session?.user || null; perfil = null; ehColaborador = false;
+  user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false;
   if (user) {
     perfil = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null);
     const col = await q(sb.from('evento_colaboradores').select('evento_id').eq('user_id', user.id).limit(1)).catch(() => []);
     ehColaborador = col.length > 0;
+    const fin = await q(sb.from('financeiro_permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
+    ehFinanceiro = fin.length > 0;
   }
   renderNav();
 }
@@ -88,7 +90,7 @@ function renderNav() {
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
 }
-const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || (ehColaborador && !ehAdmin()));
+const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {
   app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
     <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para gerentes e colaboradores.'}</p>
@@ -340,6 +342,11 @@ async function painel() {
       <div class="meta"><span>${esc(x.evento.campo?.nome || '')}</span><span>${dataBR(x.evento.data_inicio)}</span>
       <span>${x.pode_ler_qr ? 'Leitura de QR Code liberada' : 'Sem leitura de QR Code'}</span></div></a>`).join('')}</div>`;
   }
+  const liberados = (await q(sb.from('financeiro_permissoes').select('nivel, campo:campos(id, nome)').eq('user_id', user.id))).filter((x) => x.campo);
+  if (liberados.length) {
+    html += `<h2>Financeiro liberado para você</h2><div class="grade">${liberados.map((x) => `<a class="cartao" href="#/painel/campo/${x.campo.id}/financeiro">
+      <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
+  }
   app.innerHTML = html;
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -458,7 +465,7 @@ async function painelEvento(id) {
         <div class="stat"><b>${brl(fin.pagas + fin.aPagar)}</b><span>Despesas do evento</span></div>
         <div class="stat"><b>${brl(fin.ingressos + fin.outras - fin.pagas - fin.aPagar)}</b><span>Resultado</span></div>
       </div>
-      <p class="vazio">Receitas e despesas ligadas a este evento são lançadas no <a href="#/painel/campo/${e.campo.id}/financeiro">financeiro do campo</a>.</p>
+      <a class="btn sec" href="#/painel/evento/${id}/financeiro">Abrir financeiro do evento</a>
       <h3>Caixa da portaria (dinheiro)</h3>
       ${idsCaixa.length ? `<div class="tabela-box"><table><thead><tr><th>Quem recebeu</th><th>Ingressos</th><th>Total</th></tr></thead><tbody>
         ${idsCaixa.map((u) => { const l = emDinheiro.filter((i) => i.confirmado_por === u); return `<tr><td>${esc(nomesCaixa.find((n) => n.id === u)?.nome || 'Usuário')}</td><td>${l.length}</td><td>${brl(soma(l))}</td></tr>`; }).join('')}
@@ -863,124 +870,6 @@ function renderRodape() {
   document.body.appendChild(barra);
 }
 
-/* ---------------- Financeiro ---------------- */
-
-async function financeiro(id) {
-  if (!exigirLogin()) return;
-  if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
-  const [c, lancs, ings, evs] = await Promise.all([
-    q(sb.from('campos').select('id, nome').eq('id', id).single()),
-    q(sb.from('lancamentos').select('*').eq('campo_id', id).order('created_at', { ascending: false })),
-    q(sb.from('ingressos').select('valor_centavos, pago_em, evento:eventos!inner(id, titulo, campo_id)').eq('evento.campo_id', id).in('status', ['pago', 'utilizado'])),
-    q(sb.from('eventos').select('id, titulo').eq('campo_id', id).order('data_inicio', { ascending: false })),
-  ]);
-  const nomeEvento = (eid) => evs.find((e) => e.id === eid)?.titulo || '';
-  app.innerHTML = `<a class="voltar" href="#/painel/campo/${id}">← ${esc(c.nome)}</a><h1>Financeiro</h1>
-    <div class="linha"><label>Período (em branco = tudo)<input type="month" id="fin-mes"></label>
-      <button class="btn sec mini" type="button" id="fin-csv">Exportar planilha (CSV)</button></div>
-    <div class="stats" id="fin-stats"></div>
-    <div class="caixa"><h2>Novo lançamento</h2>
-      <form id="fin-novo"><div class="campos-form">
-        <label>Tipo<select id="fl-tipo"><option value="despesa">Conta a pagar (despesa)</option><option value="receita">Receita (patrocínio e outras)</option></select></label>
-        <label>Categoria<select id="fl-cat">${opcoes(CATEGORIAS.despesa)}</select></label>
-        <label>Descrição<input id="fl-desc" required></label>
-        <label>Valor (R$)<input type="number" id="fl-valor" min="0.01" step="0.01" required></label>
-        <label>Vencimento<input type="date" id="fl-venc"></label>
-        <label>Evento (opcional)<select id="fl-evento"><option value="">Sem evento</option>${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)}</option>`).join('')}</select></label>
-      </div>
-      <label class="inline"><input type="checkbox" id="fl-pago"> Já está pago ou recebido</label>
-      <button class="btn" type="submit">Lançar</button></form>
-      <p class="vazio">Os ingressos pagos entram sozinhos como receita. Aqui você lança patrocínios, outras receitas e as contas do campo.</p></div>
-    <div class="caixa"><h2>Lançamentos</h2>
-      <div class="tabela-box"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="fin-linhas"></tbody></table></div></div>`;
-  let linhasCsv = [];
-  const desenhar = () => {
-    const mes = $('#fin-mes').value;
-    const noMes = (d) => !mes || String(d || '').slice(0, 7) === mes;
-    const L = lancs.filter((l) => noMes(l.pago ? l.pago_em : (l.vencimento || l.created_at)));
-    const I = ings.filter((i) => noMes(i.pago_em ? paraInput(i.pago_em) : ''));
-    const r = resumoFinanceiro(L, I);
-    $('#fin-stats').innerHTML = `
-      <div class="stat"><b>${brl(r.ingressos)}</b><span>Ingressos recebidos</span></div>
-      <div class="stat"><b>${brl(r.outras)}</b><span>Patrocínio e outras</span></div>
-      <div class="stat"><b>${brl(r.pagas)}</b><span>Despesas pagas</span></div>
-      <div class="stat"><b>${brl(r.resultado)}</b><span>Resultado</span></div>
-      <div class="stat"><b>${brl(r.aPagar)}</b><span>Contas a pagar</span></div>
-      <div class="stat"><b>${brl(r.aReceber)}</b><span>A receber</span></div>`;
-    const porEvento = new Map();
-    I.forEach((i) => { const g = porEvento.get(i.evento.id) || { titulo: i.evento.titulo, n: 0, total: 0 }; g.n++; g.total += i.valor_centavos; porEvento.set(i.evento.id, g); });
-    const hoje = paraInput(new Date()).slice(0, 10);
-    linhasCsv = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Evento', 'Valor (R$)', 'Situação']];
-    let html = [...porEvento.values()].map((g) => {
-      linhasCsv.push(['', 'Receita', `Ingressos (${g.n})`, 'Ingressos', g.titulo, (g.total / 100).toFixed(2).replace('.', ','), 'Recebido']);
-      return `<tr><td></td><td>Ingressos pagos (${g.n}) · ${esc(g.titulo)}</td><td>Ingressos</td><td>${sinal(g.total)}</td><td><span class="chip ok">Recebido</span></td><td></td></tr>`;
-    }).join('');
-    html += L.map((l) => {
-      const desp = l.tipo === 'despesa';
-      const vencida = desp && !l.pago && l.vencimento && l.vencimento < hoje;
-      const situacao = l.pago ? (desp ? 'Paga' : 'Recebida') : vencida ? 'Vencida' : (desp ? 'A pagar' : 'A receber');
-      const data = l.pago ? l.pago_em : l.vencimento;
-      linhasCsv.push([diaBR(data), desp ? 'Despesa' : 'Receita', l.descricao, l.categoria, nomeEvento(l.evento_id), ((desp ? -1 : 1) * l.valor_centavos / 100).toFixed(2).replace('.', ','), situacao]);
-      return `<tr><td>${diaBR(data)}${!l.pago && l.vencimento ? '<br><span class="vazio">vencimento</span>' : ''}</td>
-        <td>${esc(l.descricao)}${l.evento_id ? '<br><span class="vazio">' + esc(nomeEvento(l.evento_id)) + '</span>' : ''}</td><td>${esc(l.categoria)}</td>
-        <td>${sinal((desp ? -1 : 1) * l.valor_centavos)}</td>
-        <td><span class="chip ${l.pago ? 'ok' : vencida ? 'vermelho' : 'alerta'}">${situacao}</span></td>
-        <td><div class="acoes"><button class="btn mini" type="button" data-fin-pago="${l.id}">${l.pago ? 'Desfazer' : desp ? 'Marcar como paga' : 'Marcar como recebida'}</button>
-        <button class="btn sec mini" type="button" data-fin-del="${l.id}">Excluir</button></div></td></tr>`;
-    }).join('');
-    $('#fin-linhas').innerHTML = html || '<tr><td colspan="6" class="vazio">Nenhum lançamento neste período.</td></tr>';
-    $$('[data-fin-pago]').forEach((b) => b.addEventListener('click', async () => {
-      const l = lancs.find((x) => x.id === b.dataset.finPago);
-      const novo = { pago: !l.pago, pago_em: l.pago ? null : paraInput(new Date()).slice(0, 10) };
-      try { await q(sb.from('lancamentos').update(novo).eq('id', l.id)); Object.assign(l, novo); desenhar(); } catch (e) { falha(e); }
-    }));
-    $$('[data-fin-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar exclusão'; return; }
-      try { await q(sb.from('lancamentos').delete().eq('id', b.dataset.finDel)); lancs.splice(lancs.findIndex((x) => x.id === b.dataset.finDel), 1); aviso('Lançamento excluído.'); desenhar(); } catch (e) { falha(e); }
-    }));
-  };
-  desenhar();
-  $('#fin-mes').addEventListener('change', desenhar);
-  $('#fin-csv').addEventListener('click', () => baixarCsv(`financeiro-${c.nome.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, linhasCsv));
-  $('#fl-tipo').addEventListener('change', () => { $('#fl-cat').innerHTML = opcoes(CATEGORIAS[$('#fl-tipo').value]); });
-  $('#fin-novo').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const pago = $('#fl-pago').checked;
-    try {
-      const novo = await q(sb.from('lancamentos').insert({
-        campo_id: id, evento_id: $('#fl-evento').value || null, tipo: $('#fl-tipo').value, categoria: $('#fl-cat').value,
-        descricao: $('#fl-desc').value.trim(), valor_centavos: Math.round(parseFloat($('#fl-valor').value) * 100),
-        vencimento: $('#fl-venc').value || null, pago, pago_em: pago ? paraInput(new Date()).slice(0, 10) : null, criado_por: user.id,
-      }).select().single());
-      lancs.unshift(novo); ev.target.reset(); $('#fl-cat').innerHTML = opcoes(CATEGORIAS.despesa);
-      aviso('Lançamento registrado.'); desenhar();
-    } catch (e) { falha(e); }
-  });
-}
-
-async function financeiroGeral() {
-  if (!exigirLogin()) return;
-  if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
-  const [cs, lancs, ings] = await Promise.all([
-    q(sb.from('campos').select('id, nome').order('nome')),
-    q(sb.from('lancamentos').select('*')),
-    q(sb.from('ingressos').select('valor_centavos, evento:eventos!inner(campo_id)').in('status', ['pago', 'utilizado'])),
-  ]);
-  const t = resumoFinanceiro(lancs, ings);
-  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Financeiro geral</h1>
-    <div class="stats">
-      <div class="stat"><b>${brl(t.ingressos + t.outras)}</b><span>Receitas</span></div>
-      <div class="stat"><b>${brl(t.pagas)}</b><span>Despesas pagas</span></div>
-      <div class="stat"><b>${brl(t.resultado)}</b><span>Resultado</span></div>
-      <div class="stat"><b>${brl(t.aPagar)}</b><span>Contas a pagar</span></div>
-    </div>
-    <div class="caixa"><h2>Por campo</h2><div class="tabela-box"><table>
-      <thead><tr><th>Campo</th><th>Ingressos</th><th>Outras receitas</th><th>Despesas pagas</th><th>Resultado</th><th>A pagar</th></tr></thead><tbody>
-      ${cs.map((c) => { const r = resumoFinanceiro(lancs.filter((l) => l.campo_id === c.id), ings.filter((i) => i.evento.campo_id === c.id));
-        return `<tr><td><a href="#/painel/campo/${c.id}/financeiro">${esc(c.nome)}</a></td><td>${brl(r.ingressos)}</td><td>${brl(r.outras)}</td><td>${brl(r.pagas)}</td><td>${sinal(r.resultado)}</td><td>${brl(r.aPagar)}</td></tr>`; }).join('')}
-      </tbody></table></div></div>`;
-}
-
 /* ---------------- Admin Master: histórico de ações ---------------- */
 
 async function historico() {
@@ -1014,7 +903,7 @@ const rotas = AREA === 'site' ? [
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
-  [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro],
+  [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
