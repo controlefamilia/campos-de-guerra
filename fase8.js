@@ -23,7 +23,8 @@ async function jogoAoVivo(id) {
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
-    <div id="jg-partidas"></div><div id="jg-painel"></div>`;
+    <div id="jg-partidas"></div><div id="jg-painel"></div><div id="jg-mapa"></div>`;
+  blocoMapaMissao('#jg-mapa', id).catch(() => {});
 
   // Aplica por cima dos dados o que este aparelho fez sem internet e ainda não enviou
   const segundosEm = (p, quando) => (p.iniciada_em ? Math.max(0, Math.floor((Math.min(new Date(p.encerrada_em || p.pausada_em || quando), new Date(quando)) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);

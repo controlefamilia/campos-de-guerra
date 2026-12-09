@@ -73,9 +73,11 @@ async function evento(id) {
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
         <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Copiar link do evento</button></div></div>
     </div>
+    <div id="mapa-evento"></div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   blocoResultado(id).catch(() => {});
+  if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
   $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {

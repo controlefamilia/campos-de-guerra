@@ -192,22 +192,25 @@ async function eventosPagina() {
   filtrar();
 }
 
-async function campos() {
+async function campos(consulta) {
+  const pc = new URLSearchParams(consulta || '');
   const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
   const ufs = [...new Set(lista.map((c) => c.uf).filter(Boolean))].sort();
   const favs = user ? (await q(sb.from('favoritos').select('campo_id').eq('user_id', user.id))).map((f) => f.campo_id) : [];
   const favoritos = lista.filter((c) => favs.includes(c.id));
   app.innerHTML = `${capaPagina('campos', 'Onde jogar', 'Campos', 'Todos os campos da plataforma. Busque pelo nome ou pela cidade.')}
     ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="campos-grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
-    <div class="caixa busca campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
+    <div class="caixa busca campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
+      <div class="filtros-campo"><label class="inline"><input type="checkbox" id="bc-ini"${pc.get('iniciante') ? ' checked' : ''}> Recebe iniciantes</label><label class="inline"><input type="checkbox" id="bc-aluga"${pc.get('aluguel') ? ' checked' : ''}> Aluga equipamento</label></div></div>
     <div id="bc-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
     const t = sem($('#bc-texto').value.trim()), uf = $('#bc-uf').value;
-    const r = lista.filter((c) => (!t || sem(c.nome + ' ' + (c.cidade || '')).includes(t)) && (!uf || c.uf === uf));
+    const ini = $('#bc-ini').checked, alu = $('#bc-aluga').checked;
+    const r = lista.filter((c) => (!t || sem(c.nome + ' ' + (c.cidade || '')).includes(t)) && (!uf || c.uf === uf) && (!ini || c.aceita_iniciante) && (!alu || c.aluga_equipamento));
     $('#bc-resultado').innerHTML = r.length ? `<div class="campos-grade">${r.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo encontrado. Tente outro nome ou cidade.</p>';
   };
-  $('#bc-texto').addEventListener('input', filtrar); $('#bc-uf').addEventListener('input', filtrar); filtrar();
+  $('#bc-texto').addEventListener('input', filtrar); $('#bc-uf').addEventListener('input', filtrar); $('#bc-ini').addEventListener('change', filtrar); $('#bc-aluga').addEventListener('change', filtrar); filtrar();
 }
 
 async function campo(id) {
@@ -222,7 +225,7 @@ async function campo(id) {
   const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
   app.innerHTML = `${cabecaDetalhe({ foto: c.banner_path ? urlMidia(c.banner_path) : '', voltar: { href: '#/campos', texto: 'Todos os campos' }, etiqueta: 'Campo', titulo: c.nome, linhas: [esc(localTxt(c.cidade, c.uf))],
       acoes: `<button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button>` })}
-    ${c.modalidades ? `<div class="acoes">${c.modalidades.split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
+    ${c.modalidades || c.aceita_iniciante || c.aluga_equipamento ? `<div class="acoes">${(c.modalidades || '').split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}${chipsCampo(c)}</div>` : ''}
     <div class="duas">
       <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
         ${texto('Estrutura', c.estrutura)}${texto('Contato oficial', c.contato)}</div>
@@ -230,6 +233,7 @@ async function campo(id) {
         ${c.endereco ? `<p>${esc(c.endereco)}${c.cep ? ' · CEP ' + esc(c.cep) : ''}<br>${esc(localTxt(c.cidade, c.uf))}</p>` : '<p class="vazio">Endereço ainda não cadastrado.</p>'}
         ${blocoMapa(c)}${texto('Como chegar', c.como_chegar)}</div>
     </div>
+    ${blocoLimitesCampo(c)}
     ${fotos.length ? `<div class="caixa"><h2>Fotos do campo</h2><div class="galeria">${fotos.map((f) => `<a href="${esc(urlMidia(f.path))}" target="_blank" rel="noopener"><img src="${esc(urlMidia(f.path))}" alt="Foto do campo" loading="lazy"></a>`).join('')}</div></div>` : ''}
     <div class="caixa"><div class="linha"><h2>Calendário de eventos</h2>
       <div class="acoes"><button class="btn sec mini" type="button" id="cal-ant" aria-label="Mês anterior">‹</button><b id="cal-titulo"></b><button class="btn sec mini" type="button" id="cal-prox" aria-label="Próximo mês">›</button></div></div>
@@ -466,6 +470,7 @@ async function painelCampo(id) {
       <label>Estrutura (estacionamento, banheiros, alimentação, aluguel, área segura)<textarea id="c-estrutura">${esc(c.estrutura || '')}</textarea></label>
       <label>Como chegar e ponto de encontro<textarea id="c-chegar">${esc(c.como_chegar || '')}</textarea></label>
       <p class="vazio">Latitude e longitude são as do portão de entrada. No Google Maps, toque e segure no portão para ver os números. Sem elas, o site não mostra os botões de rota.</p>
+      ${formLimitesCampo(c)}
       <label class="inline"><input type="checkbox" id="c-ativo"${c.ativo ? ' checked' : ''}> Mostrar este campo no site</label>
       ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>
       <label>Organização (cliente da plataforma)<select id="c-org"><option value="">Sem organização</option>${orgs.map((o) => `<option value="${o.id}"${o.id === c.organizacao_id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>` : ''}
@@ -491,7 +496,7 @@ async function painelCampo(id) {
     ev.preventDefault();
     try {
       await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, video_url: $('#c-video').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
-        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, whatsapp: whatsCampo($('#c-whats').value), descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
+        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, whatsapp: whatsCampo($('#c-whats').value), descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...lerLimitesCampo(), ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
       aviso('Dados do campo salvos.'); rotear();
     } catch (e) { falha(e); }
   });
@@ -524,6 +529,7 @@ async function painelEvento(id) {
     ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste evento.</p>'}`;
   if (perms.includes('jogo.conduzir') || perms.includes('jogo.registrar')) html += `<a class="btn grande" href="#/painel/evento/${id}/jogo">Jogo ao vivo: cronômetro, placar e registros</a>`;
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
+  html += '<div id="mapa-painel"></div>';
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
       q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at')),
@@ -596,6 +602,7 @@ async function painelEvento(id) {
   }
   app.innerHTML = html;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
+  blocoMapaMissao('#mapa-painel', id).catch(() => {});
   if (!gerencia) return;
   ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at'))));
   $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
@@ -1218,7 +1225,7 @@ async function equipeDoCampo(campoId, minhas) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],

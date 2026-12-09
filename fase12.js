@@ -1,0 +1,254 @@
+// Etapa 1: guia do iniciante, calculadora de FPS e joules, limites de FPS do campo e mapa da missão.
+
+/* ---------------- FPS e joules ---------------- */
+
+// Classes com limite próprio. Os limites do campo são medidos com BB de 0,20 g, como no cronógrafo da portaria.
+const CLASSES_FPS = [
+  { k: 'cqb', rot: 'CQB / indoor', ref: 350 },
+  { k: 'aeg', rot: 'Fuzil (AEG)', ref: 400 },
+  { k: 'dmr', rot: 'DMR', ref: 500 },
+  { k: 'sniper', rot: 'Sniper (ferrolho)', ref: 550 },
+];
+const PESOS_BB = [0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.40, 0.43, 0.45];
+const PES_POR_METRO = 3.28084;
+const joules = (fps, g) => 0.5 * (g / 1000) * (fps / PES_POR_METRO) ** 2;
+const fpsDe = (j, g) => Math.sqrt((2 * j) / (g / 1000)) * PES_POR_METRO;
+const numBR = (v, casas = 0) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const pesoTxt = (g) => numBR(g, 2) + ' g';
+
+/* ---------------- Calculadora ---------------- */
+
+async function calculadoraPagina(consulta) {
+  const p = new URLSearchParams(consulta || '');
+  const campos = (await q(sb.from('campos').select('id, nome, cidade, uf, limites_fps').eq('ativo', true).order('nome')))
+    .filter((c) => c.limites_fps && Object.keys(c.limites_fps).length);
+  const pesoIni = Number(p.get('peso')) || 0.25;
+  app.innerHTML = `${capaPagina('central', 'Ferramenta', 'Calculadora de FPS', 'Converta FPS em joules, compare pesos de BB e veja se a sua réplica passa no limite do campo.')}
+    <div class="duas calc">
+      <form class="caixa campos-form" id="calc" onsubmit="return false">
+        <div class="grupo-radio"><b>O que você sabe?</b>
+          <label class="inline"><input type="radio" name="modo" value="fps"${p.get('j') ? '' : ' checked'}> A velocidade em FPS</label>
+          <label class="inline"><input type="radio" name="modo" value="j"${p.get('j') ? ' checked' : ''}> A energia em joules</label></div>
+        <label id="cx-fps">Velocidade medida (FPS)<input type="number" id="calc-fps" min="50" max="1000" step="1" inputmode="numeric" value="${esc(p.get('fps') || '')}" placeholder="Ex.: 380"></label>
+        <label id="cx-j" hidden>Energia (joules)<input type="number" id="calc-j" min="0.1" max="10" step="0.01" inputmode="decimal" value="${esc(p.get('j') || '')}" placeholder="Ex.: 1,30"></label>
+        <label>Peso da BB usada na medição<select id="calc-peso">${PESOS_BB.map((g) => `<option value="${g}"${g === pesoIni ? ' selected' : ''}>${pesoTxt(g)}</option>`).join('')}<option value="outro"${PESOS_BB.includes(pesoIni) ? '' : ' selected'}>Outro peso</option></select></label>
+        <label id="cx-outro"${PESOS_BB.includes(pesoIni) ? ' hidden' : ''}>Outro peso (gramas)<input type="number" id="calc-outro" min="0.1" max="1" step="0.01" inputmode="decimal" value="${PESOS_BB.includes(pesoIni) ? '' : pesoIni}"></label>
+        <label>Campo (opcional)<select id="calc-campo"><option value="">Sem campo</option>${campos.map((c) => `<option value="${c.id}"${c.id === p.get('campo') ? ' selected' : ''}>${esc(c.nome)}${c.cidade ? ' · ' + esc(localTxt(c.cidade, c.uf)) : ''}</option>`).join('')}</select></label>
+        <label id="cx-classe">Classe da réplica<select id="calc-classe">${CLASSES_FPS.map((c) => `<option value="${c.k}"${c.k === (p.get('classe') || 'aeg') ? ' selected' : ''}>${c.rot}</option>`).join('')}</select></label>
+        ${campos.length ? '' : '<p class="vazio">Nenhum campo cadastrou os limites de FPS ainda. A calculadora mostra a faixa de referência de cada classe.</p>'}
+      </form>
+      <div class="caixa" id="calc-res" aria-live="polite"></div>
+    </div>
+    <div class="caixa"><h2>A mesma réplica com outra BB</h2><p class="vazio">A energia da réplica muda pouco com o peso da BB. A velocidade muda bastante. Use esta tabela para não ser pego de surpresa no cronógrafo.</p><div id="calc-tabela"></div></div>
+    <div class="caixa"><h2>Como a conta é feita</h2>
+      <p>Energia (joules) = ½ × massa da BB (kg) × velocidade² (m/s). Um pé por segundo equivale a 0,3048 m/s.</p>
+      <p>Os campos costumam medir com BB de 0,20 g. Por isso o resultado mostra também quanto a sua réplica daria com 0,20 g. Réplicas a gás e HPA podem ganhar energia com BB mais pesada: na dúvida, meça com a BB que você vai usar no jogo.</p>
+      <p>O limite que vale é sempre o do campo. Confira na página do campo ou na portaria.</p></div>`;
+
+  const peso = () => ($('#calc-peso').value === 'outro' ? Number(String($('#calc-outro').value).replace(',', '.')) : Number($('#calc-peso').value));
+  const desenhar = () => {
+    const modo = $('[name="modo"]:checked').value;
+    $('#cx-fps').hidden = modo !== 'fps'; $('#cx-j').hidden = modo !== 'j';
+    $('#cx-outro').hidden = $('#calc-peso').value !== 'outro';
+    const g = peso();
+    const fps = modo === 'fps' ? Number($('#calc-fps').value) : (Number(String($('#calc-j').value).replace(',', '.')) > 0 && g > 0 ? fpsDe(Number(String($('#calc-j').value).replace(',', '.')), g) : 0);
+    if (!(fps > 0) || !(g > 0)) {
+      $('#calc-res').innerHTML = '<h2>Resultado</h2><p class="vazio">Preencha a velocidade (ou a energia) e o peso da BB.</p>';
+      $('#calc-tabela').innerHTML = ''; return;
+    }
+    const j = joules(fps, g), eq20 = fpsDe(j, 0.20);
+    const classe = CLASSES_FPS.find((c) => c.k === $('#calc-classe').value);
+    const campo = campos.find((c) => c.id === $('#calc-campo').value);
+    const limite = campo ? Number(campo.limites_fps[classe.k]) || null : null;
+    let veredito = '';
+    if (campo && !limite) veredito = `<p><span class="chip cinza">Sem limite informado</span> O ${esc(campo.nome)} não informou o limite para ${classe.rot}. Confirme com o campo.</p>`;
+    else if (limite) {
+      const jLim = joules(limite, 0.20), folga = jLim - j;
+      veredito = folga >= 0
+        ? `<p class="veredito ok"><b>Passa no limite</b> de ${esc(campo.nome)} para ${classe.rot}: ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J). Folga de ${numBR(folga, 2)} J.</p>`
+        : `<p class="veredito acima"><b>Acima do limite</b> de ${esc(campo.nome)} para ${classe.rot}: ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J). Passou ${numBR(-folga, 2)} J. Ajuste a réplica antes do jogo.</p>`;
+    } else veredito = `<p class="vazio">Referência comum para ${classe.rot}: até ${numBR(classe.ref)} FPS com 0,20 g (${numBR(joules(classe.ref, 0.20), 2)} J). Cada campo define o próprio limite.</p>`;
+    $('#calc-res').innerHTML = `<h2>Resultado</h2>
+      <div class="stats"><div class="stat"><b>${numBR(j, 2)} J</b><span>Energia</span></div>
+        <div class="stat"><b>${numBR(fps)} FPS</b><span>Com ${pesoTxt(g)} · ${numBR(fps / PES_POR_METRO, 1)} m/s</span></div>
+        <div class="stat"><b>${numBR(eq20)} FPS</b><span>Equivalente com 0,20 g</span></div></div>
+      ${veredito}
+      <div class="acoes"><button class="btn sec mini" type="button" id="calc-copiar">Copiar link do resultado</button><a class="btn sec mini" id="calc-whats" target="_blank" rel="noopener">Mandar no WhatsApp</a></div>`;
+    const params = new URLSearchParams({ ...(modo === 'fps' ? { fps: Math.round(fps) } : { j: numBR(j, 2).replace(',', '.') }), peso: g, classe: classe.k, ...(campo ? { campo: campo.id } : {}) });
+    const link = `${location.origin}${location.pathname}#/calculadora?${params}`;
+    const texto = `Minha réplica: ${numBR(fps)} FPS com BB de ${pesoTxt(g)} = ${numBR(j, 2)} J (${numBR(eq20)} FPS com 0,20 g).${limite ? ` Limite do ${campo.nome} para ${classe.rot}: ${numBR(limite)} FPS.` : ''} ${link}`;
+    $('#calc-whats').href = 'https://wa.me/?text=' + encodeURIComponent(texto);
+    $('#calc-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(link); aviso('Link copiado.'); } catch { aviso('Não foi possível copiar. Copie o endereço da barra do navegador.', true); } });
+    history.replaceState(null, '', '#/calculadora?' + params);
+    $('#calc-tabela').innerHTML = `<div class="tabela-box"><table class="tab-calc"><thead><tr><th>BB</th><th>FPS</th><th>m/s</th>${limite ? '<th>No limite?</th>' : ''}</tr></thead><tbody>
+      ${PESOS_BB.map((b) => { const f = fpsDe(j, b); return `<tr${Math.abs(b - g) < 0.001 ? ' class="destaque"' : ''}><td>${pesoTxt(b)}</td><td>${numBR(f)}</td><td>${numBR(f / PES_POR_METRO, 1)}</td>${limite ? `<td>${j <= joules(limite, 0.20) ? 'Sim' : 'Não'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>`;
+  };
+  $('#calc').addEventListener('input', desenhar);
+  $('#calc').addEventListener('change', desenhar);
+  desenhar();
+}
+
+/* ---------------- Limites de FPS do campo (painel e página pública) ---------------- */
+
+const formLimitesCampo = (c) => `<fieldset class="limites-fps"><legend>Limites de FPS do campo (medidos com BB de 0,20 g)</legend>
+  <div class="campos-form">${CLASSES_FPS.map((k) => `<label>${k.rot}<input type="number" min="100" max="800" step="1" inputmode="numeric" id="c-lim-${k.k}" value="${c.limites_fps?.[k.k] ?? ''}" placeholder="Ex.: ${k.ref}"></label>`).join('')}</div>
+  <p class="vazio">Deixe em branco a classe que o campo não aceita. Os jogadores veem esses limites na página do campo e na calculadora.</p></fieldset>
+  <label class="inline"><input type="checkbox" id="c-iniciante"${c.aceita_iniciante ? ' checked' : ''}> Recebe bem quem nunca jogou (aparece no guia do iniciante)</label>
+  <label class="inline"><input type="checkbox" id="c-aluga"${c.aluga_equipamento ? ' checked' : ''}> Aluga equipamento para jogar</label>`;
+function lerLimitesCampo() {
+  const lim = {};
+  for (const k of CLASSES_FPS) {
+    const v = $('#c-lim-' + k.k)?.value;
+    if (v === '' || v == null) continue;
+    const n = Math.round(Number(v));
+    if (!(n >= 100 && n <= 800)) throw new Error(`O limite de ${k.rot} precisa ficar entre 100 e 800 FPS.`);
+    lim[k.k] = n;
+  }
+  return { limites_fps: lim, aceita_iniciante: !!$('#c-iniciante')?.checked, aluga_equipamento: !!$('#c-aluga')?.checked };
+}
+function blocoLimitesCampo(c) {
+  const lim = c.limites_fps || {};
+  const tem = CLASSES_FPS.filter((k) => lim[k.k]);
+  return `<div class="caixa"><div class="linha"><h2>Limites de FPS</h2><a class="btn sec mini" href="#/calculadora?campo=${c.id}">Testar minha réplica</a></div>
+    ${tem.length ? `<div class="tabela-box"><table><thead><tr><th>Classe</th><th>Limite (BB 0,20 g)</th><th>Energia</th></tr></thead><tbody>
+      ${tem.map((k) => `<tr><td>${k.rot}</td><td>${numBR(lim[k.k])} FPS</td><td>${numBR(joules(lim[k.k], 0.20), 2)} J</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="vazio">O campo ainda não informou os limites. Confirme na portaria antes de jogar.</p>'}</div>`;
+}
+const chipsCampo = (c) => `${c.aceita_iniciante ? '<span class="chip ok">Recebe iniciantes</span>' : ''}${c.aluga_equipamento ? '<span class="chip ok">Aluga equipamento</span>' : ''}`;
+
+/* ---------------- Guia do iniciante ---------------- */
+
+async function guiaPagina() {
+  await carregarPrecos();
+  const [lista, eventos] = await Promise.all([
+    q(sb.from('campos').select('*').eq('ativo', true).or('aceita_iniciante.eq.true,aluga_equipamento.eq.true').order('nome')),
+    q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gt('data_inicio', new Date().toISOString()).order('data_inicio').limit(40)),
+  ]);
+  const idsIni = new Set(lista.filter((c) => c.aceita_iniciante).map((c) => c.id));
+  const proximos = eventos.filter((e) => idsIni.has(e.campo_id)).slice(0, 6);
+  const secao = (id, titulo, corpo) => `<section class="caixa guia-secao" id="${id}"><h2>${titulo}</h2>${corpo}</section>`;
+  const itens = (l) => `<ul class="lista-guia">${l.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+  const indice = [['o-que-e', 'O que é airsoft'], ['primeiro-dia', 'O primeiro dia'], ['onde-jogar', 'Onde jogar pela primeira vez'], ['vestir', 'O que vestir e levar'], ['alugar', 'Alugar ou comprar'], ['dia-de-jogo', 'Como é o dia de jogo'], ['regras', 'Regras e segurança'], ['menores', 'Menores de idade'], ['equipe', 'Achar uma equipe']];
+  app.innerHTML = `${capaPagina('operadores', 'Primeiro jogo', 'Guia do iniciante', 'Tudo o que você precisa saber antes do seu primeiro jogo de airsoft, do que vestir até como funciona a portaria.')}
+    <nav class="caixa guia-indice" aria-label="Neste guia"><b>Neste guia</b><div class="acoes">${indice.map(([a, t]) => `<a class="chip" href="#/guia" data-ir="${a}">${t}</a>`).join('')}<a class="chip" href="#/calculadora">Calculadora de FPS</a></div></nav>
+    ${secao('o-que-e', 'O que é airsoft', `<p>Airsoft é um esporte de simulação em equipe. Os jogadores usam réplicas de armas que disparam bolinhas plásticas de 6 mm (as BBs) e cumprem objetivos: dominar uma área, resgatar uma carga, defender uma base.</p>
+      <p>Não existe juiz olhando cada disparo. Quem é atingido levanta a mão, avisa em voz alta e sai para a área de retorno. A honestidade de cada jogador é o que faz o jogo funcionar.</p>`)}
+    ${secao('primeiro-dia', 'O primeiro dia', `<p>Para estrear, você não precisa comprar nada. Escolha um campo que recebe iniciantes e aluga equipamento, compre o ingresso pelo site e chegue cedo.</p>
+      ${itens(['O preço do ingresso aparece na página de cada evento. O aluguel do equipamento é cobrado à parte pelo campo: confira na página do campo ou no WhatsApp dele.', 'Depois do pagamento confirmado, o seu ingresso com QR Code fica em Meus ingressos. É ele que você mostra na portaria.', 'Pergunte ao campo antes: se o aluguel inclui óculos ou máscara, quantas BBs vêm junto e se precisa reservar.'])}`)}
+    ${secao('onde-jogar', 'Onde jogar pela primeira vez', `${lista.length ? `<div class="campos-grade">${lista.map(cartaoCampoGuia).join('')}</div>` : '<p class="vazio">Nenhum campo marcou ainda que recebe iniciantes ou aluga equipamento. Veja todos os campos e pergunte direto ao campo.</p>'}
+      <div class="acoes"><a class="btn sec" href="#/campos">Ver todos os campos</a></div>
+      ${proximos.length ? `<h3>Próximos jogos em campos que recebem iniciantes</h3><div class="agenda-lista">${proximos.map(linhaEvento).join('')}</div>` : ''}`)}
+    ${secao('vestir', 'O que vestir e levar', `${itens(['<b>Proteção para os olhos</b>: obrigatória o tempo todo dentro do jogo. Óculos comum não serve: tem que ser próprio para airsoft. Se não tiver, alugue.', 'Calça comprida e camisa de manga longa, de cor escura ou terrosa. Tecido grosso protege mais dos disparos e da vegetação.', 'Calçado fechado e firme, de preferência bota ou tênis de trilha.', 'Luvas e algo para proteger o rosto e os dentes (máscara, balaclava ou protetor bucal) deixam o jogo bem mais confortável.', 'Água, lanche, protetor solar, repelente e uma muda de roupa para depois.', 'Documento com foto e o QR Code do ingresso no celular.'])}`)}
+    ${secao('alugar', 'Alugar ou comprar', `<p>Alugue nas primeiras vezes. Assim você descobre de qual estilo de jogo gosta (CQB em ambiente fechado, jogo de mata, MilSim de longa duração) antes de gastar com réplica e equipamento.</p>
+      <p>Quando for comprar, prefira lojas conhecidas e pergunte qual é o FPS da réplica. Ela precisa caber no limite dos campos onde você vai jogar: use a <a href="#/calculadora">calculadora de FPS</a> para conferir.</p>
+      <div class="acoes"><a class="btn sec" href="#/lojas">Ver lojas parceiras</a></div>`)}
+    ${secao('dia-de-jogo', 'Como é o dia de jogo', `<ol class="lista-guia">
+      <li><b>Portaria</b>: mostre o QR Code do ingresso. Se pagar em dinheiro, é ali também.</li>
+      <li><b>Cronógrafo</b>: o campo mede a velocidade de cada réplica para garantir que está dentro do limite.</li>
+      <li><b>Briefing</b>: o organizador explica as regras do dia, a área segura, os objetivos e o mapa da missão.</li>
+      <li><b>Partidas</b>: o jogo é dividido em rodadas, com pausa para água e recarga entre elas.</li>
+      <li><b>Encerramento</b>: o resultado e os destaques do dia aparecem depois no site, na página do evento.</li></ol>`)}
+    ${secao('regras', 'Regras e segurança', `${itens(['Proteção dos olhos nunca sai do rosto fora da área segura.', 'Na área segura, a réplica fica descarregada, com o carregador fora e travada. Ninguém dispara ali.', 'Foi atingido? Levante a mão, grite "fora" (ou o que o campo combinar) e vá para a área de retorno.', 'Respeite a distância mínima de disparo que o campo definir e as ordens dos organizadores e árbitros.', 'Calor e esforço pedem água o tempo todo. Se passar mal, avise alguém da organização.', 'Transporte a réplica sempre em case ou bolsa fechada, nunca à mostra na rua.'])}`)}
+    ${secao('menores', 'Menores de idade', `<p>Menores de 18 anos só jogam com a autorização de um responsável. No site, o pai, a mãe ou o responsável legal cadastra o menor na conta dele, envia a foto do documento e libera o login. A organização confere os documentos e a portaria confere de novo no dia.</p>
+      ${user ? '<div class="acoes"><a class="btn sec" href="#/dependentes">Cadastrar um dependente</a></div>' : ''}`)}
+    ${secao('equipe', 'Achar uma equipe', `<p>Jogar sempre no mesmo campo é o jeito mais fácil de conhecer gente. No site você pode procurar unidades (equipes) e operadores da sua cidade e pedir para entrar.</p>
+      <div class="acoes"><a class="btn sec" href="#/unidades">Buscar unidades</a><a class="btn sec" href="#/operadores">Buscar operadores</a></div>`)}
+    <div class="caixa"><h2>Pronto para estrear?</h2><div class="acoes"><a class="btn" href="#/eventos">Ver próximos eventos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar meu cadastro</a>'}</div></div>`;
+  $$('[data-ir]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+}
+const cartaoCampoGuia = (c) => `<a class="cartao compacto" href="#/campo/${c.id}"><h3>${esc(c.nome)}</h3>
+  <div class="meta"><span>${esc(localTxt(c.cidade, c.uf))}</span></div><div class="acoes">${chipsCampo(c)}</div></a>`;
+
+/* ---------------- Mapa da missão ---------------- */
+
+// A imagem fica guardada no aparelho (Cache Storage) para abrir sem internet no dia do jogo.
+const CACHE_MAPAS = 'cdb-mapas';
+async function imagemDoMapa(path) {
+  if (!path) return null;
+  const chave = '/__mapa/' + path;
+  try {
+    const c = await caches.open(CACHE_MAPAS);
+    let r = await c.match(chave);
+    if (!r && OFF.online) {
+      const { data, error } = await sb.storage.from('mapas').download(path);
+      if (!error && data) { await c.put(chave, new Response(data, { headers: { 'content-type': data.type || 'image/jpeg' } })); r = await c.match(chave); }
+    }
+    return r ? URL.createObjectURL(await r.blob()) : null;
+  } catch { return null; }
+}
+async function enviarMapa(eventoId, arquivo) {
+  const blob = await prepararImagem(arquivo, 2400, 'image/jpeg');
+  const caminho = `${eventoId}/${crypto.randomUUID()}.jpg`;
+  const { error } = await sb.storage.from('mapas').upload(caminho, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return caminho;
+}
+
+// Bloco do mapa: alvo = seletor do container; mostra o mapa do evento e os das partidas, e deixa editar quem pode
+async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = {}) {
+  const box = $(alvo); if (!box) return;
+  const dados = await comCache('mapas:' + eventoId, async () => {
+    const [ev, partidas, ver, editar] = await Promise.all([
+      q(sb.from('eventos').select('mapa_path, mapa_legenda').eq('id', eventoId).maybeSingle()),
+      q(sb.from('partidas').select('id, nome, ordem, mapa_path').eq('evento_id', eventoId).order('ordem')).catch(() => []),
+      q(sb.rpc('pode_ver_mapa', { p_evento: eventoId })),
+      q(sb.rpc('pode_editar_mapa', { p_evento: eventoId })),
+    ]);
+    return { ev: ev || {}, partidas, ver, editar };
+  }).catch(() => null);
+  if (!dados || (!dados.ver && !dados.editar)) { box.innerHTML = ''; return; }
+  const { ev, partidas, editar } = dados;
+  const comMapa = partidas.filter((p) => p.mapa_path);
+  if (!ev.mapa_path && !comMapa.length && !editar) { box.innerHTML = ''; return; }
+  const figura = (path, rot, k) => `<figure class="mapa-missao"><a data-mapa-abrir="${k}" href="#" aria-label="Abrir ${esc(rot)} em tela cheia"><img data-mapa="${k}" alt="${esc(rot)}"></a><figcaption>${esc(rot)}</figcaption></figure>`;
+  box.innerHTML = `<div class="caixa"><h2>${titulo}</h2>
+    ${ev.mapa_path ? figura(ev.mapa_path, 'Mapa do evento', 'ev') : '<p class="vazio">O mapa do evento ainda não foi enviado.</p>'}
+    ${ev.mapa_legenda ? `<p class="regras">${esc(ev.mapa_legenda)}</p>` : ''}
+    ${comMapa.map((p) => figura(p.mapa_path, 'Partida ' + (p.nome || p.ordem), p.id)).join('')}
+    <p class="vazio">O mapa fica guardado neste aparelho e abre mesmo sem internet no campo.</p>
+    ${editar ? `<details class="mapa-editar"><summary>Enviar ou trocar mapa</summary>
+      <form id="mapa-form" class="campos-form">
+        <label>Para<select id="mapa-alvo"><option value="">Evento (todas as partidas)</option>${partidas.map((p) => `<option value="${p.id}">Partida ${esc(p.nome || String(p.ordem))}</option>`).join('')}</select></label>
+        <label>Imagem do mapa (JPG, PNG ou WebP)<input type="file" id="mapa-arquivo" accept="image/*"></label>
+        <label id="mapa-leg-cx">Legenda (opcional)<textarea id="mapa-legenda" maxlength="500" placeholder="Ex.: base Alfa ao norte, objetivo B no galpão, área segura no estacionamento">${esc(ev.mapa_legenda || '')}</textarea></label>
+        <div class="acoes"><button class="btn" type="submit">Salvar mapa</button><button class="btn sec" type="button" id="mapa-tirar">Tirar o mapa</button></div>
+      </form></details>` : ''}</div>`;
+  const caminhos = { ev: ev.mapa_path, ...Object.fromEntries(comMapa.map((p) => [p.id, p.mapa_path])) };
+  for (const [k, path] of Object.entries(caminhos)) {
+    if (!path) continue;
+    imagemDoMapa(path).then((url) => {
+      const img = box.querySelector(`[data-mapa="${k}"]`); if (!img) return;
+      if (url) { img.src = url; box.querySelector(`[data-mapa-abrir="${k}"]`).href = url; box.querySelector(`[data-mapa-abrir="${k}"]`).target = '_blank'; }
+      else img.closest('figure').insertAdjacentHTML('beforeend', '<p class="vazio">Sem internet e sem cópia do mapa neste aparelho.</p>');
+    });
+  }
+  $$('[data-mapa-abrir]', box).forEach((a) => a.addEventListener('click', (ev2) => { if (a.getAttribute('href') === '#') ev2.preventDefault(); }));
+  if (!editar) return;
+  const legCx = () => { $('#mapa-leg-cx').hidden = !!$('#mapa-alvo').value; };
+  $('#mapa-alvo').addEventListener('change', legCx); legCx();
+  const salvar = async (path) => {
+    const partida = $('#mapa-alvo').value || null;
+    const antigo = partida ? partidas.find((p) => p.id === partida)?.mapa_path : ev.mapa_path;
+    await q(sb.rpc('definir_mapa', { p_evento: eventoId, p_partida: partida, p_path: path, p_legenda: partida ? null : $('#mapa-legenda').value }));
+    if (antigo && antigo !== path) { sb.storage.from('mapas').remove([antigo]).catch(() => {}); caches.open(CACHE_MAPAS).then((c) => c.delete('/__mapa/' + antigo)).catch(() => {}); }
+    localStorage.removeItem('cdb-cache:mapas:' + eventoId);
+  };
+  $('#mapa-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!OFF.online) return aviso('Para enviar o mapa é preciso internet.', true);
+    const arq = $('#mapa-arquivo').files[0];
+    const partida = $('#mapa-alvo').value;
+    try {
+      if (!arq && partida) throw new Error('Escolha a imagem do mapa.');
+      const path = arq ? await enviarMapa(eventoId, arq) : ev.mapa_path;
+      if (!path) throw new Error('Escolha a imagem do mapa.');
+      await salvar(path); aviso('Mapa salvo.'); blocoMapaMissao(alvo, eventoId, { titulo });
+    } catch (err) { falha(err); }
+  });
+  $('#mapa-tirar').addEventListener('click', async (ev2) => {
+    if (!OFF.online) return aviso('Para tirar o mapa é preciso internet.', true);
+    const b = ev2.currentTarget;
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: tirar o mapa'; return; }
+    try { await salvar(null); aviso('Mapa retirado.'); blocoMapaMissao(alvo, eventoId, { titulo }); } catch (err) { falha(err); }
+  });
+}
