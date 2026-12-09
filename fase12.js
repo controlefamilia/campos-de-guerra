@@ -191,11 +191,11 @@ const MARCAS = {
   retorno: { rot: 'Retorno', cor: '#eeeeee', letra: 'R' }, perigo: { rot: 'Perigo', cor: '#f0883e', letra: '!' }, ponto: { rot: 'Ponto', cor: '#b5a181', letra: '•' },
 };
 const TRACOS = { a: { rot: 'Rota Alfa', cor: '#d9534f' }, b: { rot: 'Rota Bravo', cor: '#4a90d9' }, neutra: { rot: 'Rota', cor: '#e0d6c4' },
-  seguro: { rot: 'Área segura', cor: '#5cb85c' }, perigo: { rot: 'Área de perigo', cor: '#f0883e' }, objetivo: { rot: 'Área do objetivo', cor: '#e8c547' } };
+  seguro: { rot: 'Zona segura', cor: '#5cb85c' }, perigo: { rot: 'Zona de perigo', cor: '#f0883e' }, objetivo: { rot: 'Zona do objetivo', cor: '#e8c547' } };
 const FERRAMENTAS_MAPA = [
   ...Object.entries(MARCAS).map(([k, m]) => ({ k: 'marca:' + k, rot: m.rot, cor: m.cor })),
   { k: 'rota:a', rot: 'Rota Alfa', cor: TRACOS.a.cor }, { k: 'rota:b', rot: 'Rota Bravo', cor: TRACOS.b.cor }, { k: 'rota:neutra', rot: 'Rota', cor: TRACOS.neutra.cor },
-  { k: 'area:seguro', rot: 'Área segura', cor: TRACOS.seguro.cor }, { k: 'area:perigo', rot: 'Área de perigo', cor: TRACOS.perigo.cor }, { k: 'area:objetivo', rot: 'Área do objetivo', cor: TRACOS.objetivo.cor },
+  { k: 'area:seguro', rot: 'Zona segura', cor: TRACOS.seguro.cor }, { k: 'area:perigo', rot: 'Zona de perigo', cor: TRACOS.perigo.cor }, { k: 'area:objetivo', rot: 'Zona do objetivo', cor: TRACOS.objetivo.cor },
   { k: 'apagar', rot: 'Apagar marcação', cor: '#999' },
 ];
 const escSvg = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
