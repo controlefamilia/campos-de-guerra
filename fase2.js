@@ -122,7 +122,7 @@ async function evento(id) {
 async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas] = await Promise.all([
-    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, campo:campos(nome, endereco, pix_chave, pix_favorecido))').eq('cliente_id', user.id).order('created_at', { ascending: false })),
+    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, pix_chave, pix_favorecido))').eq('cliente_id', user.id).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
   ]);
   const classesJogo = await q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem'));
@@ -138,13 +138,16 @@ async function ingressos() {
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;
       const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < agora;
-      const mostraQr = i.status === 'pago' || i.status === 'aguardando_pagamento' || i.status === 'utilizado';
+      const eventoCancelado = i.evento.status === 'cancelado';
+      const mostraQr = !eventoCancelado && (i.status === 'pago' || i.status === 'aguardando_pagamento' || i.status === 'utilizado');
       const futuro = new Date(i.evento.data_inicio) > agora;
       const irmaos = i.compra_id ? lista.filter((x) => x.compra_id === i.compra_id && x.status === 'aguardando_pagamento') : [];
       const grupo = irmaos.length > 1 ? `<span><b>Esta compra tem ${irmaos.length} ingressos: total ${brl(irmaos.reduce((s, x) => s + x.valor_centavos, 0))}.</b> Pode pagar tudo em um Pix só e enviar o mesmo comprovante.</span>` : '';
-      const editavel = futuro && (i.status === 'aguardando_pagamento' || i.status === 'pago');
+      const editavel = futuro && !eventoCancelado && (i.status === 'aguardando_pagamento' || i.status === 'pago');
       let pagamento = '';
-      if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
+      if (eventoCancelado && (i.status === 'pago' || i.status === 'utilizado')) {
+        pagamento = `<div class="pix"><b>Evento cancelado pelo organizador</b><span>O valor pago (${brl(i.valor_centavos)}) será devolvido por ${esc(c.nome)}. Você recebe um aviso quando a devolução for registrada.</span></div>`;
+      } else if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
         pagamento = c.pix_chave
           ? `<div class="pix"><b>Pague ${brl(i.valor_centavos)} via Pix</b>${grupo}<span>Chave: <code>${esc(c.pix_chave)}</code></span>
              ${c.pix_favorecido ? `<span>Favorecido: ${esc(c.pix_favorecido)}</span>` : ''}
@@ -159,7 +162,7 @@ async function ingressos() {
       return `<div class="caixa ingresso">
         ${mostraQr ? `<div class="qr" data-qr="${i.codigo}" role="img" aria-label="QR Code do ingresso"></div>` : ''}
         <div class="ingresso-info">
-          ${expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(i.status)}
+          ${eventoCancelado && i.status !== 'cancelado' ? '<span class="chip vermelho">Evento cancelado</span>' : expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(i.status)}
           <h3>${esc(i.evento.titulo)}</h3>
           <div class="meta"><span>${esc(c.nome)}${c.endereco ? ' · ' + esc(c.endereco) : ''}</span><span>${dataBR(i.evento.data_inicio)}</span>
           <span>${brl(i.valor_centavos)} · ${pagto(i.forma_pagamento)}${i.lote ? ' · ' + esc(i.lote.nome) : ''}</span></div>
@@ -457,6 +460,8 @@ async function leitor(id) {
         });
       } else if (r.resultado === 'outro_evento') mostrar('negado', 'Outro evento', ['Este ingresso é de outro evento.']);
       else if (r.resultado === 'cancelado') mostrar('negado', 'Ingresso cancelado', [quem]);
+      else if (r.resultado === 'evento_cancelado') mostrar('negado', 'Evento cancelado', [quem, 'Este evento foi cancelado. Nenhuma entrada é registrada.']);
+      else if (r.resultado === 'evento_indisponivel') mostrar('negado', 'Evento não publicado', [quem, 'Publique o evento antes de liberar entradas.']);
       else mostrar('negado', 'Não encontrado', ['Nenhum ingresso com este código.']);
       if (r.resultado === 'liberado') atualizar();
     } catch (err) { mostrar('negado', 'Erro', [esc(err.message || 'Falha na validação.')]); }

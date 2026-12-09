@@ -604,3 +604,4 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 .linha-evento-info .com-ic .ic-jogo { display: inline-block; vertical-align: -3px; margin-right: 5px; }
 @media (max-width: 350px) { #nav a:not(.nav-login):not(.btn) { display: none; } }
 @media (max-width: 760px) { #app .btn.mini { min-height: 40px; padding: 6px 14px; } }
+.caixa.alerta-caixa { border-left: 3px solid var(--alerta); }

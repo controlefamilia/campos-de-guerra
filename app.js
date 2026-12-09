@@ -538,6 +538,8 @@ async function painelEvento(id) {
         ${verFin ? `<div class="stat"><b>${brl(pagos.reduce((s, i) => s + i.valor_centavos, 0))}</b><span>Recebido</span></div>` : ''}
         <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
       </div>
+      ${e.status === 'cancelado' && pagos.length ? `<div class="caixa alerta-caixa" data-perm="ingressos.estornar"><h2>Reembolsos pendentes</h2>
+        <p>Este evento foi cancelado. ${pagos.length} ${pagos.length > 1 ? 'ingressos pagos aguardam' : 'ingresso pago aguarda'} devolução, total de <b>${brl(soma(pagos))}</b>. Devolva o valor a cada jogador e registre em <b>Estornar</b> na lista de ingressos abaixo: o jogador recebe o aviso e o caixa do evento fica certo.</p></div>` : ''}
       ${verFin ? blocoFinanceiro : ''}
       ${tabelaIngressos(ings)}${extrasFase2}
       <div class="caixa" data-perm="equipe.gerenciar"><h2>Colaboradores do evento</h2>
@@ -562,6 +564,7 @@ async function painelEvento(id) {
         <label>Máximo de ingressos por pessoa<input type="number" id="e-limite" min="1" max="20" step="1" required value="${e.limite_por_pessoa}"></label>
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
+      <p class="pix" id="e-aviso-cancelar" hidden><b>Ao salvar como Cancelado:</b> as reservas não pagas são canceladas, todos os inscritos recebem aviso e os ingressos pagos aparecem em Reembolsos pendentes para você registrar a devolução.</p>
       <label>Banner do evento (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
       ${e.banner_path ? `<div class="galeria"><figure><img src="${esc(urlMidia(e.banner_path))}" alt="Banner atual"><figcaption>Banner atual</figcaption></figure></div>` : ''}
       <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
@@ -595,13 +598,14 @@ async function painelEvento(id) {
       aviso((u.nome || u.email) + ' adicionado ao evento.'); rotear();
     } catch (err) { falha(err); }
   });
+  $('#e-status')?.addEventListener('change', (ev) => { $('#e-aviso-cancelar').hidden = !(ev.target.value === 'cancelado' && e.status !== 'cancelado'); });
   $('#editar-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
         preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), status: $('#e-status').value,
         descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null }).eq('id', id));
-      aviso('Evento salvo.'); rotear();
+      aviso($('#e-status').value === 'cancelado' && e.status !== 'cancelado' ? 'Evento cancelado. Inscritos avisados e reservas não pagas canceladas.' : 'Evento salvo.'); rotear();
     } catch (err) { falha(err); }
   });
 }
