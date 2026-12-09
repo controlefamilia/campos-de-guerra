@@ -184,13 +184,57 @@ async function enviarMapa(eventoId, arquivo) {
   return caminho;
 }
 
+// Marcações desenhadas sobre a imagem. Coordenadas de 0 a 1, para valerem em qualquer tamanho de tela.
+const MARCAS = {
+  base_a: { rot: 'Base Alfa', cor: '#d9534f', letra: 'A' }, base_b: { rot: 'Base Bravo', cor: '#4a90d9', letra: 'B' },
+  objetivo: { rot: 'Objetivo', cor: '#e8c547', letra: 'O' }, seguro: { rot: 'Área segura', cor: '#5cb85c', letra: 'S' },
+  retorno: { rot: 'Retorno', cor: '#eeeeee', letra: 'R' }, perigo: { rot: 'Perigo', cor: '#f0883e', letra: '!' }, ponto: { rot: 'Ponto', cor: '#b5a181', letra: '•' },
+};
+const TRACOS = { a: { rot: 'Rota Alfa', cor: '#d9534f' }, b: { rot: 'Rota Bravo', cor: '#4a90d9' }, neutra: { rot: 'Rota', cor: '#e0d6c4' },
+  seguro: { rot: 'Área segura', cor: '#5cb85c' }, perigo: { rot: 'Área de perigo', cor: '#f0883e' }, objetivo: { rot: 'Área do objetivo', cor: '#e8c547' } };
+const FERRAMENTAS_MAPA = [
+  ...Object.entries(MARCAS).map(([k, m]) => ({ k: 'marca:' + k, rot: m.rot, cor: m.cor })),
+  { k: 'rota:a', rot: 'Rota Alfa', cor: TRACOS.a.cor }, { k: 'rota:b', rot: 'Rota Bravo', cor: TRACOS.b.cor }, { k: 'rota:neutra', rot: 'Rota', cor: TRACOS.neutra.cor },
+  { k: 'area:seguro', rot: 'Área segura', cor: TRACOS.seguro.cor }, { k: 'area:perigo', rot: 'Área de perigo', cor: TRACOS.perigo.cor }, { k: 'area:objetivo', rot: 'Área do objetivo', cor: TRACOS.objetivo.cor },
+  { k: 'apagar', rot: 'Apagar marcação', cor: '#999' },
+];
+const escSvg = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function desenharMarcacoes(svg, lista, rascunho = null) {
+  const W = 1000, H = Number(svg.dataset.h) || 700, e = W / 1000;
+  const px = ([x, y]) => `${(x * W).toFixed(1)},${(y * H).toFixed(1)}`;
+  const partes = (lista || []).map((m, i) => {
+    if (m.t === 'marca') {
+      const c = MARCAS[m.tipo] || MARCAS.ponto, x = m.x * W, y = m.y * H;
+      return `<g data-i="${i}" class="mk"><circle cx="${x}" cy="${y}" r="${17 * e}" fill="${c.cor}" stroke="#111" stroke-width="${3 * e}"/>
+        <text x="${x}" y="${y + 6 * e}" text-anchor="middle" font-size="${18 * e}" font-weight="700" fill="#111">${escSvg(c.letra)}</text>
+        ${m.rotulo ? `<text x="${x + 24 * e}" y="${y + 6 * e}" font-size="${18 * e}" font-weight="700" fill="#fff" stroke="#111" stroke-width="${4 * e}" paint-order="stroke">${escSvg(m.rotulo)}</text>` : ''}</g>`;
+    }
+    const c = TRACOS[m.tipo] || TRACOS.neutra, pts = (m.pts || []).map(px).join(' ');
+    if (m.t === 'area') return `<g data-i="${i}" class="mk"><polygon points="${pts}" fill="${c.cor}" fill-opacity=".28" stroke="${c.cor}" stroke-width="${4 * e}"/>${m.rotulo ? `<text x="${m.pts[0][0] * W}" y="${m.pts[0][1] * H - 8 * e}" font-size="${17 * e}" font-weight="700" fill="#fff" stroke="#111" stroke-width="${4 * e}" paint-order="stroke">${escSvg(m.rotulo)}</text>` : ''}</g>`;
+    const [ux, uy] = m.pts[m.pts.length - 1], [vx, vy] = m.pts[m.pts.length - 2];
+    const ang = Math.atan2((uy - vy) * H, (ux - vx) * W), s = 16 * e, ax = ux * W, ay = uy * H;
+    const seta = `${ax},${ay} ${ax - s * Math.cos(ang - 0.45)},${ay - s * Math.sin(ang - 0.45)} ${ax - s * Math.cos(ang + 0.45)},${ay - s * Math.sin(ang + 0.45)}`;
+    return `<g data-i="${i}" class="mk"><polyline points="${pts}" fill="none" stroke="#111" stroke-width="${9 * e}" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>
+      <polyline points="${pts}" fill="none" stroke="${c.cor}" stroke-width="${5 * e}" stroke-dasharray="${14 * e} ${8 * e}" stroke-linejoin="round" stroke-linecap="round"/><polygon points="${seta}" fill="${c.cor}" stroke="#111" stroke-width="${2 * e}"/>
+      ${m.rotulo ? `<text x="${m.pts[0][0] * W + 8 * e}" y="${m.pts[0][1] * H - 8 * e}" font-size="${17 * e}" font-weight="700" fill="#fff" stroke="#111" stroke-width="${4 * e}" paint-order="stroke">${escSvg(m.rotulo)}</text>` : ''}</g>`;
+  });
+  if (rascunho && rascunho.pts.length) partes.push(`<polyline points="${rascunho.pts.map(px).join(' ')}" fill="none" stroke="#fff" stroke-width="${4 * e}" stroke-dasharray="${6 * e} ${6 * e}"/>${rascunho.pts.map(([x, y]) => `<circle cx="${x * W}" cy="${y * H}" r="${6 * e}" fill="#fff"/>`).join('')}`);
+  svg.innerHTML = partes.join('');
+}
+const legendaMarcacoes = (lista) => {
+  const usados = [...new Set((lista || []).map((m) => (m.t === 'marca' ? 'marca:' + m.tipo : m.t + ':' + m.tipo)))];
+  if (!usados.length) return '';
+  return `<div class="mapa-legenda">${usados.map((u) => { const [t, k] = u.split(':'); const c = t === 'marca' ? MARCAS[k] : TRACOS[k]; const rot = t === 'marca' ? c.rot : (t === 'rota' ? c.rot : c.rot);
+    return `<span><i style="background:${c.cor}">${t === 'marca' ? escSvg(c.letra) : ''}</i>${escSvg(rot)}</span>`; }).join('')}</div>`;
+};
+
 // Bloco do mapa: alvo = seletor do container; mostra o mapa do evento e os das partidas, e deixa editar quem pode
 async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = {}) {
   const box = $(alvo); if (!box) return;
   const dados = await comCache('mapas:' + eventoId, async () => {
     const [ev, partidas, ver, editar] = await Promise.all([
-      q(sb.from('eventos').select('mapa_path, mapa_legenda').eq('id', eventoId).maybeSingle()),
-      q(sb.from('partidas').select('id, nome, ordem, mapa_path').eq('evento_id', eventoId).order('ordem')).catch(() => []),
+      q(sb.from('eventos').select('mapa_path, mapa_legenda, mapa_marcacoes').eq('id', eventoId).maybeSingle()),
+      q(sb.from('partidas').select('id, nome, ordem, mapa_path, mapa_marcacoes').eq('evento_id', eventoId).order('ordem')).catch(() => []),
       q(sb.rpc('pode_ver_mapa', { p_evento: eventoId })),
       q(sb.rpc('pode_editar_mapa', { p_evento: eventoId })),
     ]);
@@ -200,30 +244,104 @@ async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = 
   const { ev, partidas, editar } = dados;
   const comMapa = partidas.filter((p) => p.mapa_path);
   if (!ev.mapa_path && !comMapa.length && !editar) { box.innerHTML = ''; return; }
-  const figura = (path, rot, k) => `<figure class="mapa-missao"><a data-mapa-abrir="${k}" href="#" aria-label="Abrir ${esc(rot)} em tela cheia"><img data-mapa="${k}" alt="${esc(rot)}"></a><figcaption>${esc(rot)}</figcaption></figure>`;
+  const mapas = [...(ev.mapa_path ? [{ k: 'ev', partida: null, path: ev.mapa_path, rot: 'Mapa do evento', marc: ev.mapa_marcacoes || [] }] : []),
+    ...comMapa.map((p) => ({ k: p.id, partida: p.id, path: p.mapa_path, rot: 'Partida ' + (p.nome || p.ordem), marc: p.mapa_marcacoes || [] }))];
+  const figura = (m) => `<figure class="mapa-missao" data-fig="${m.k}"><div class="mapa-quadro"><img data-mapa="${m.k}" alt="${esc(m.rot)}"><svg class="mapa-svg" data-svg="${m.k}" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <figcaption>${esc(m.rot)}</figcaption><div data-leg="${m.k}">${legendaMarcacoes(m.marc)}</div>
+    <div class="acoes"><a class="btn sec mini" data-mapa-abrir="${m.k}" href="#" target="_blank" rel="noopener" hidden>Abrir a imagem em tela cheia</a>${editar ? `<button class="btn sec mini" type="button" data-marcar="${m.k}">Marcar no mapa</button>` : ''}</div>
+    <div data-editor="${m.k}"></div></figure>`;
   box.innerHTML = `<div class="caixa"><h2>${titulo}</h2>
-    ${ev.mapa_path ? figura(ev.mapa_path, 'Mapa do evento', 'ev') : '<p class="vazio">O mapa do evento ainda não foi enviado.</p>'}
-    ${ev.mapa_legenda ? `<p class="regras">${esc(ev.mapa_legenda)}</p>` : ''}
-    ${comMapa.map((p) => figura(p.mapa_path, 'Partida ' + (p.nome || p.ordem), p.id)).join('')}
+    ${ev.mapa_path ? '' : '<p class="vazio">O mapa do evento ainda não foi enviado.</p>'}
+    ${mapas.map((m, i) => (i === 0 && ev.mapa_path ? figura(m) + (ev.mapa_legenda ? `<p class="regras">${esc(ev.mapa_legenda)}</p>` : '') : figura(m))).join('')}
     <p class="vazio">O mapa fica guardado neste aparelho e abre mesmo sem internet no campo.</p>
     ${editar ? `<details class="mapa-editar"><summary>Enviar ou trocar mapa</summary>
       <form id="mapa-form" class="campos-form">
         <label>Para<select id="mapa-alvo"><option value="">Evento (todas as partidas)</option>${partidas.map((p) => `<option value="${p.id}">Partida ${esc(p.nome || String(p.ordem))}</option>`).join('')}</select></label>
         <label>Imagem do mapa (JPG, PNG ou WebP)<input type="file" id="mapa-arquivo" accept="image/*"></label>
         <label id="mapa-leg-cx">Legenda (opcional)<textarea id="mapa-legenda" maxlength="500" placeholder="Ex.: base Alfa ao norte, objetivo B no galpão, área segura no estacionamento">${esc(ev.mapa_legenda || '')}</textarea></label>
+        <p class="vazio">Trocar a imagem apaga as marcações feitas na imagem anterior.</p>
         <div class="acoes"><button class="btn" type="submit">Salvar mapa</button><button class="btn sec" type="button" id="mapa-tirar">Tirar o mapa</button></div>
       </form></details>` : ''}</div>`;
-  const caminhos = { ev: ev.mapa_path, ...Object.fromEntries(comMapa.map((p) => [p.id, p.mapa_path])) };
-  for (const [k, path] of Object.entries(caminhos)) {
-    if (!path) continue;
-    imagemDoMapa(path).then((url) => {
-      const img = box.querySelector(`[data-mapa="${k}"]`); if (!img) return;
-      if (url) { img.src = url; box.querySelector(`[data-mapa-abrir="${k}"]`).href = url; box.querySelector(`[data-mapa-abrir="${k}"]`).target = '_blank'; }
-      else img.closest('figure').insertAdjacentHTML('beforeend', '<p class="vazio">Sem internet e sem cópia do mapa neste aparelho.</p>');
+
+  for (const m of mapas) {
+    imagemDoMapa(m.path).then((url) => {
+      const img = box.querySelector(`[data-mapa="${m.k}"]`), svg = box.querySelector(`[data-svg="${m.k}"]`); if (!img) return;
+      if (!url) { img.closest('figure').insertAdjacentHTML('afterbegin', '<p class="vazio">Sem internet e sem cópia do mapa neste aparelho.</p>'); return; }
+      img.addEventListener('load', () => {
+        const h = Math.round(1000 * img.naturalHeight / Math.max(1, img.naturalWidth));
+        svg.dataset.h = h; svg.setAttribute('viewBox', `0 0 1000 ${h}`); desenharMarcacoes(svg, m.marc);
+      }, { once: true });
+      img.src = url;
+      const a = box.querySelector(`[data-mapa-abrir="${m.k}"]`); a.href = url; a.hidden = false;
     });
   }
-  $$('[data-mapa-abrir]', box).forEach((a) => a.addEventListener('click', (ev2) => { if (a.getAttribute('href') === '#') ev2.preventDefault(); }));
   if (!editar) return;
+
+  // Editor de marcações
+  $$('[data-marcar]', box).forEach((botao) => botao.addEventListener('click', () => {
+    const m = mapas.find((x) => x.k === botao.dataset.marcar), svg = box.querySelector(`[data-svg="${m.k}"]`), ed = box.querySelector(`[data-editor="${m.k}"]`);
+    if (!svg.dataset.h) return aviso('Espere a imagem do mapa carregar.', true);
+    if (!OFF.online) return aviso('Para marcar o mapa é preciso internet.', true);
+    botao.hidden = true;
+    let lista = JSON.parse(JSON.stringify(m.marc || [])), ferramenta = 'marca:base_a', rascunho = null;
+    const historico = [];
+    ed.innerHTML = `<div class="mapa-ferramentas">${FERRAMENTAS_MAPA.map((f) => `<button type="button" class="btn sec mini${f.k === ferramenta ? ' ativo' : ''}" data-ferr="${f.k}"><i style="background:${f.cor}"></i>${f.rot}</button>`).join('')}</div>
+      <div class="campos-form"><label>Texto da próxima marcação (opcional)<input id="mk-rotulo-${m.k}" maxlength="40" placeholder="Ex.: Objetivo 1, Bunker, Ponte"></label></div>
+      <p class="vazio" data-dica>Toque no mapa para colocar a marcação.</p>
+      <div class="acoes"><button class="btn sec mini" type="button" data-terminar hidden>Terminar traçado</button><button class="btn sec mini" type="button" data-desfazer>Desfazer</button>
+        <button class="btn" type="button" data-salvar>Salvar marcações</button><button class="btn sec" type="button" data-cancelar>Cancelar</button></div>`;
+    svg.classList.add('editando');
+    const dica = () => {
+      const [t] = ferramenta.split(':');
+      $('[data-dica]', ed).textContent = t === 'marca' ? 'Toque no mapa para colocar a marcação.' : t === 'apagar' ? 'Toque numa marcação para apagar.' : `Toque nos pontos do ${t === 'rota' ? 'caminho' : 'contorno da área'}, na ordem, e depois em "Terminar traçado".`;
+      $('[data-terminar]', ed).hidden = !(t === 'rota' || t === 'area');
+    };
+    const redesenhar = () => desenharMarcacoes(svg, lista, rascunho);
+    const guardar = () => historico.push(JSON.stringify(lista));
+    const terminar = () => {
+      if (!rascunho) return;
+      const min = rascunho.t === 'area' ? 3 : 2;
+      if (rascunho.pts.length >= min) { guardar(); lista.push({ t: rascunho.t, tipo: rascunho.tipo, pts: rascunho.pts, ...(rascunho.rotulo ? { rotulo: rascunho.rotulo } : {}) }); }
+      else if (rascunho.pts.length) aviso(rascunho.t === 'area' ? 'Uma área precisa de pelo menos 3 pontos.' : 'Uma rota precisa de pelo menos 2 pontos.', true);
+      rascunho = null; redesenhar();
+    };
+    $$('[data-ferr]', ed).forEach((b) => b.addEventListener('click', () => {
+      terminar(); ferramenta = b.dataset.ferr; $$('[data-ferr]', ed).forEach((x) => x.classList.toggle('ativo', x === b)); dica();
+    }));
+    const ponto = (ev) => { const r = svg.getBoundingClientRect(); return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))].map((v) => Math.round(v * 10000) / 10000); };
+    const aoTocar = (ev) => {
+      const [t, tipo] = ferramenta.split(':');
+      if (t === 'apagar') {
+        const g = ev.target.closest('[data-i]'); if (!g) return;
+        guardar(); lista.splice(Number(g.dataset.i), 1); redesenhar(); return;
+      }
+      const rotulo = $(`#mk-rotulo-${m.k}`).value.trim().slice(0, 40);
+      const [x, y] = ponto(ev);
+      if (t === 'marca') {
+        if (lista.length >= 150) return aviso('Limite de 150 marcações por mapa.', true);
+        guardar(); lista.push({ t, tipo, x, y, ...(rotulo ? { rotulo } : {}) }); $(`#mk-rotulo-${m.k}`).value = ''; redesenhar(); return;
+      }
+      if (!rascunho) rascunho = { t, tipo, pts: [], rotulo };
+      if (rascunho.pts.length >= 80) return aviso('Limite de 80 pontos por traçado.', true);
+      rascunho.pts.push([x, y]); redesenhar();
+    };
+    svg.addEventListener('click', aoTocar);
+    $('[data-terminar]', ed).addEventListener('click', () => { terminar(); $(`#mk-rotulo-${m.k}`).value = ''; });
+    $('[data-desfazer]', ed).addEventListener('click', () => { if (rascunho && rascunho.pts.length) { rascunho.pts.pop(); if (!rascunho.pts.length) rascunho = null; } else if (historico.length) lista = JSON.parse(historico.pop()); redesenhar(); });
+    const fechar = () => { svg.removeEventListener('click', aoTocar); svg.classList.remove('editando'); ed.innerHTML = ''; botao.hidden = false; desenharMarcacoes(svg, m.marc); };
+    $('[data-cancelar]', ed).addEventListener('click', fechar);
+    $('[data-salvar]', ed).addEventListener('click', async (e2) => {
+      terminar();
+      const b = e2.currentTarget; b.disabled = true;
+      try {
+        await q(sb.rpc('definir_marcacoes', { p_evento: eventoId, p_partida: m.partida, p_marcacoes: lista }));
+        m.marc = lista; localStorage.removeItem('cdb-cache:mapas:' + eventoId);
+        aviso('Marcações salvas.'); fechar(); box.querySelector(`[data-leg="${m.k}"]`).innerHTML = legendaMarcacoes(lista);
+      } catch (err) { b.disabled = false; falha(err); }
+    });
+    dica();
+  }));
+
   const legCx = () => { $('#mapa-leg-cx').hidden = !!$('#mapa-alvo').value; };
   $('#mapa-alvo').addEventListener('change', legCx); legCx();
   const salvar = async (path) => {

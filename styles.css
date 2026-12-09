@@ -695,3 +695,15 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 @media (max-width: 520px) { .grade.produtos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .cartao.produto h3 { font-size: 14px; } }
 
 .em-breve .chip { font-size: 13px; letter-spacing: .12em; }
+
+/* Marcações no mapa da missão */
+.mapa-quadro { position: relative; display: block; line-height: 0; }
+.mapa-quadro img { width: 100%; height: auto; display: block; border: 1px solid var(--borda); border-radius: 10px; background: #0d0f0b; min-height: 120px; }
+.mapa-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mapa-svg.editando { pointer-events: auto; cursor: crosshair; outline: 2px dashed var(--caqui); outline-offset: 2px; border-radius: 10px; }
+.mapa-svg.editando .mk { cursor: pointer; }
+.mapa-legenda { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 13px; margin: .35rem 0; color: var(--texto-2); }
+.mapa-legenda span, .mapa-ferramentas .btn { display: inline-flex; align-items: center; gap: .35rem; }
+.mapa-legenda i, .mapa-ferramentas i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 700; color: #111; border: 1px solid #111; }
+.mapa-ferramentas { display: flex; flex-wrap: wrap; gap: 6px; margin: .6rem 0; }
+.mapa-ferramentas .btn.ativo { border-color: var(--caqui); background: rgba(181, 161, 129, .22); }
