@@ -204,3 +204,15 @@ details summary { cursor: pointer; color: var(--caqui-claro); }
 .insignia { width: 38px; height: 38px; color: var(--verde-claro); vertical-align: middle; flex: none; }
 .insignia.n1 { color: var(--caqui); } .insignia.n2 { color: var(--caqui-claro); }
 h2.com-insignia { display: flex; align-items: center; gap: 10px; }
+
+/* Fase 6: patrocinadores, lojas e avisos */
+.faixa-logos { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.faixa-logos a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 130px; flex: 1 1 130px; max-width: 220px; padding: 14px; border: 1px solid var(--borda); border-radius: var(--r-m); background: var(--painel-2); color: var(--caqui-claro); text-decoration: none; text-align: center; }
+.faixa-logos a:hover { border-color: var(--caqui); }
+.faixa-logos img { max-width: 100%; max-height: 64px; object-fit: contain; }
+.faixa-logos span { font-size: 11px; color: var(--verde-claro); }
+.grade.lojas { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.cartao.loja { display: flex; flex-direction: column; gap: 10px; }
+.loja-topo { display: flex; gap: 12px; align-items: center; }
+.logo-loja { width: 60px; height: 60px; object-fit: contain; border-radius: var(--r-m); background: #fff; padding: 4px; flex: none; }
+.item-linha.nao-lido { border-left: 3px solid var(--caqui); padding-left: 10px; }

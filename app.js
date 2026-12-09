@@ -83,10 +83,10 @@ function renderNav() {
   const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
   let html;
   if (AREA === 'site') {
-    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/hall', 'Hall') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades');
+    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/hall', 'Hall') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades') + link('#/lojas', 'Lojas');
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
-      html += link('#/operador', 'Central do Operador') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
+      html += link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
         + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
@@ -95,6 +95,7 @@ function renderNav() {
     else html += '<a href="../">Ver site</a>';
   }
   $('#nav').innerHTML = html;
+  if (user && AREA === 'site') contarAvisos().catch(() => {});
   $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
 }
 const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
@@ -194,6 +195,7 @@ async function home() {
   $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; filtrar(); });
   $('#cta-eventos').addEventListener('click', (ev) => { ev.preventDefault(); $('#busca-eventos').scrollIntoView({ behavior: 'smooth' }); $('#b-texto').focus({ preventScroll: true }); });
   filtrar();
+  faixaParceiros('home').catch(() => {});
 }
 
 async function campos() {
@@ -242,6 +244,7 @@ async function campo(id) {
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Eventos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
+  campanhasDoCampo(id).catch(() => {});
   $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/campo/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const desenharCal = (diaSel) => {
@@ -353,7 +356,7 @@ async function painel() {
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
   if (ehAdmin() || meus.length || ehGerente()) {
-    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a></div>' : ''}</div>
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a><a class="btn sec mini" href="#/painel/moderacao">Moderação</a><a class="btn sec mini" href="#/painel/gamificacao">Gamificação</a><a class="btn sec mini" href="#/painel/parceiros">Patrocínio e lojas</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
@@ -443,7 +446,8 @@ async function painelCampo(id) {
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (perms.includes('equipe.gerenciar')) equipeDoCampo(id, perms);
   if (perms.includes('campo.editar')) imagensDoCampo(c);
-  app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
+  app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div><div id="fidelidade-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
+  if (perms.includes('fidelidade.gerenciar')) campanhasPainel('#fidelidade-campo', id).catch(falha);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -1158,12 +1162,12 @@ const rotas = AREA === 'site' ? [
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
-  [/^\/hall$/, hallPage], [/^\/unidades$/, unidades], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
+  [/^\/hall$/, hallPage], [/^\/lojas$/, lojas], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento],
 ];
 let navegacao = 0;

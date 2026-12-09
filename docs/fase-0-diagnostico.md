@@ -138,3 +138,10 @@ Função pretendida por ingresso (entra no snapshot da escalação), álbum de f
 compartilhar o relatório pós-operação, insígnias das patentes, filtro do Hall por campo e banner da temporada.
 Ainda em aberto dessas fases: aviso ao jogador quando o resultado sai e patrocinadores da temporada (Fase 6); filtro do Hall por cidade
 e por squad; confirmação da função pela organização antes do evento; contestação específica de posição no ranking.
+
+### Fase 6 — entregue (migração 0021, arquivo fase6.js)
+Patrocinadores (faixa de logos com link, na home, no Hall e por temporada) e aba Lojas parceiras (logo, banner, descrição e botão
+"Acessar site"), com contrato, cota, datas e relatório de vistas e cliques agregados; fidelidade com meta de presenças e benefício
+garantido (sorteio bloqueado no banco); avisos dentro do site com preferências.
+Ficou para depois: e-mail e notificação no celular (dependem de serviço de envio); lembrete automático antes do evento;
+central de suporte; seguir unidades; PWA instalável; métricas de produto.

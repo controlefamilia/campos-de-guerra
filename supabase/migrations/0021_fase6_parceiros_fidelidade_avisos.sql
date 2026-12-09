@@ -1,0 +1,13 @@
+-- Fase 6: patrocinadores e lojas parceiras, fidelidade com benefício garantido e avisos dentro do site.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com o nome "fase6_parceiros_fidelidade_avisos". Falta copiar o texto integral para cá.
+--
+-- permissão nova: fidelidade.gerenciar
+-- parceiros (só o Admin Master lê e escreve a tabela; o site usa parceiros_ativos, que não expõe as anotações internas),
+-- parceiro_metricas (vistas e cliques por dia e por lugar, sem identificar ninguém) + registrar_parceiro;
+-- campanhas (tipo travado em 'garantido': sorteio não entra), resgates, pode_campanha, progresso_campanha, campanhas_ativas,
+-- resgatar_beneficio, resgates_da_campanha, entregar_beneficio;
+-- notificacoes, profiles.avisos_desligados, notificar, gatilho_avisos (ingressos, lista_espera, convites_equipe, eventos,
+-- conquistas_operador, xp_ledger, resgates), marcar_avisos_lidos, salvar_preferencias_avisos;
+-- pode_gerir_midia aceita parceiros/<id>/ para o Admin Master

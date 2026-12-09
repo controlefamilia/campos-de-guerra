@@ -68,7 +68,7 @@ async function operador() {
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
-      <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/unidades">Minha Unidade e convites</a></div></div>
+      <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/unidades">Minha Unidade e convites</a><a class="btn sec mini" href="#/beneficios">Benefícios</a></div></div>
       <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="#/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
     </div>
     <div id="op-missoes"></div>

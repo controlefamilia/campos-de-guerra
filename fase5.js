@@ -46,10 +46,11 @@ async function hallPage() {
       <label>Campo<select id="hl-campo"><option value="">Todos</option>${camposHall.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></label>
       <label>Modalidade<select id="hl-mod"><option value="">Todas</option>${opcoes(MODALIDADES)}</select></label></div>
       <div id="hl-nota"></div><div class="tabela-box"><table><thead id="hl-cab"></thead><tbody id="hl-linhas"></tbody></table></div>
-      <p class="vazio" id="hl-rodape"></p></div>`;
+      <p class="vazio" id="hl-rodape"></p></div><div id="hl-patro"></div>`;
   const desenhar = async () => {
     let tipo = $('#hl-tipo').value; const per = $('#hl-periodo').value, t = per.startsWith('t:') ? temporadas.find((x) => x.id === per.slice(2)) : null, anoSel = per.startsWith('ano:') ? +per.slice(4) : null;
     const nota = $('#hl-nota');
+    faixaParceiros('hall', t?.id || null, '#hl-patro').catch(() => {});
     if (tipo === 'pontos' && !t) { nota.innerHTML = '<p class="vazio">Pontos competitivos valem dentro de uma temporada. Escolha uma temporada no período.</p>'; $('#hl-cab').innerHTML = ''; $('#hl-linhas').innerHTML = ''; $('#hl-rodape').textContent = temporadas.length ? '' : 'Ainda não há temporada aberta.'; return; }
     nota.innerHTML = t ? `${t.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(t.banner_path))}" alt="">` : ''}<p><b>${esc(t.nome)}</b> · ${diaBR(t.inicio)} a ${diaBR(t.fim)} · mínimo de ${t.min_partidas} partidas válidas${t.modalidades?.length ? ' · ' + esc(t.modalidades.join(', ')) : ''}</p>${t.regulamento ? `<details><summary>Regulamento</summary><p class="regras">${esc(t.regulamento)}</p></details>` : ''}` : '';
     if (tipo === 'equipes') {
