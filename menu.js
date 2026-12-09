@@ -78,6 +78,7 @@ function renderLateral() {
     $('#lateral-fundo').addEventListener('click', fechar);
     $('#lateral-borda').addEventListener('mouseenter', () => { if (espia() && !b.contains('menu-fixo')) b.add('menu-espiar'); });
     $('#lateral').addEventListener('mouseleave', () => b.remove('menu-espiar'));
+    document.addEventListener('mousemove', (ev) => { if (b.contains('menu-espiar') && ev.clientX > 264) b.remove('menu-espiar'); });
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
     window.addEventListener('hashchange', fechar);
   }
