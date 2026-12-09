@@ -113,6 +113,7 @@ function negadoArea() {
   app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
     <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para Comandos e colaboradores.'}</p>
     ${AREA === 'equipe' && ehAdmin() ? '<a class="btn" href="../admin/">Ir para a área do Admin Master</a>' : ''}
+    ${ehLojista ? '<a class="btn" href="../#/minha-loja">Ir para a área do Lojista</a>' : ''}
     <a class="btn sec" href="../">Ir para o site</a></div>`;
 }
 
@@ -278,8 +279,22 @@ function baixarIcs(e) {
 
 /* ---------------- Conta ---------------- */
 
+// Área restrita (equipe/): a pessoa escolhe por onde entra. Comando = dono/gerente do campo;
+// Equipe = colaboradores (portaria, financeiro); Lojista = loja parceira (configura a loja e também joga).
+const PERFIS_ACESSO = {
+  comando: { rot: 'Comando', sub: 'Dono ou gerente do campo', txt: 'Eventos, jogos, portaria, resultados e financeiro do seu campo.', foto: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', ic: 'campo' },
+  equipe: { rot: 'Equipe', sub: 'Colaborador do campo', txt: 'Portaria, check-in, jogo ao vivo e as tarefas liberadas pelo Comando.', foto: 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', ic: 'usuarios' },
+  lojista: { rot: 'Lojista', sub: 'Loja parceira', txt: 'Conecte a sua loja online e escolha os produtos da vitrine. Sua conta de jogador continua a mesma.', foto: 'https://images.unsplash.com/photo-1539164497212-44b208124bbe', ic: 'comercial' },
+};
+function destinoDoPerfil(escolha) {
+  const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
+  if (escolha === 'lojista') return ehLojista ? '../#/minha-loja' : null;
+  if (ehAdmin()) return '../admin/';
+  return daEquipe ? '#/' : null;
+}
 function entrar() {
   if (user) return ir('#/');
+  if (AREA === 'equipe') return entrarEquipe();
   app.innerHTML = `<div class="caixa estreita"><h1>${AREA === 'site' ? 'Entrar' : AREA === 'admin' ? 'Admin Master' : 'Área da equipe'}</h1>
     <form id="f"><label>${AREA === 'site' ? 'E-mail ou usuário' : 'E-mail'}<input type="${AREA === 'site' ? 'text' : 'email'}" id="email" required autocomplete="username" autocapitalize="none"></label>
     <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
@@ -297,6 +312,53 @@ function entrar() {
     await carregarSessao();
     const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
     ir(voltar || '#/');
+  });
+}
+
+function entrarEquipe() {
+  let escolha = localStorage.getItem('acesso-perfil');
+  if (!PERFIS_ACESSO[escolha]) escolha = 'comando';
+  app.innerHTML = `<div class="caixa estreita"><h1>Área restrita</h1>
+    <p class="vazio">Escolha por onde você vai entrar.</p>
+    <div class="perfis-acesso" role="tablist" aria-label="Tipo de acesso">${Object.entries(PERFIS_ACESSO).map(([k, p]) => `<button type="button" role="tab" class="perfil-acesso" data-perfil="${k}" aria-selected="${k === escolha}">
+      <img src="${fotoBanco(p.foto, 240)}" alt="" loading="lazy"><span class="perfil-ic">${ic(p.ic)}</span><b>${p.rot}</b><small>${p.sub}</small></button>`).join('')}</div>
+    <p id="perfil-txt" class="perfil-txt"></p>
+    <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="username" autocapitalize="none"></label>
+    <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
+    <button class="btn" type="submit" id="entrar-btn">Entrar</button></form>
+    <p><a href="#/recuperar">Esqueci minha senha</a></p>
+    <p class="vazio" id="perfil-rodape"></p></div>`;
+  vestirAcesso();
+  const marcar = (k) => {
+    escolha = k; localStorage.setItem('acesso-perfil', k);
+    const p = PERFIS_ACESSO[k];
+    $$('.perfil-acesso').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.perfil === k)));
+    $('#perfil-txt').innerHTML = `<b>${p.rot}</b> · ${p.txt}`;
+    $('#entrar-btn').textContent = `Entrar como ${p.rot}`;
+    $('#perfil-rodape').innerHTML = k === 'lojista' ? 'Loja nova? Fale com a plataforma para liberar o acesso da sua loja.' : 'Acesso só para logins liberados pelo Comando do campo.';
+    const img = $('.acesso > img');
+    if (img) { img.src = fotoBanco(p.foto, 1600); img.srcset = `${fotoBanco(p.foto, 800)} 800w, ${fotoBanco(p.foto, 1600)} 1600w`; }
+    const rot = $('.acesso-form .rotulo'); if (rot) rot.textContent = `// ${p.rot}`;
+  };
+  $$('.perfil-acesso').forEach((b) => b.addEventListener('click', () => marcar(b.dataset.perfil)));
+  marcar(escolha);
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim().toLowerCase(), password: $('#senha').value });
+    if (error) return aviso(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message === 'Email not confirmed' ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : error.message, true);
+    await carregarSessao();
+    const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
+    const destino = destinoDoPerfil(escolha);
+    if (!destino) {
+      // Login certo, mas sem esse tipo de acesso: mostra para onde ele pode ir
+      const outro = ehLojista ? ['../#/minha-loja', 'Entrar como Lojista'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['#/', 'Entrar como Comando/Equipe'] : null;
+      app.innerHTML = `<div class="caixa estreita"><h2>Este login não tem acesso de ${PERFIS_ACESSO[escolha].rot}</h2>
+        <p>${escolha === 'lojista' ? 'A sua conta ainda não está ligada a uma loja parceira. Fale com a plataforma para liberar.' : 'A sua conta não faz parte da equipe de nenhum campo. O Comando do campo libera o acesso.'}</p>
+        <div class="acoes">${outro ? `<a class="btn" href="${outro[0]}">${outro[1]}</a>` : ''}<a class="btn sec" href="../">Ir para a área do jogador</a></div></div>`;
+      return;
+    }
+    if (destino.startsWith('../')) { location.href = destino; return; }
+    ir(voltar && voltar !== '#/entrar' ? voltar : destino);
   });
 }
 
@@ -904,7 +966,7 @@ function cancelamento() {
 function renderRodape() {
   const base = AREA === 'site' ? '' : '../';
   $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de eventos de airsoft</span>
-    <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}${AREA === 'site' ? '<a href="equipe/">Área da equipe</a>' : ''}</nav>`;
+    <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}</nav>`;
   let aceito = false;
   try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }
   if (aceito) return;
@@ -1234,7 +1296,7 @@ const rotas = AREA === 'site' ? [
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
-  [/^\/hall$/, hallPage], [/^\/lojas$/, (...a) => (VITRINE_LIGADA ? lojas(...a) : lojasEmBreve())], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/minha-loja(?:\/([0-9a-f-]{36}))?(?:\?.*)?$/, (...a) => (VITRINE_LIGADA || ehAdmin() ? minhaLoja(...a) : lojasEmBreve())], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
+  [/^\/hall$/, hallPage], [/^\/lojas$/, (...a) => (VITRINE_LIGADA ? lojas(...a) : lojasEmBreve())], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/minha-loja(?:\/([0-9a-f-]{36}))?(?:\?.*)?$/, (...a) => (VITRINE_LIGADA || ehAdmin() || ehLojista ? minhaLoja(...a) : lojasEmBreve())], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],

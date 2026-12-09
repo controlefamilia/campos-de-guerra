@@ -30,6 +30,7 @@ const abertosLateral = new Set();
 
 // Endereço de uma tela em outra área (jogador, equipe, admin) a partir da área atual
 function elo(area, hash) {
+  if (area === 'lojista') area = 'site'; // a área do Lojista vive no site, junto com a do jogador
   if (area === AREA) return hash;
   const raiz = AREA === 'site' ? '' : '../';
   return raiz + (area === 'site' ? '' : area + '/') + hash;
@@ -43,10 +44,15 @@ function menusLaterais() {
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
     { ic: 'beneficio', rot: 'Primeiro jogo', sub: [{ rot: 'Guia do iniciante', href: '#/guia' }, { rot: 'Calculadora de FPS', href: '#/calculadora' }] },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
-      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }, ...(ehLojista && VITRINE_LIGADA ? [{ rot: 'Minha loja', href: '#/minha-loja' }] : [])] }] : []),
+      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
   ] }];
   if (!user) return menus;
+  // Área do Lojista: configurar a loja na vitrine (a conta de jogador continua a mesma)
+  if (ehLojista) menus.push({ id: 'lojista', rot: 'Lojista', itens: [
+    { ic: 'comercial', rot: 'Minha loja', href: '#/minha-loja' },
+    { ic: 'comercial', rot: 'Ver a vitrine', href: '#/lojas' },
+  ] });
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
   if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
     { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
@@ -88,10 +94,10 @@ function renderLateral() {
     window.addEventListener('hashchange', fechar);
   }
   const menus = menusLaterais();
-  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = menus.some((m) => m.id === AREA) ? AREA : 'site';
+  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
   const h = location.hash || '#/';
-  const ativo = (href) => atual.id === AREA && (h === href || (href !== '#/' && h.startsWith(href + '/')));
+  const ativo = (href) => (atual.id === AREA || (atual.id === 'lojista' && AREA === 'site')) && (h === href || (href !== '#/' && h.startsWith(href + '/')));
   const item = (i, n) => {
     if (!i.sub) return `<a class="lt-item${ativo(i.href) ? ' ativo' : ''}" href="${elo(atual.id, i.href)}"${ativo(i.href) ? ' aria-current="page"' : ''}>${ic(i.ic)}<span>${i.rot}</span></a>`;
     const chave = atual.id + n, aberto = abertosLateral.has(chave) || i.sub.some((s) => ativo(s.href));
@@ -100,7 +106,8 @@ function renderLateral() {
   };
   $('#lateral').innerHTML = `${menus.length > 1 ? `<div class="lt-abas" role="tablist">${menus.map((m) => `<button type="button" role="tab" aria-selected="${m.id === abaLateral}" class="${m.id === abaLateral ? 'ativa' : ''}" data-aba="${m.id}">${m.rot}</button>`).join('')}</div>` : ''}
     <nav>${atual.itens.map(item).join('')}</nav>
-    ${user ? `<p class="lt-quem">${esc((perfil?.nome || user.email || '').trim())}</p>` : '<a class="btn" href="' + elo('site', '#/cadastro') + '">Criar perfil</a>'}`;
+    ${user ? `<p class="lt-quem">${esc((perfil?.nome || user.email || '').trim())}</p>` : '<a class="btn" href="' + elo('site', '#/cadastro') + '">Criar perfil</a>'}
+    ${AREA === 'site' ? '<a class="lt-restrita" href="equipe/" title="Comando, Equipe e Lojista">Área restrita</a>' : ''}`;
   $$('[data-aba]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { abaLateral = b.dataset.aba; renderLateral(); }));
   $$('[data-grupo]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { if (abertosLateral.has(b.dataset.grupo)) abertosLateral.delete(b.dataset.grupo); else abertosLateral.add(b.dataset.grupo); const sub = b.nextElementSibling; const abrir = sub.hidden; sub.hidden = !abrir; b.classList.toggle('aberto', abrir); b.setAttribute('aria-expanded', abrir); }));
   $$('#lateral a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('menu-fixo', 'menu-aberto', 'menu-espiar')));
