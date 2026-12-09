@@ -161,7 +161,8 @@ function linhaEvento(e) {
 
 // Foto do hero: banco de imagens com uso comercial livre (Licença Unsplash); autor e origem registrados em docs/creditos-de-imagens.md
 const FOTO_HERO = { base: 'https://images.unsplash.com/photo-1541513982013-5dc4f56697f9', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/Um9WPLvWV_M' };
-const fotoBanco = (base, w) => `${base}?auto=format&fit=crop&q=70&w=${w}`;
+// Fotos leves: formato moderno (AVIF/WebP) escolhido pelo próprio banco de imagens, qualidade 60 e largura na medida da tela
+const fotoBanco = (base, w) => `${base}?auto=format&fit=crop&q=60&w=${w}`;
 const fotoHero = (w) => fotoBanco(FOTO_HERO.base, w);
 const FOTOS_CAPA = {
   eventos: { base: 'https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', autor: 'Taiwangun', pagina: 'https://unsplash.com/photos/y_9LlasV5K0', pos: '50% 30%' },
@@ -190,7 +191,7 @@ function vestirAcesso() {
   if (!caixa || !f || app.querySelector('.acesso')) return;
   const tela = document.createElement('div');
   tela.className = `acesso acesso-${AREA}${noCadastro ? ' acesso-cadastro' : ''}`;
-  tela.innerHTML = `<img src="${fotoBanco(f.base, 1600)}" srcset="${fotoBanco(f.base, 800)} 800w, ${fotoBanco(f.base, 1600)} 1600w" sizes="100vw" alt=""><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
+  tela.innerHTML = `<img src="${fotoBanco(f.base, 1280)}" srcset="${fotoBanco(f.base, 720)} 720w, ${fotoBanco(f.base, 1280)} 1280w" sizes="100vw" alt="" decoding="async" fetchpriority="high"><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
   caixa.replaceWith(tela);
   tela.querySelector('.acesso-form').appendChild(caixa);
 }
@@ -215,7 +216,7 @@ function cabecaDetalhe({ foto, voltar, etiqueta, titulo, linhas = [], data, acoe
 function capaPagina(chave, rotulo, titulo, apoio) {
   const f = FOTOS_CAPA[chave];
   return `<section class="capa-pagina">
-    <img src="${fotoBanco(f.base, 1400)}" srcset="${fotoBanco(f.base, 700)} 700w, ${fotoBanco(f.base, 1400)} 1400w" sizes="(min-width: 1160px) 1120px, 100vw" alt="" ${f.espelhar ? 'class="espelhada" ' : ''}style="object-position:${f.pos}">
+    <img src="${fotoBanco(f.base, 1200)}" srcset="${fotoBanco(f.base, 640)} 640w, ${fotoBanco(f.base, 1200)} 1200w" sizes="(min-width: 1160px) 1120px, 100vw" alt="" decoding="async" fetchpriority="high" ${f.espelhar ? 'class="espelhada" ' : ''}style="object-position:${f.pos}">
     <div class="capa-pagina-texto"><p class="rotulo">// ${rotulo}</p><h1>${titulo}</h1><p>${apoio}</p></div></section>`;
 }
 
@@ -230,7 +231,7 @@ async function inicio() {
   const recurso = (icone, titulo, texto) => `<div class="recurso"><span class="recurso-ic">${ic(icone)}</span><h3>${titulo}</h3><p>${texto}</p></div>`;
   app.innerHTML = `<div class="inicio">
     <section class="hero-cine com-foto">
-      <img class="hero-foto" src="${fotoHero(1600)}" srcset="${fotoHero(800)} 800w, ${fotoHero(1600)} 1600w, ${fotoHero(2400)} 2400w" sizes="100vw" alt="" fetchpriority="high">
+      <img class="hero-foto" src="${fotoHero(1280)}" srcset="${fotoHero(720)} 720w, ${fotoHero(1280)} 1280w, ${fotoHero(1920)} 1920w" sizes="100vw" alt="" fetchpriority="high" decoding="async">
       <div class="hero-cine-texto">
         ${rotulo('Airsoft esportivo · Brasil')}
         <h1>Sua próxima missão <em>começa aqui.</em></h1>

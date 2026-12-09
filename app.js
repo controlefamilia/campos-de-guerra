@@ -321,7 +321,7 @@ function entrarEquipe() {
   app.innerHTML = `<div class="caixa estreita"><h1>Área restrita</h1>
     <p class="vazio">Escolha por onde você vai entrar.</p>
     <div class="perfis-acesso" role="tablist" aria-label="Tipo de acesso">${Object.entries(PERFIS_ACESSO).map(([k, p]) => `<button type="button" role="tab" class="perfil-acesso" data-perfil="${k}" aria-selected="${k === escolha}">
-      <img src="${fotoBanco(p.foto, 240)}" alt="" loading="lazy"><span class="perfil-ic">${ic(p.ic)}</span><b>${p.rot}</b><small>${p.sub}</small></button>`).join('')}</div>
+      <img src="${fotoBanco(p.foto, 200)}" alt="" decoding="async"><span class="perfil-ic">${ic(p.ic)}</span><b>${p.rot}</b><small>${p.sub}</small></button>`).join('')}</div>
     <p id="perfil-txt" class="perfil-txt"></p>
     <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="username" autocapitalize="none"></label>
     <label>Senha<input type="password" id="senha" required autocomplete="current-password"></label>
@@ -329,6 +329,12 @@ function entrarEquipe() {
     <p><a href="#/recuperar">Esqueci minha senha</a></p>
     <p class="vazio" id="perfil-rodape"></p></div>`;
   vestirAcesso();
+  const fundo = $('.acesso > img');
+  if (fundo) {
+    fundo.replaceWith(...Object.entries(PERFIS_ACESSO).map(([k, p]) => Object.assign(document.createElement('img'), {
+      src: fotoBanco(p.foto, 1280), srcset: `${fotoBanco(p.foto, 720)} 720w, ${fotoBanco(p.foto, 1280)} 1280w`, sizes: '100vw', alt: '', decoding: 'async', className: 'foto-perfil',
+    })).map((i, n) => { i.dataset.foto = Object.keys(PERFIS_ACESSO)[n]; if (Object.keys(PERFIS_ACESSO)[n] !== escolha) i.loading = 'lazy'; return i; }));
+  }
   const marcar = (k) => {
     escolha = k; localStorage.setItem('acesso-perfil', k);
     const p = PERFIS_ACESSO[k];
@@ -336,8 +342,8 @@ function entrarEquipe() {
     $('#perfil-txt').innerHTML = `<b>${p.rot}</b> · ${p.txt}`;
     $('#entrar-btn').textContent = `Entrar como ${p.rot}`;
     $('#perfil-rodape').innerHTML = k === 'lojista' ? 'Loja nova? Fale com a plataforma para liberar o acesso da sua loja.' : 'Acesso só para logins liberados pelo Comando do campo.';
-    const img = $('.acesso > img');
-    if (img) { img.src = fotoBanco(p.foto, 1600); img.srcset = `${fotoBanco(p.foto, 800)} 800w, ${fotoBanco(p.foto, 1600)} 1600w`; }
+    // As três fotos ficam carregadas uma sobre a outra: trocar é instantâneo, sem baixar de novo
+    $$('.acesso > img[data-foto]').forEach((i) => i.classList.toggle('ativa', i.dataset.foto === k));
     const rot = $('.acesso-form .rotulo'); if (rot) rot.textContent = `// ${p.rot}`;
   };
   $$('.perfil-acesso').forEach((b) => b.addEventListener('click', () => marcar(b.dataset.perfil)));

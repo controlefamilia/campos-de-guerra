@@ -8,3 +8,9 @@
 
 /sw.js
   Cache-Control: no-cache
+
+/vendor/*
+  Cache-Control: public, max-age=2592000
+
+/assets/*
+  Cache-Control: public, max-age=604800

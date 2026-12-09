@@ -582,7 +582,7 @@ img.medalha-icone.arte { width: 84px; height: 84px; object-fit: contain; filter:
 .ic-jogo { width: 16px; height: 16px; flex: none; color: var(--caqui); }
 .com-ic { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rotulo.com-ic .ic-jogo { width: 18px; height: 18px; }
-body { background-image: url('assets/textura.png'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
+body { background-image: url('assets/textura.webp'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
 
 /* Barra superior: Login como botão de contorno, Cadastre-se cheio, os dois do tamanho dos links */
 #nav a.nav-login { border: 1px solid var(--caqui); color: var(--caqui-claro); padding: 6px 13px; font-weight: 600; }
@@ -737,3 +737,10 @@ img.mini-foto{width:48px;height:48px;object-fit:cover;border-radius:6px;display:
 /* Link discreto para a área restrita, no rodapé do menu lateral */
 #lateral .lt-restrita { display: block; margin: 18px 16px 10px; font-size: 11px; opacity: .45; text-decoration: none; letter-spacing: .04em; }
 #lateral .lt-restrita:hover { opacity: .85; text-decoration: underline; }
+/* Fundo da área restrita: três fotos empilhadas, só a escolhida aparece (troca instantânea) */
+.acesso > img.foto-perfil { opacity: 0; transition: opacity .35s ease; animation: none; }
+.acesso > img.foto-perfil.ativa { opacity: 1; }
+/* Desempenho: o efeito de zoom das fotos grandes só em telas largas e para quem não pediu menos movimento */
+@media (max-width: 959px), (prefers-reduced-motion: reduce) {
+  .hero-foto, .capa-pagina img, .cabeca-detalhe > img, .acesso > img { animation: none !important; }
+}

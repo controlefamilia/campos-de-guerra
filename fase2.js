@@ -706,6 +706,8 @@ async function leitor(id) {
   ocorrencias().catch(() => {});
   const renovar = setInterval(() => { if (!vivo()) return clearInterval(renovar); if (OFF.online && !document.hidden) atualizar().catch(() => {}); }, 60000);
   try {
+    // O leitor de QR (375 KB) só é baixado quando a portaria abre, e fica guardado para funcionar offline
+    if (typeof Html5Qrcode === 'undefined') await new Promise((ok, erro) => { const sc = document.createElement('script'); sc.src = RAIZ + 'vendor/html5-qrcode.min.js'; sc.onload = ok; sc.onerror = () => erro(new Error('Não foi possível carregar o leitor de QR.')); document.head.appendChild(sc); });
     const l = new Html5Qrcode('leitor');
     await l.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => validar(texto), () => {});
     leitorAtivo = l;
