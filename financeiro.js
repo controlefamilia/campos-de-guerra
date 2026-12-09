@@ -57,7 +57,7 @@ function graficoMensal(meses) {
   if (!meses.length) return '<p class="vazio">Ainda não há valores recebidos ou pagos no período.</p>';
   const dados = meses.slice(-12);
   const esq = 62, passo = Math.max(64, Math.min(130, Math.floor(640 / dados.length))), larg = esq + dados.length * passo + 12, bw = 20;
-  const txt = 'font-family="Manrope, sans-serif" font-size="11" fill="#A09D90"';
+  const txt = 'font-family="Montserrat, sans-serif" font-size="11" fill="#A09D90"';
   const teto = tetoBonito(Math.max(...dados.map((d) => Math.max(d.rec, d.desp)), 1));
   const altA = 150, topoA = 12, yA = (v) => topoA + altA - (v / teto) * altA;
   let a = '';
@@ -75,7 +75,7 @@ function graficoMensal(meses) {
   dados.forEach((d, i) => {
     const l = d.rec - d.desp, h = Math.max(Math.abs(l) * esc2, l === 0 ? 0 : 2), x = esq + i * passo + (passo - 28) / 2;
     if (l !== 0) b += `<path class="marca" d="${l > 0 ? barraCima(x, zero - h, 28, h, 4) : barraBaixo(x, zero, 28, h, 4)}" fill="${COR_LUCRO}"><title>Lucro em ${mesBR(d.mes)}: ${brl(l)}</title></path>`;
-    b += `<text x="${esq + i * passo + passo / 2}" y="${l >= 0 ? zero - h - 5 : zero + h + 13}" text-anchor="middle" font-family="Manrope, sans-serif" font-size="10.5" fill="#E9E5DA">${brlCurto(l)}</text>`;
+    b += `<text x="${esq + i * passo + passo / 2}" y="${l >= 0 ? zero - h - 5 : zero + h + 13}" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="10.5" fill="#E9E5DA">${brlCurto(l)}</text>`;
   });
   const altTotalL = topoL + altL + (temNeg ? 18 : 8);
   return `<div class="legenda"><span><i style="background:${COR_REC}"></i>Receitas recebidas</span><span><i style="background:${COR_DESP}"></i>Despesas pagas</span></div>

@@ -108,65 +108,159 @@ const negado = (txt = 'Você não tem acesso a esta área.') => { app.innerHTML 
 
 /* ---------------- Páginas públicas ---------------- */
 
+const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+const localTxt = (cidade, uf) => (cidade ? (uf && !cidade.includes(uf) ? `${cidade} - ${uf}` : cidade) : (uf || ''));
+const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
 function cartaoEvento(e) {
   const esgotado = e.vagas_restantes <= 0;
   return `<a class="cartao" href="#/evento/${e.id}">
     <span class="chip">${esc(e.modalidade)}</span>
     <h3>${esc(e.titulo)}</h3>
-    <div class="meta"><span>${esc(e.campo_nome)}</span><span>${dataBR(e.data_inicio)}</span></div>
+    <div class="meta"><span>${esc(e.campo_nome)}${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span><span>${dataBR(e.data_inicio)}</span></div>
     <div class="linha"><span class="preco">${brl(e.preco_centavos)}</span>
     <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
   </a>`;
 }
-
 const cartaoCampo = (c) => `<a class="cartao" href="#/campo/${c.id}">
-  <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(c.endereco || c.cidade || '')}</span></div>
-  <p>${esc(c.descricao || '')}</p></a>`;
+  <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(localTxt(c.cidade, c.uf))}</span>${c.modalidades ? `<span>${esc(c.modalidades)}</span>` : ''}</div>
+  <p>${esc((c.descricao || '').slice(0, 140))}</p></a>`;
+
+// Links de navegação até a ENTRADA cadastrada do campo. Sem coordenadas, não inventa: mostra estado pendente.
+function blocoMapa(c) {
+  const lat = Number(c.latitude), lng = Number(c.longitude);
+  const temCoord = c.latitude != null && c.longitude != null && Number.isFinite(lat) && Number.isFinite(lng);
+  if (temCoord) return `<div class="acoes"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lat + ',' + lng)}">Abrir no Google Maps</a>
+    <a class="btn sec" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${encodeURIComponent(lat + ',' + lng)}&navigate=yes">Abrir no Waze</a></div>
+    <p class="vazio">A rota leva até a entrada cadastrada pelo campo.</p>`;
+  const end = [c.endereco, localTxt(c.cidade, c.uf)].filter(Boolean).join(', ');
+  return `<p class="vazio">O ponto exato da entrada ainda não foi cadastrado pelo campo.</p>${c.endereco ? `<div class="acoes"><a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}">Buscar o endereço no Google Maps</a></div>` : ''}`;
+}
 
 async function home() {
   const [eventos, listaCampos] = await Promise.all([
-    q(sb.from('eventos_publicos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
+    q(sb.from('eventos_vitrine').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
     q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
   ]);
+  const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
+  const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
     <section class="hero">
       <img src="${RAIZ}assets/logo.png?v=2" alt="Campo de Batalha" width="512" height="520">
       <div class="hero-texto">
-        <h1>Encontre eventos de <em>airsoft</em></h1>
-        <p class="sub">Escolha o campo, garanta sua vaga e apresente o QR Code na portaria.</p>
-        ${user ? '<a class="btn" href="#/ingressos">Meus ingressos</a>' : '<a class="btn" href="#/cadastro">Cadastrar-se</a>'}
+        <h1>A plataforma do <em>airsoft</em> brasileiro</h1>
+        <p class="sub">Encontre campos, garanta sua vaga nos eventos e entre com o QR Code na portaria.</p>
+        <div class="acoes"><a class="btn" href="#busca-eventos" id="cta-eventos">Explorar eventos</a><a class="btn sec" href="#/campos">Conhecer campos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar perfil</a>'}</div>
       </div>
     </section>
-    <h2>Próximos eventos</h2>
-    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto no momento.</p>'}
-    <h2>Campos</h2>
-    ${listaCampos.length ? `<div class="grade">${listaCampos.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
+    <div class="caixa" id="busca-eventos"><h2>Buscar eventos</h2>
+      <div class="campos-form">
+        <label>Campo, evento ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
+        <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
+        <label>Modalidade<select id="b-mod"><option value="">Todas</option>${opcoes(modalidades)}</select></label>
+        <label>A partir de<input type="date" id="b-data"></label>
+        <label>Preço até (R$)<input type="number" id="b-preco" min="0" step="1"></label>
+      </div>
+      <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
+    </div>
+    <div class="linha"><h2>Próximos eventos</h2><span class="vazio" id="b-total"></span></div>
+    <div id="b-resultado"></div>
+    <div class="linha"><h2>Campos</h2><a class="btn sec mini" href="#/campos">Ver todos</a></div>
+    ${listaCampos.length ? `<div class="grade">${listaCampos.slice(0, 6).map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado ainda.</p>'}`;
+  const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const filtrar = () => {
+    const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked;
+    const r = eventos.filter((e) => (!t || sem([e.titulo, e.campo_nome, e.campo_cidade, e.modalidade].join(' ')).includes(t)) && (!uf || e.campo_uf === uf) && (!mod || e.modalidade === mod)
+      && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || e.preco_centavos <= preco * 100) && (!vagas || e.vagas_restantes > 0));
+    $('#b-total').textContent = `${r.length} de ${eventos.length} evento${eventos.length === 1 ? '' : 's'}`;
+    $('#b-resultado').innerHTML = r.length ? `<div class="grade">${r.map(cartaoEvento).join('')}</div>`
+      : `<p class="vazio">${eventos.length ? 'Nenhum evento com estes filtros. Tente limpar a busca.' : 'Nenhum evento aberto no momento.'}</p>`;
+  };
+  ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas'].forEach((s) => $(s).addEventListener('input', filtrar));
+  $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; filtrar(); });
+  $('#cta-eventos').addEventListener('click', (ev) => { ev.preventDefault(); $('#busca-eventos').scrollIntoView({ behavior: 'smooth' }); $('#b-texto').focus({ preventScroll: true }); });
+  filtrar();
 }
 
 async function campos() {
   const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
+  const ufs = [...new Set(lista.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `<h1>Campos</h1>
-    ${lista.length ? `<div class="grade">${lista.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado.</p>'}`;
+    <div class="campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
+    <div id="bc-resultado"></div>`;
+  const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const filtrar = () => {
+    const t = sem($('#bc-texto').value.trim()), uf = $('#bc-uf').value;
+    const r = lista.filter((c) => (!t || sem(c.nome + ' ' + (c.cidade || '')).includes(t)) && (!uf || c.uf === uf));
+    $('#bc-resultado').innerHTML = r.length ? `<div class="grade">${r.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo encontrado.</p>';
+  };
+  $('#bc-texto').addEventListener('input', filtrar); $('#bc-uf').addEventListener('input', filtrar); filtrar();
 }
 
 async function campo(id) {
   const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
   if (!c) return negado('Campo não encontrado.');
-  const eventos = await q(sb.from('eventos_publicos').select('*').eq('campo_id', id).eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio'));
+  const todos = await q(sb.from('eventos_vitrine').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
+  const agora = new Date();
+  const futuros = todos.filter((e) => e.status === 'publicado' && new Date(e.data_inicio) > agora);
+  const passados = todos.filter((e) => new Date(e.data_inicio) <= agora).reverse();
+  const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
   app.innerHTML = `<a class="voltar" href="#/campos">← Todos os campos</a>
-    <h1>${esc(c.nome)}</h1>
-    <p class="sub">${esc(c.descricao || '')}</p>
-    ${c.endereco ? `<p>${esc(c.endereco)}${c.cidade ? ' · ' + esc(c.cidade) : ''}</p>` : ''}
-    <h2>Eventos neste campo</h2>
-    ${eventos.length ? `<div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto neste campo.</p>'}`;
+    <div class="linha"><div><h1>${esc(c.nome)}</h1><p class="sub">${esc(localTxt(c.cidade, c.uf))}</p></div>
+      <button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button></div>
+    ${c.modalidades ? `<div class="acoes">${c.modalidades.split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
+    <div class="duas">
+      <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
+        ${texto('Estrutura', c.estrutura)}${texto('Contato oficial', c.contato)}</div>
+      <div class="caixa"><h2>Localização e acesso</h2>
+        ${c.endereco ? `<p>${esc(c.endereco)}${c.cep ? ' · CEP ' + esc(c.cep) : ''}<br>${esc(localTxt(c.cidade, c.uf))}</p>` : '<p class="vazio">Endereço ainda não cadastrado.</p>'}
+        ${blocoMapa(c)}${texto('Como chegar', c.como_chegar)}</div>
+    </div>
+    <div class="caixa"><div class="linha"><h2>Calendário de eventos</h2>
+      <div class="acoes"><button class="btn sec mini" type="button" id="cal-ant" aria-label="Mês anterior">‹</button><b id="cal-titulo"></b><button class="btn sec mini" type="button" id="cal-prox" aria-label="Próximo mês">›</button></div></div>
+      <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
+    <h2>Próximos eventos</h2>
+    ${futuros.length ? `<div class="grade">${futuros.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto neste campo.</p>'}
+    <div class="caixa"><h2>Eventos anteriores</h2>
+      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
+  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
+  const desenharCal = (diaSel) => {
+    const ano = ref.getFullYear(), mes = ref.getMonth(), dias = new Date(ano, mes + 1, 0).getDate(), vazios = new Date(ano, mes, 1).getDay();
+    const doMes = todos.filter((e) => { const d = new Date(e.data_inicio); return d.getFullYear() === ano && d.getMonth() === mes; });
+    const porDia = (d) => doMes.filter((e) => new Date(e.data_inicio).getDate() === d);
+    $('#cal-titulo').textContent = `${NOMES_MES[mes]} de ${ano}`;
+    let h = '<div class="cal" role="grid" aria-label="Dias do mês">' + ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((s) => `<span class="cal-sem">${s}</span>`).join('') + '<span></span>'.repeat(vazios);
+    for (let d = 1; d <= dias; d++) h += porDia(d).length ? `<button type="button" class="cal-dia tem${d === diaSel ? ' sel' : ''}" data-dia="${d}" aria-label="Dia ${d}, ${porDia(d).length} evento(s)">${d}</button>` : `<span class="cal-dia">${d}</span>`;
+    $('#cal').innerHTML = h + '</div>';
+    const lista = diaSel ? porDia(diaSel) : doMes;
+    $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="#/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
+      <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(e.preco_centavos)}</span></div></a>`).join('') : '<p class="vazio">Nenhum evento neste mês.</p>';
+    $$('#cal [data-dia]').forEach((b) => b.addEventListener('click', () => desenharCal(+b.dataset.dia === diaSel ? null : +b.dataset.dia)));
+  };
+  $('#cal-ant').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); desenharCal(); });
+  $('#cal-prox').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() + 1, 1); desenharCal(); });
+  desenharCal();
+}
+
+function baixarIcs(e) {
+  const f = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const limpa = (t) => String(t || '').replace(/[,;\\]/g, (m) => '\\' + m).replace(/\n/g, ' ');
+  const fim = e.data_fim || new Date(new Date(e.data_inicio).getTime() + 4 * 3600e3);
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Campo de Batalha//PT-BR', 'BEGIN:VEVENT', `UID:${e.id}@campodebatalha`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(e.data_inicio)}`, `DTEND:${f(fim)}`,
+    `SUMMARY:${limpa(e.titulo)}`, `LOCATION:${limpa([e.campo_nome, e.campo_endereco, localTxt(e.campo_cidade, e.campo_uf)].filter(Boolean).join(' - '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'evento-campo-de-batalha.ics';
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 async function evento(id) {
-  const e = await q(sb.from('eventos_publicos').select('*').eq('id', id).maybeSingle());
+  const e = await q(sb.from('eventos_vitrine').select('*').eq('id', id).maybeSingle());
   if (!e) return negado('Evento não encontrado.');
-  const aberto = e.status === 'publicado' && new Date(e.data_inicio) > new Date() && e.vagas_restantes > 0;
+  const passou = new Date(e.data_inicio) <= new Date();
+  const aberto = e.status === 'publicado' && !passou && e.vagas_restantes > 0;
   let compra;
-  if (!aberto) compra = `<p><span class="chip vermelho">${e.vagas_restantes <= 0 ? 'Vagas esgotadas' : 'Vendas encerradas'}</span></p>`;
+  if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Evento encerrado</span> Este evento já aconteceu e fica aqui como histórico.</p>';
+  else if (!aberto) compra = `<p><span class="chip vermelho">${e.vagas_restantes <= 0 ? 'Vagas esgotadas' : 'Vendas encerradas'}</span></p>`;
   else if (!user) compra = '<p>Entre na sua conta para garantir a vaga.</p><button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>';
   else compra = `<form id="comprar">
       <label class="inline"><input type="radio" name="forma" value="pix" id="forma-pix" checked> Pix (pague agora, o organizador confirma)</label>
@@ -174,16 +268,20 @@ async function evento(id) {
       <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
       <button class="btn grande" type="submit">Garantir minha vaga</button>
     </form>`;
-  app.innerHTML = `<a class="voltar" href="#/">← Todos os eventos</a>
+  const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
+  app.innerHTML = `<a class="voltar" href="#/campo/${e.campo_id}">← ${esc(e.campo_nome)}</a>
     <span class="chip">${esc(e.modalidade)}</span>
     <h1>${esc(e.titulo)}</h1>
-    <div class="meta"><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${e.campo_endereco ? ' · ' + esc(e.campo_endereco) : ''}<br>${dataBR(e.data_inicio)}</div>
-    <div class="caixa">
-      <div class="linha"><span class="preco">${brl(e.preco_centavos)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>
-      ${compra}
+    <div class="meta"><span><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span>
+      <span>Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}</span></div>
+    <div class="duas">
+      <div class="caixa"><div class="linha"><span class="preco">${brl(e.preco_centavos)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
+      <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
+        ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
+        ${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}</div>
     </div>
-    ${e.descricao ? `<div class="caixa"><h2>Sobre o jogo</h2><p class="regras">${esc(e.descricao)}</p></div>` : ''}
-    ${e.regras ? `<div class="caixa"><h2>Regras</h2><p class="regras">${esc(e.regras)}</p></div>` : ''}`;
+    ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
+  $('#ics')?.addEventListener('click', () => baixarIcs(e));
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
   $('#comprar')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -363,7 +461,7 @@ async function painelCampo(id) {
   if (!exigirLogin()) return;
   if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
   const c = await q(sb.from('campos').select('*').eq('id', id).single());
-  const eventos = await q(sb.from('eventos_publicos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
+  const eventos = await q(sb.from('eventos_vitrine').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
   let gerentesHtml = '';
   if (ehAdmin()) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
@@ -393,10 +491,19 @@ async function painelCampo(id) {
         <label>Nome<input id="c-nome" required value="${esc(c.nome)}"></label>
         <label>Endereço<input id="c-endereco" value="${esc(c.endereco || '')}"></label>
         <label>Cidade<input id="c-cidade" value="${esc(c.cidade || '')}"></label>
+        <label>Estado (UF)<select id="c-uf"><option value="">Selecione</option>${opcoes(UFS, c.uf)}</select></label>
+        <label>CEP<input id="c-cep" value="${esc(c.cep || '')}"></label>
+        <label>Latitude da entrada<input type="number" id="c-lat" step="0.000001" min="-90" max="90" value="${c.latitude ?? ''}" placeholder="Ex.: -18.912345"></label>
+        <label>Longitude da entrada<input type="number" id="c-lng" step="0.000001" min="-180" max="180" value="${c.longitude ?? ''}" placeholder="Ex.: -48.275432"></label>
+        <label>Modalidades (separe por vírgula)<input id="c-mods" value="${esc(c.modalidades || '')}" placeholder="CQB, MilSim, SAR"></label>
+        <label>Contato oficial<input id="c-contato" value="${esc(c.contato || '')}"></label>
         <label>Chave Pix para receber<input id="c-pix" value="${esc(c.pix_chave || '')}"></label>
         <label>Nome do favorecido do Pix<input id="c-fav" value="${esc(c.pix_favorecido || '')}"></label>
       </div>
       <label>Descrição<textarea id="c-desc">${esc(c.descricao || '')}</textarea></label>
+      <label>Estrutura (estacionamento, banheiros, alimentação, aluguel, área segura)<textarea id="c-estrutura">${esc(c.estrutura || '')}</textarea></label>
+      <label>Como chegar e ponto de encontro<textarea id="c-chegar">${esc(c.como_chegar || '')}</textarea></label>
+      <p class="vazio">Latitude e longitude são as do portão de entrada. No Google Maps, toque e segure no portão para ver os números. Sem elas, o site não mostra os botões de rota.</p>
       <label class="inline"><input type="checkbox" id="c-ativo"${c.ativo ? ' checked' : ''}> Mostrar este campo no site</label>
       ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
@@ -415,7 +522,7 @@ async function painelCampo(id) {
   $('#editar-campo').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null,
+      await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
         pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked } : {}) }).eq('id', id));
       aviso('Dados do campo salvos.'); rotear();
     } catch (e) { falha(e); }
@@ -502,13 +609,16 @@ async function painelEvento(id) {
       <form id="editar-evento"><div class="campos-form">
         <label>Título<input id="e-titulo" required value="${esc(e.titulo)}"></label>
         <label>Modalidade<select id="e-mod">${opcoes(MODALIDADES.includes(e.modalidade) ? MODALIDADES : [e.modalidade, ...MODALIDADES], e.modalidade)}</select></label>
-        <label>Data e hora<input type="datetime-local" id="e-data" required value="${paraInput(e.data_inicio)}"></label>
+        <label>Início<input type="datetime-local" id="e-data" required value="${paraInput(e.data_inicio)}"></label>
+        <label>Término (opcional)<input type="datetime-local" id="e-fim" value="${e.data_fim ? paraInput(e.data_fim) : ''}"></label>
         <label>Preço (R$)<input type="number" id="e-preco" min="0" step="0.01" required value="${(e.preco_centavos / 100).toFixed(2)}"></label>
         <label>Limite de vagas<input type="number" id="e-vagas" min="1" step="1" required value="${e.vagas}"></label>
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
       <label>Regras (FPS, equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
+      <label>Briefing da operação<textarea id="e-briefing">${esc(e.briefing || '')}</textarea></label>
+      <label>Checklist de equipamentos<textarea id="e-checklist">${esc(e.checklist || '')}</textarea></label>
       <button class="btn" type="submit">Salvar evento</button></form></div>`;
   }
   app.innerHTML = html;
@@ -551,7 +661,7 @@ async function painelEvento(id) {
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
         preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), status: $('#e-status').value,
-        descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null }).eq('id', id));
+        descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null }).eq('id', id));
       aviso('Evento salvo.'); rotear();
     } catch (err) { falha(err); }
   });

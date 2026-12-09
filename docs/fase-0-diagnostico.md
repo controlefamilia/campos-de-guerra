@@ -1,0 +1,64 @@
+# Campo de Batalha — Fase 0: diagnóstico e plano
+
+Data: 08/12/2026. Base: Blueprint e Prompt Mestre v1.0.
+
+## Stack encontrada
+
+- Frontend: site estático (HTML, CSS, JavaScript sem framework), três áreas: `/` (jogadores), `/equipe`, `/admin`.
+- Backend: Supabase (Postgres com regras de acesso por linha, autenticação, armazenamento privado, três funções de servidor).
+- Hospedagem: Netlify, publicada a partir do repositório `controlefamilia/campos-de-guerra` (branch `main`).
+- Migrações versionadas em `supabase/migrations/` (0001 a 0009). Todas são aditivas; nenhuma apaga dados.
+- Plano gratuito do Supabase e do Netlify: adequado a testes, não a operação nacional (ver Riscos).
+
+## Inventário por seção do Prompt Mestre
+
+Legenda: **Pronto** (implementado e testado), **Parcial**, **Ausente**, **Bloqueado** (depende de decisão ou credencial).
+
+| Seção | Situação | O que existe | O que falta |
+|---|---|---|---|
+| 02 Identidade | Pronto | Logo verde/caqui, paleta do documento, títulos condensados, tema escuro responsivo | Favicon com o símbolo (precisa de aprovação visual); revisão formal de contraste AA |
+| 03 Multi-campo e comercial | Parcial | Vários campos, cada um com equipe e financeiro próprios; Admin Master global | Organização/tenant acima do campo; planos SaaS, assinatura, taxa de serviço; país, moeda e fuso por campo |
+| 04 Usuários e permissões | Parcial | Papéis (cliente, gerente, admin), gerente restrito aos campos liberados, permissões de portaria e de financeiro por pessoa, histórico de ações, checagem no banco | Catálogo de permissões por módulo e ação com caixas de seleção; negar por padrão para gerente; MFA; proteção do último admin; revogação de sessões |
+| 05 Portal público | Parcial | Home com busca por texto, UF, modalidade, data, preço e vagas; eventos passados saem da vitrine | Mapa em lista; ranking e equipes na home; SEO por página (o site usa rotas por `#`), sitemap; diretório de jogadores |
+| 06 Página do campo | Parcial | Página própria, descrição, estrutura, contato, endereço, rota Google Maps/Waze pela entrada cadastrada, calendário mensal, próximos eventos e arquivo | Logo, banner, galeria e vídeos; avaliações verificadas; favoritos; regras versionadas |
+| 07 Evento, inscrição e tickets | Parcial | Página do evento, briefing, regras, checklist, reserva com prazo, limite por pessoa, vagas sem estouro, QR único, .ics, aceite de termo | Banner; lotes; inscrição em grupo e tickets nominativos; lista de espera; transferência; pagamento por provedor com webhook; estorno |
+| 08 Operação e portaria | Parcial | Leitura de QR pela câmera, código manual, entrada única, confirmação de dinheiro por pessoa autorizada, colaboradores por evento, caixa da portaria | Check-out, busca por nome, cadastro presencial, equipamentos e estoque, ocorrências, procedimento para falha de rede |
+| 09 Financeiro em três níveis | Pronto (núcleo) | Geral, por campo e por evento sobre a mesma base; recebido, pendente e previsto; recorrências; comprovantes; categorias; filtros; gráficos; CSV; permissões; histórico | Fornecedores; conciliação e fechamento; estornos por ajuste em vez de exclusão; PDF; receita da plataforma separada |
+| 10 Central do Operador e perfil | Ausente | Conta com ingressos | Nickname, skin, perfil público com privacidade, busca, comparação |
+| 11 Equipes e squads | Ausente | — | Tudo |
+| 12 Ciclo do evento e resultados | Parcial | Estados do evento e do ingresso; presença pelo check-in | Súmula, validação, publicação, contestação, retificação |
+| 13 K/D, AAR e comparação | Ausente | — | Tudo |
+| 14 XP, patentes e conquistas | Ausente | — | Tudo |
+| 15 Ranking e temporadas | Ausente | — | Tudo |
+| 16 Fidelidade e patrocinadores | Ausente | — | Tudo. Roleta e sorteios nascem bloqueados até parecer jurídico |
+| 17 Comunidade e notificações | Ausente | — | Tudo. Envio de e-mail depende de serviço contratado |
+| 18 Segurança e LGPD | Parcial | Regras de acesso no banco, arquivos privados com links temporários, limite de tentativas na recuperação de senha, páginas legais, aceite registrado | MFA, limite de requisições geral, backups testados, exportação e exclusão de dados do titular |
+
+## Plano de execução
+
+1. **Fase 1 — Fundação** (em andamento). Entregue: busca na home, página do campo com mapa e calendário, detalhes do evento, identidade do documento. Próximo: central de permissões com caixas de seleção e negar por padrão; organização acima do campo; mídia (banner e galeria).
+2. **Fase 2 — Produto vendável.** Lotes, tickets nominativos e em grupo, lista de espera, estorno, portaria completa, fechamento financeiro. Pagamento automático depende da escolha do provedor.
+3. **Fase 3 — Jogador.** Central do Operador, nickname e skin, perfil público com privacidade, equipes, squads e convites.
+4. **Fase 4 — Resultados.** Súmula, validação, publicação, AAR, K/D e comparação.
+5. **Fase 5 — Jogo digital.** XP, patentes, conquistas, temporadas e ranking nacional.
+6. **Fase 6 — Crescimento.** Fidelidade, patrocinadores, notificações. Sorteios bloqueados.
+7. **Fase 7 — Escala.** Revisão de segurança, desempenho, PWA, preparação internacional.
+
+Cada fase só é dada como concluída com os testes de aceite do item 19 do Prompt Mestre executados.
+
+## Decisões que bloqueiam
+
+- **Provedor de pagamento** (Pix automático, cartão, repasse ao campo com split): sem ele, o pagamento segue por confirmação manual.
+- **Serviço de e-mail**: sem ele, não há confirmação de e-mail nem notificações por e-mail.
+- **Planos pagos** de banco e hospedagem antes de operar com campos reais (o gratuito pausa por inatividade e tem limites baixos).
+- **Dados da empresa** (razão social, CNPJ, contato) para as páginas legais, e revisão jurídica dos termos.
+- **Modelo comercial**: valores de assinatura e taxa por ingresso.
+- **Parecer jurídico** para qualquer promoção com sorteio.
+- **Método de apuração** de eliminações por campo, antes do ranking oficial.
+
+## Riscos
+
+- O site usa rotas por `#`, que buscadores não indexam por página. SEO real por campo e evento exige mudar a forma de servir as páginas; é uma mudança de arquitetura a decidir antes da Fase 3.
+- O cadastro não verifica e-mail (decisão tomada para funcionar sem serviço de envio).
+- A recuperação de senha por e-mail, telefone e data de nascimento é mais fraca que um código enviado ao usuário.
+- Repositório público: o código é visível; não há segredos nele.
