@@ -372,3 +372,60 @@ async function pontosAdmin() {
   $('#pa-form')?.addEventListener('submit', async (ev) => { ev.preventDefault();
     try { const n = await q(sb.rpc('pontos_apurar_evento', { p_evento: $('#pa-ev').value })); aviso(n ? `${n} lançamentos novos.` : 'Nada novo: os pontos deste evento já estavam creditados.'); pontosAdmin(); } catch (e) { falha(e); } });
 }
+
+/* ---------------- Backup em zip (Admin Master) ---------------- */
+
+async function backupPagina() {
+  if (!ehAdmin()) return negado('Apenas o Admin Master baixa o backup.');
+  const ultimos = await q(sb.from('auditoria').select('quando').eq('acao', 'baixou o backup').order('quando', { ascending: false }).limit(1)).catch(() => []);
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Backup</h1>
+    <div class="caixa"><h2>Baixar cópia completa</h2>
+      <p>O arquivo .zip é montado neste navegador e vai direto para o seu computador. Leva os dados de todas as tabelas, a lista de fotos e comprovantes guardados e as alterações do banco para recriar a estrutura.</p>
+      ${ultimos?.[0] ? `<p class="vazio">Último backup baixado em ${dataBR(ultimos[0].quando)}.</p>` : ''}
+      <button class="btn" type="button" id="bk-baixar">Baixar backup (.zip)</button>
+      <p id="bk-status" aria-live="polite"></p></div>`;
+  $('#bk-baixar').addEventListener('click', async (ev) => {
+    const botao = ev.target, status = $('#bk-status');
+    botao.disabled = true;
+    try {
+      if (!window.JSZip) await carregarScript(RAIZ + 'vendor/jszip.min.js?v=1');
+      const zip = new JSZip(), agora = new Date();
+      status.textContent = 'Lendo a lista de tabelas…';
+      const tabelas = await q(sb.rpc('backup_tabelas'));
+      const contagem = {};
+      for (const [n, t] of tabelas.entries()) {
+        status.textContent = `Copiando dados: ${n + 1} de ${tabelas.length} (${t})…`;
+        const linhas = await q(sb.rpc('backup_tabela', { p_tabela: t }));
+        contagem[t] = linhas.length;
+        zip.file(`dados/${t}.json`, JSON.stringify(linhas, null, 1));
+      }
+      status.textContent = 'Copiando a lista de arquivos e a estrutura do banco…';
+      const arquivos = await q(sb.rpc('backup_arquivos'));
+      const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      zip.file('arquivos-guardados.csv', '﻿' + [['Pasta', 'Caminho', 'Bytes', 'Criado em'], ...arquivos.map((a) => [a.bucket, a.caminho, a.bytes, a.criado_em])].map((l) => l.map(cel).join(';')).join('\r\n'));
+      const migracoes = await q(sb.rpc('backup_migracoes'));
+      migracoes.forEach((m, i) => zip.file(`estrutura-do-banco/${String(i + 1).padStart(3, '0')}_${m.versao}_${m.nome}.sql`, m.sql + '\n'));
+      const total = Object.values(contagem).reduce((s, n) => s + n, 0);
+      zip.file('resumo.json', JSON.stringify({ gerado_em: agora.toISOString(), gerado_por: user.email, tabelas: tabelas.length, linhas: total, arquivos_guardados: arquivos.length, alteracoes_do_banco: migracoes.length, linhas_por_tabela: contagem }, null, 2));
+      zip.file('LEIA-ME.txt', [
+        'Backup do Campo de Batalha',
+        'Gerado em: ' + agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
+        '',
+        'dados/                  uma tabela por arquivo, em JSON (todas as linhas)',
+        'estrutura-do-banco/     alterações do banco, na ordem em que foram aplicadas',
+        'arquivos-guardados.csv  lista de fotos e comprovantes guardados (os arquivos em si não vão no zip)',
+        'resumo.json             contagem de linhas por tabela',
+        '',
+        'As senhas de acesso não fazem parte deste backup.',
+        'Guarde este arquivo em local seguro: ele contém dados pessoais de jogadores e o financeiro dos campos.',
+      ].join('\r\n'));
+      status.textContent = 'Compactando…';
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      const dia = agora.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 16).replace(' ', '_').replace(':', 'h');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `campo-de-batalha-backup-${dia}.zip`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      status.textContent = `Backup pronto: ${tabelas.length} tabelas, ${total} linhas, ${(blob.size / 1024).toFixed(0)} KB.`;
+    } catch (err) { status.textContent = ''; falha(err); }
+    botao.disabled = false;
+  });
+}
