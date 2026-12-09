@@ -79,7 +79,7 @@ async function carregarSessao() {
   renderNav();
 }
 
-function renderNav() {
+function renderNavAntigo() {
   const h = location.hash || '#/';
   const link = (href, txt) => `<a href="${href}"${h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
   // Quem é da equipe ou Admin Master também é jogador: alterna entre as áreas sem trocar de login
@@ -151,25 +151,16 @@ function blocoMapa(c) {
   return `<p class="vazio">O ponto exato da entrada ainda não foi cadastrado pelo campo.</p>${c.endereco ? `<div class="acoes"><a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}">Buscar o endereço no Google Maps</a></div>` : ''}`;
 }
 
-async function home() {
+async function eventosPagina() {
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
     q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
   ]);
-  const favs = user ? (await q(sb.from('favoritos').select('campo_id').eq('user_id', user.id))).map((f) => f.campo_id) : [];
-  const favoritos = listaCampos.filter((c) => favs.includes(c.id));
   const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
   const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
-    <section class="hero">
-      <img src="${RAIZ}assets/logo.png?v=2" alt="Campo de Batalha" width="512" height="520">
-      <div class="hero-texto">
-        <h1>A plataforma do <em>airsoft</em> brasileiro</h1>
-        <p class="sub">Encontre campos, garanta sua vaga nos eventos e entre com o QR Code na portaria.</p>
-        <div class="acoes"><a class="btn" href="#busca-eventos" id="cta-eventos">Explorar eventos</a><a class="btn sec" href="#/campos">Conhecer campos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar perfil</a>'}</div>
-      </div>
-    </section>
+    <h1>Eventos</h1><p class="sub">Todos os eventos abertos nos campos da plataforma.</p>
     <div class="caixa" id="busca-eventos"><h2>Buscar eventos</h2>
       <div class="campos-form">
         <label>Campo, evento ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
@@ -181,10 +172,7 @@ async function home() {
       <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
     </div>
     <div class="linha"><h2>Próximos eventos</h2><span class="vazio" id="b-total"></span></div>
-    <div id="b-resultado"></div>
-    ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="grade">${favoritos.map(cartaoCampo).join('')}</div>` : ''}
-    <div class="linha"><h2>Campos</h2><a class="btn sec mini" href="#/campos">Ver todos</a></div>
-    ${listaCampos.length ? `<div class="grade">${listaCampos.slice(0, 6).map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado ainda.</p>'}`;
+    <div id="b-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
     const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked;
@@ -196,16 +184,17 @@ async function home() {
   };
   ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas'].forEach((s) => $(s).addEventListener('input', filtrar));
   $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; filtrar(); });
-  $('#cta-eventos').addEventListener('click', (ev) => { ev.preventDefault(); $('#busca-eventos').scrollIntoView({ behavior: 'smooth' }); $('#b-texto').focus({ preventScroll: true }); });
   filtrar();
-  faixaParceiros('home').catch(() => {});
 }
 
 async function campos() {
   const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
   const ufs = [...new Set(lista.map((c) => c.uf).filter(Boolean))].sort();
-  app.innerHTML = `<h1>Campos</h1>
-    <div class="campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
+  const favs = user ? (await q(sb.from('favoritos').select('campo_id').eq('user_id', user.id))).map((f) => f.campo_id) : [];
+  const favoritos = lista.filter((c) => favs.includes(c.id));
+  app.innerHTML = `<h1>Campos</h1><p class="sub">Todos os campos da plataforma. Busque pelo nome ou pela cidade.</p>
+    ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
+    <div class="caixa campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
     <div id="bc-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
@@ -1161,7 +1150,7 @@ async function equipeDoCampo(campoId, minhas) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],

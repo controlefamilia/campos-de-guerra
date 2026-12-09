@@ -1,0 +1,145 @@
+/* Navegação: barra superior enxuta, menu lateral com ícones e subitens, e a página inicial de apresentação. */
+
+const ICONES = {
+  inicio: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+  evento: '<rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.5v4M16 3.5v4"/>',
+  campo: '<path d="M12 21s6.5-5.6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.4 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  ingresso: '<path d="M4 8.5V6h16v2.5a2.5 2.5 0 0 0 0 5V18H4v-4.5a2.5 2.5 0 0 0 0-5z"/><path d="M14 6v12" stroke-dasharray="2 2.2"/>',
+  operador: '<circle cx="12" cy="8.5" r="3.6"/><path d="M4.5 20c.8-3.8 3.8-5.6 7.5-5.6s6.700 1.800 7.500 5.600"/>',
+  comunidade: '<circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.3"/><path d="M3 19c.6-3 2.900-4.600 6-4.600s5.400 1.600 6 4.600M15.500 14.600c2.600 0 4.600 1.300 5.200 3.900"/>',
+  hall: '<path d="M7.500 4.500h9v5a4.500 4.500 0 0 1-9 0z"/><path d="M7.500 6.500H4.500c0 3 1.300 4.300 3.300 4.600M16.500 6.500h3c0 3-1.300 4.300-3.300 4.600M12 14v3.500M8.500 20h7M9.500 17.500h5"/>',
+  unidade: '<path d="M12 3.500 19 6v5.500c0 4.300-2.900 7.400-7 9-4.100-1.600-7-4.700-7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>',
+  beneficio: '<rect x="4" y="10" width="16" height="10" rx="1.500"/><path d="M3 7h18v3H3zM12 7v13M12 7c-1.500-3.500-5.500-3-5 0M12 7c1.500-3.500 5.500-3 5 0"/>',
+  painel: '<rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="3.500" y="13.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/>',
+  usuarios: '<circle cx="12" cy="8" r="3.400"/><path d="M5 20c.7-3.600 3.500-5.400 7-5.400s6.300 1.800 7 5.400"/><path d="M18.500 4.500v4M16.500 6.500h4"/>',
+  financeiro: '<circle cx="12" cy="12" r="8.500"/><path d="M14.800 9.300c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.800.8-2.800 2.100 0 3 5.800 1.300 5.800 4.300 0 1.300-1.300 2.100-3 2.100-1.400 0-2.600-.6-3-1.700M12 6v1.800M12 16.300V18"/>',
+  moderacao: '<path d="M5.500 21V4.500M5.500 5h11l-2 3.500 2 3.500h-11"/>',
+  gamificacao: '<path d="m12 3.800 2.500 5.200 5.700.8-4.100 4 1 5.700L12 16.800 6.900 19.500l1-5.700-4.100-4 5.700-.8z"/>',
+  comercial: '<path d="M4 9.500 5.500 4.500h13L20 9.500M4 9.500a2.700 2.700 0 0 0 5.300 0 2.700 2.700 0 0 0 5.400 0 2.700 2.700 0 0 0 5.300 0M5.500 12v7.500h13V12M10 19.500v-4h4v4"/>',
+  metricas: '<path d="M4 20V4M4 20h16.500"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  historico: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+  seguranca: '<rect x="5" y="10.500" width="14" height="9.500" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>',
+  org: '<rect x="4.500" y="3.500" width="10" height="17"/><path d="M14.500 9.500h5v11h-5M7.500 7h1.500M10.500 7H12M7.500 10.500h1.500M10.500 10.500H12M7.500 14h1.500M10.500 14H12"/>',
+  menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
+  seta: '<path d="m9 6 6 6-6 6"/>',
+};
+const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ''}</svg>`;
+
+let abaLateral = null;
+const abertosLateral = new Set();
+
+// Endereço de uma tela em outra área (jogador, equipe, admin) a partir da área atual
+function elo(area, hash) {
+  if (area === AREA) return hash;
+  const raiz = AREA === 'site' ? '' : '../';
+  return raiz + (area === 'site' ? '' : area + '/') + hash;
+}
+
+function menusLaterais() {
+  const menus = [{ id: 'site', rot: 'Jogador', itens: [
+    { ic: 'inicio', rot: 'Início', href: '#/' },
+    { ic: 'evento', rot: 'Eventos', href: '#/eventos' },
+    { ic: 'campo', rot: 'Campos', href: '#/campos' },
+    ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
+      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios', href: '#/beneficios' }, { rot: 'Minha unidade e convites', href: '#/unidades' }] }] : []),
+    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Unidades', href: '#/unidades' }] },
+  ] }];
+  if (!user) return menus;
+  const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
+  if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
+    { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
+    { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
+  ] });
+  if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
+    { ic: 'painel', rot: 'Painel e campos', href: '#/' },
+    { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
+    { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
+    { ic: 'financeiro', rot: 'Financeiro geral', href: '#/painel/financeiro' },
+    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }] },
+    { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }] },
+    { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
+    { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
+  ] });
+  return menus;
+}
+
+function renderLateral() {
+  if (!$('#lateral')) {
+    document.body.insertAdjacentHTML('afterbegin', '<aside id="lateral" aria-label="Menu"></aside><div id="lateral-fundo"></div>');
+    $('.topo').insertAdjacentHTML('afterbegin', `<button type="button" id="abrir-menu" aria-label="Abrir ou fechar o menu" aria-controls="lateral">${ic('menu')}</button>`);
+    const largo = () => window.matchMedia('(min-width: 960px)').matches;
+    $('#abrir-menu').addEventListener('click', () => document.body.classList.toggle(largo() ? 'menu-fechado' : 'menu-aberto'));
+    $('#lateral-fundo').addEventListener('click', () => document.body.classList.remove('menu-aberto'));
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') document.body.classList.remove('menu-aberto'); });
+  }
+  const menus = menusLaterais();
+  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = menus.some((m) => m.id === AREA) ? AREA : 'site';
+  const atual = menus.find((m) => m.id === abaLateral);
+  const h = location.hash || '#/';
+  const ativo = (href) => atual.id === AREA && (h === href || (href !== '#/' && h.startsWith(href + '/')));
+  const item = (i, n) => {
+    if (!i.sub) return `<a class="lt-item${ativo(i.href) ? ' ativo' : ''}" href="${elo(atual.id, i.href)}"${ativo(i.href) ? ' aria-current="page"' : ''}>${ic(i.ic)}<span>${i.rot}</span></a>`;
+    const chave = atual.id + n, aberto = abertosLateral.has(chave) || i.sub.some((s) => ativo(s.href));
+    return `<button type="button" class="lt-item lt-grupo${aberto ? ' aberto' : ''}" data-grupo="${chave}" aria-expanded="${aberto}">${ic(i.ic)}<span>${i.rot}</span>${ic('seta')}</button>
+      <div class="lt-sub"${aberto ? '' : ' hidden'}>${i.sub.map((s) => `<a class="${ativo(s.href) ? 'ativo' : ''}" href="${elo(atual.id, s.href)}"${ativo(s.href) ? ' aria-current="page"' : ''}>${s.rot}</a>`).join('')}</div>`;
+  };
+  $('#lateral').innerHTML = `${menus.length > 1 ? `<div class="lt-abas" role="tablist">${menus.map((m) => `<button type="button" role="tab" aria-selected="${m.id === abaLateral}" class="${m.id === abaLateral ? 'ativa' : ''}" data-aba="${m.id}">${m.rot}</button>`).join('')}</div>` : ''}
+    <nav>${atual.itens.map(item).join('')}</nav>
+    ${user ? `<p class="lt-quem">${esc((perfil?.nome || user.email || '').trim())}</p>` : '<a class="btn" href="' + elo('site', '#/cadastro') + '">Criar perfil</a>'}`;
+  $$('[data-aba]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { abaLateral = b.dataset.aba; renderLateral(); }));
+  $$('[data-grupo]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { if (abertosLateral.has(b.dataset.grupo)) abertosLateral.delete(b.dataset.grupo); else abertosLateral.add(b.dataset.grupo); const sub = b.nextElementSibling; const abrir = sub.hidden; sub.hidden = !abrir; b.classList.toggle('aberto', abrir); b.setAttribute('aria-expanded', abrir); }));
+  $$('#lateral a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('menu-aberto')));
+}
+
+// Barra superior: só o essencial. O resto fica no menu lateral.
+function renderNav() {
+  const h = location.hash || '#/';
+  const link = (href, txt) => `<a href="${href}"${AREA === 'site' && h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
+  let html = '';
+  if (!user) html = AREA === 'site' ? link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn mini" href="#/entrar">Login</a>' : `<a href="../">Ver site</a>`;
+  else html = link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
+  $('#nav').innerHTML = html;
+  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+  if (user && AREA === 'site') contarAvisos().catch(() => {});
+  document.body.classList.toggle('sem-lateral', AREA !== 'site' && !user);
+  if (AREA === 'site' || user) renderLateral();
+}
+
+/* ---------------- Página inicial: o que é o Campo de Batalha ---------------- */
+
+async function inicio() {
+  await carregarPrecos();
+  const [eventos, listaCampos] = await Promise.all([
+    q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
+    q(sb.from('campos').select('id, nome, banner_path').eq('ativo', true).order('nome')),
+  ]);
+  const fotoCampo = listaCampos.find((c) => c.banner_path)?.banner_path, fotoEvento = eventos.find((e) => e.banner_path || e.campo_banner_path);
+  const capa = (p) => (p ? ` style="background-image:linear-gradient(180deg, rgba(16,18,15,.25), rgba(16,18,15,.92)), url('${esc(urlMidia(p))}')"` : '');
+  const recurso = (icone, titulo, texto) => `<div class="recurso">${ic(icone)}<h3>${titulo}</h3><p>${texto}</p></div>`;
+  app.innerHTML = `
+    <section class="hero">
+      <img src="${RAIZ}assets/logo.png?v=2" alt="Campo de Batalha" width="512" height="520">
+      <div class="hero-texto">
+        <h1>A plataforma do <em>airsoft</em> brasileiro</h1>
+        <p class="sub">Um lugar só para achar campos, garantir a vaga nos eventos, entrar com QR Code e acompanhar a sua carreira de operador.</p>
+        <div class="acoes"><a class="btn" href="#/eventos">Ver eventos</a><a class="btn sec" href="#/campos">Conhecer campos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar perfil</a>'}</div>
+      </div>
+    </section>
+    <div class="duas">
+      <a class="banner-acao" href="#/campos"${capa(fotoCampo)}><span class="chip">Página 2</span><h2>Campos</h2><p>${listaCampos.length} ${listaCampos.length === 1 ? 'campo cadastrado' : 'campos cadastrados'}. Veja estrutura, como chegar, calendário e avaliações de quem jogou.</p><span class="btn">Explorar campos</span></a>
+      <a class="banner-acao" href="#/eventos"${capa(fotoEvento ? (fotoEvento.banner_path || fotoEvento.campo_banner_path) : null)}><span class="chip">Página 3</span><h2>Eventos</h2><p>Busque por cidade, modalidade, data e preço, e reserve a sua vaga em poucos toques.</p><span class="btn">Ver agenda de eventos</span></a>
+    </div>
+    <h2>O que o jogador encontra aqui</h2>
+    <div class="grade recursos">
+      ${recurso('ingresso', 'Ingresso no celular', 'Reserve sozinho ou com o grupo, pague por Pix ou em dinheiro e entre com o QR Code na portaria. Se lotar, a lista de espera chama você quando abrir vaga.')}
+      ${recurso('operador', 'Central do Operador', 'Seu nickname, sua skin e seu histórico de jogos. O perfil nasce privado e só fica público se você quiser.')}
+      ${recurso('unidade', 'Unidades e squads', 'Monte a sua equipe, organize os squads, convide por nickname ou link e acompanhe os eventos do time.')}
+      ${recurso('evento', 'Resultados oficiais', 'Depois do jogo, o campo publica a súmula e você recebe o relatório pós-operação com o seu desempenho.')}
+      ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas. O Hall dos Operadores mostra os rankings por temporada.')}
+      ${recurso('beneficio', 'Benefícios', 'Campanhas de fidelidade com benefício garantido para quem cumpre a meta de presenças. Sem sorteio.')}
+    </div>
+    ${eventos.length ? `<div class="linha"><h2>Próximos eventos</h2><a class="btn sec mini" href="#/eventos">Ver todos</a></div><div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : ''}
+    <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Campo de Batalha também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
+      <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>`;
+  faixaParceiros('home').catch(() => {});
+}

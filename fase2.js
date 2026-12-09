@@ -175,7 +175,7 @@ async function ingressos() {
           <div class="acoes">${editavel ? `<button class="btn sec mini" type="button" data-renomear="${i.id}" data-nome="${esc(i.participante_nome || '')}" data-tel="${esc(i.participante_telefone || '')}">Trocar participante</button>` : ''}
           ${i.status === 'aguardando_pagamento' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar reserva</button>` : ''}</div>
         </div></div>`;
-    }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/">Ver eventos</a>')}`;
+    }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver eventos</a>')}`;
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
   $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Chave Pix copiada.'); } catch { aviso('Não foi possível copiar. Selecione a chave e copie manualmente.', true); }

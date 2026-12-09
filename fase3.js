@@ -64,7 +64,7 @@ async function operador() {
     <div class="duas">
       <div class="caixa"><h2>Próxima missão</h2>${missao ? `<h3>${esc(missao.titulo)}</h3><div class="meta"><span>${esc(missao.campo?.nome || '')}</span><span>${dataBR(missao.data_inicio)}</span></div>
         <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="#/evento/${missao.id}">Ver evento</a></div>
-        ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para eventos futuros.</p>` : ''}` : '<p class="vazio">Nenhum evento marcado.</p><a class="btn" href="#/">Explorar eventos</a>'}</div>
+        ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para eventos futuros.</p>` : ''}` : '<p class="vazio">Nenhum evento marcado.</p><a class="btn" href="#/eventos">Explorar eventos</a>'}</div>
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
