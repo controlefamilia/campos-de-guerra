@@ -451,7 +451,7 @@ async function leitor(id) {
         $('#res-saida').addEventListener('click', async () => { await saida(r.ingresso_id, !r.checkout_em); ultimo = ''; painelRes.innerHTML = '<p class="vazio">Aguardando leitura…</p>'; painelRes.className = 'resultado'; });
       } else if (r.resultado === 'aguardando_pagamento') {
         mostrar('pendente', 'Pagamento pendente', [quem, comprador, `${pagto(r.forma_pagamento)} · ${brl(r.valor_centavos)}`],
-          receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao gerente para confirmar o pagamento.</p>');
+          receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao Comando para confirmar o pagamento.</p>');
         $('#receber')?.addEventListener('click', async () => {
           try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })); ultimo = ''; await validar(codigo); } catch (err) { falha(err); }
         });
@@ -469,7 +469,7 @@ async function leitor(id) {
     $('#pt-lista').innerHTML = lista.length ? lista.map((t) => {
       let acoes = '';
       if (t.status === 'pago') acoes = `<button class="btn mini" type="button" data-pt-entrar="${t.codigo}">Registrar entrada</button>`;
-      else if (t.status === 'aguardando_pagamento') acoes = receber ? `<button class="btn mini" type="button" data-pt-receber="${t.id}" data-codigo="${t.codigo}">Recebi ${brl(t.valor_centavos)} e liberar</button>` : '<span class="vazio">Pagamento pendente: chame o gerente</span>';
+      else if (t.status === 'aguardando_pagamento') acoes = receber ? `<button class="btn mini" type="button" data-pt-receber="${t.id}" data-codigo="${t.codigo}">Recebi ${brl(t.valor_centavos)} e liberar</button>` : '<span class="vazio">Pagamento pendente: chame o Comando</span>';
       else if (t.status === 'utilizado') acoes = `<button class="btn sec mini" type="button" data-pt-saida="${t.id}" data-saiu="${t.checkout_em ? '0' : '1'}">${t.checkout_em ? 'Registrar retorno' : 'Registrar saída'}</button>`;
       return `<div class="item-linha"><div><b>${esc(t.participante || '')}</b> ${t.expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(t.status)}${t.checkout_em ? ' <span class="chip cinza">Saiu</span>' : ''}
         <p class="vazio">${t.comprador && t.comprador !== t.participante ? 'Comprado por ' + esc(t.comprador) + ' · ' : ''}${esc(t.telefone || 'sem telefone')} · ${pagto(t.forma)} ${brl(t.valor_centavos)}${t.checkin_em ? ' · entrou ' + dataBR(t.checkin_em) : ''}</p></div>

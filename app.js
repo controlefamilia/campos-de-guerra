@@ -10,7 +10,7 @@ const STATUS_INGRESSO = {
   aguardando_pagamento: ['Aguardando pagamento', 'alerta'], pago: ['Pago', 'ok'],
   utilizado: ['Utilizado', 'cinza'], cancelado: ['Cancelado', 'vermelho'],
 };
-const PAPEIS = { cliente: 'Cliente', gerente: 'Gerente', admin: 'Admin Master' };
+const PAPEIS = { cliente: 'Cliente', gerente: 'Comando', admin: 'Admin Master' };
 const CATEGORIAS = {
   despesa: ['Aluguel do campo', 'Água e luz', 'Manutenção', 'Equipe e staff', 'Marketing', 'Impostos e taxas', 'Equipamentos', 'Outras despesas'],
   receita: ['Patrocínio', 'Aluguel de equipamento', 'Venda de BBs e cantina', 'Outras receitas'],
@@ -104,7 +104,7 @@ function renderNavAntigo() {
 const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {
   app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
-    <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para gerentes e colaboradores.'}</p>
+    <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para Comandos e colaboradores.'}</p>
     ${AREA === 'equipe' && ehAdmin() ? '<a class="btn" href="../admin/">Ir para a área do Admin Master</a>' : ''}
     <a class="btn sec" href="../">Ir para o site</a></div>`;
 }
@@ -338,7 +338,7 @@ async function senha() {
 
 async function painel() {
   if (!exigirLogin()) return;
-  let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Comando' : 'Operação do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Eventos, portaria, resultados e financeiro do seu campo.');
+  let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Eventos, portaria, resultados e financeiro do seu campo.');
   if (ehAdmin()) {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
@@ -352,6 +352,19 @@ async function painel() {
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
       <form id="novo-campo" class="campos-form"><label>Nome do campo<input id="nc-nome" required></label><button class="btn" type="submit">Cadastrar campo</button></form></div>` : ''}`;
+  }
+  if (ehAdmin()) {
+    // Comandos cadastrados: quem tem o papel e em quais campos atua
+    const [cmds, vinc] = await Promise.all([
+      q(sb.from('profiles').select('id, nome, email, telefone').eq('papel', 'gerente').order('nome')),
+      q(sb.from('campo_gerentes').select('user_id, campo:campos(id, nome)')),
+    ]);
+    html += `<div class="caixa"><div class="linha"><h2>Comandos cadastrados</h2><span class="vazio">${cmds.length} ${cmds.length === 1 ? 'conta' : 'contas'}</span></div>
+      ${cmds.length ? `<div class="tabela-box"><table><thead><tr><th>Comando</th><th>Contato</th><th>Campos</th><th></th></tr></thead><tbody>${cmds.map((g) => {
+        const campos = vinc.filter((v) => v.user_id === g.id && v.campo);
+        return `<tr><td><b>${esc(g.nome || 'Sem nome')}</b></td><td>${esc(g.email || '')}${g.telefone ? '<br><span class="vazio">' + esc(g.telefone) + '</span>' : ''}</td>
+          <td>${campos.length ? campos.map((v) => `<a href="#/painel/campo/${v.campo.id}">${esc(v.campo.nome)}</a>`).join(', ') : '<span class="chip alerta">Sem campo</span>'}</td>
+          <td><a class="btn sec mini" href="#/painel/usuario/${g.id}">Abrir ficha</a></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum Comando cadastrado ainda. Crie em Usuários e papéis.</p>'}</div>`;
   }
   const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
   const visiveis = escalas.filter((x) => x.evento);
@@ -388,14 +401,14 @@ async function painelCampo(id) {
   let gerentesHtml = '<div class="caixa" data-perm="equipe.gerenciar"><h2>Equipe e permissões</h2><div id="equipe-campo"></div></div>';
   if (false) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
-    gerentesHtml = `<div class="caixa"><h2>Gerentes deste campo</h2>
+    gerentesHtml = `<div class="caixa"><h2>Comandos deste campo</h2>
       ${gs.length ? `<div class="tabela-box"><table><tbody>${gs.map((g) => `<tr><td>${esc(g.user?.nome || '')}</td><td>${esc(g.user?.email || '')}</td>
-        <td><button class="btn sec mini" type="button" data-rm-gerente="${g.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum gerente neste campo.</p>'}
-      <form id="add-gerente" class="campos-form"><label>E-mail do gerente (já cadastrado no site)<input type="email" id="ag-email" required></label><button class="btn" type="submit">Liberar campo para este gerente</button></form></div>`;
+        <td><button class="btn sec mini" type="button" data-rm-gerente="${g.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum Comando neste campo.</p>'}
+      <form id="add-gerente" class="campos-form"><label>E-mail do Comando (já cadastrado no site)<input type="email" id="ag-email" required></label><button class="btn" type="submit">Liberar campo para este Comando</button></form></div>`;
   }
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${esc(c.nome)}</h1>
     ${c.aprovado ? '' : '<p><span class="chip alerta">Aguardando aprovação do Admin Master</span> O campo e os eventos dele só aparecem no site depois da aprovação.</p>'}
-    ${perms.includes('financeiro.ver') || perms.includes('financeiro.editar') ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : !ehAdmin() ? '' : '<p class="vazio">O financeiro deste campo é controlado pelo gerente e não foi compartilhado com a plataforma.</p>'}
+    ${perms.includes('financeiro.ver') || perms.includes('financeiro.editar') ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : !ehAdmin() ? '' : '<p class="vazio">O financeiro deste campo é controlado pelo Comando e não foi compartilhado com a plataforma.</p>'}
     <div class="caixa"><h2>Eventos</h2>
       ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Evento</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
         ${eventos.map((e) => `<tr><td><a href="#/painel/evento/${e.id}">${esc(e.titulo)}</a></td><td>${dataBR(e.data_inicio)}</td>
@@ -470,7 +483,7 @@ async function painelCampo(id) {
     } catch (e) { falha(e); }
   });
   $$('[data-rm-gerente]').forEach((b) => b.addEventListener('click', async () => {
-    try { await q(sb.from('campo_gerentes').delete().eq('campo_id', id).eq('user_id', b.dataset.rmGerente)); aviso('Gerente removido deste campo.'); rotear(); } catch (e) { falha(e); }
+    try { await q(sb.from('campo_gerentes').delete().eq('campo_id', id).eq('user_id', b.dataset.rmGerente)); aviso('Comando removido deste campo.'); rotear(); } catch (e) { falha(e); }
   }));
 }
 
@@ -770,7 +783,7 @@ function termosDeUso() {
   paginaLegal('Termos de uso', 'Regras para usar a plataforma Campo de Batalha.', [
     secao('O que é a plataforma', [
       'O Campo de Batalha divulga eventos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
-      'Cada evento é organizado pelo gerente do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
+      'Cada evento é organizado pelo Comando do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
     ]),
     secao('Conta', [
       'O cadastro exige nome, telefone e e-mail verdadeiros. A senha é pessoal: não compartilhe.',
@@ -871,7 +884,7 @@ async function historico() {
     q(sb.from('auditoria').select('*').order('quando', { ascending: false }).limit(200)),
     q(sb.from('profiles').select('id, nome')),
   ]);
-  const TABELAS = { profiles: 'Usuário', campos: 'Campo', eventos: 'Evento', ingressos: 'Ingresso', lancamentos: 'Financeiro', campo_gerentes: 'Gerente de campo', evento_colaboradores: 'Colaborador' };
+  const TABELAS = { profiles: 'Usuário', campos: 'Campo', eventos: 'Evento', ingressos: 'Ingresso', lancamentos: 'Financeiro', campo_gerentes: 'Comando do campo', evento_colaboradores: 'Colaborador' };
   const resumo = (l) => {
     let txt;
     if (l.acao === 'alterou') txt = Object.keys(l.depois || {}).map((k) => `${k}: ${JSON.stringify(l.antes?.[k])} → ${JSON.stringify(l.depois[k])}`).join('; ');
@@ -1123,9 +1136,9 @@ async function equipeDoCampo(campoId, minhas) {
   linhas.forEach((l) => { const p = pessoas.get(l.user_id) || { id: l.user_id, nome: l.user?.nome, email: l.user?.email, chaves: [] }; p.chaves.push(l.chave); pessoas.set(l.user_id, p); });
   const lista = [...pessoas.values()].filter((p) => p.id !== user.id);
   const permitidas = ehAdmin() ? null : minhas.filter((k) => k !== 'equipe.gerenciar');
-  alvo.innerHTML = `<p class="vazio">${ehAdmin() ? 'Você define as permissões dos gerentes. O gerente define as dos colaboradores dele.' : 'Você define o que cada colaborador pode fazer neste campo, dentro do que foi liberado para você.'}</p>
+  alvo.innerHTML = `<p class="vazio">${ehAdmin() ? 'Você define as permissões dos Comandos. O Comando define as dos colaboradores dele.' : 'Você define o que cada colaborador pode fazer neste campo, dentro do que foi liberado para você.'}</p>
     ${lista.length ? `<div class="tabela-box"><table><tbody>${lista.map((p) => { const gerente = p.chaves.includes('equipe.gerenciar'); return `<tr><td>${esc(p.nome || '')}<br>${esc(p.email || '')}</td>
-      <td>${gerente ? '<span class="chip">Gerente</span>' : '<span class="chip cinza">Colaborador</span>'} ${p.chaves.length} permissões</td>
+      <td>${gerente ? '<span class="chip">Comando</span>' : '<span class="chip cinza">Colaborador</span>'} ${p.chaves.length} permissões</td>
       <td>${ehAdmin() || !gerente ? `<button class="btn sec mini" type="button" data-eq-editar="${p.id}">Editar permissões</button>` : '<span class="vazio">Definido pelo Admin Master</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Ninguém além de você tem acesso a este campo.</p>'}
     <form id="eq-add" class="campos-form"><label>E-mail da pessoa (já cadastrada no site)<input type="email" id="eq-email" required></label><button class="btn sec" type="submit">Adicionar à equipe</button></form>
     <div id="eq-editor"></div>`;

@@ -151,8 +151,8 @@ const FOTOS_CAPA = {
 // Telas de acesso: foto de fundo por área (site, admin, equipe) com o formulário por cima
 const FOTOS_ACESSO = {
   site: { base: 'https://images.unsplash.com/photo-1716191751554-5f1d628b0fac', rotulo: 'Área do operador' },
-  admin: { base: 'https://images.unsplash.com/flagged/photo-1560177776-55a762c5c000', rotulo: 'Comando' },
-  equipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', rotulo: 'Gerentes e equipe' },
+  admin: { base: 'https://images.unsplash.com/flagged/photo-1560177776-55a762c5c000', rotulo: 'Chefe' },
+  equipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', rotulo: 'Comando e equipe' },
 };
 function vestirAcesso() {
   const caixa = app.querySelector('.caixa.estreita'), f = FOTOS_ACESSO[AREA];

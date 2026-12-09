@@ -107,7 +107,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     if (!ehAdmin()) return negado('Apenas o Admin Master acessa o financeiro geral.');
   } else {
     const [ver, editar] = await Promise.all([q(sb.rpc('pode_ver_financeiro', { p_campo: campoId })), q(sb.rpc('pode_editar_financeiro', { p_campo: campoId }))]);
-    if (!ver) return negado(ehAdmin() ? 'O gerente deste campo não compartilhou o financeiro com a plataforma.' : 'O financeiro deste campo não está liberado para o seu login.');
+    if (!ver) return negado(ehAdmin() ? 'O Comando deste campo não compartilhou o financeiro com a plataforma.' : 'O financeiro deste campo não está liberado para o seu login.');
     podeEditar = editar;
   }
   const souGerente = escopo === 'geral' ? false : await q(sb.rpc('gerente_do_campo', { p_campo: campoId }));
