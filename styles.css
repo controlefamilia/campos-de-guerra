@@ -153,3 +153,12 @@ button.cal-dia.tem:hover, button.cal-dia.sel { background: var(--caqui); color: 
 .perm-form { gap: 12px; }
 .perm-form fieldset { border: 1px solid var(--borda); border-radius: var(--r-m); padding: 10px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 7px; }
 .perm-form legend { font: 600 11px var(--corpo); letter-spacing: .06em; text-transform: uppercase; color: var(--verde-claro); padding: 0 6px; }
+
+.capa { width: calc(100% + 30px); margin: -15px -15px 2px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-g) var(--r-g) 0 0; display: block; background: var(--painel-2); }
+.capa-campo { width: 100%; height: clamp(150px, 32vw, 320px); object-fit: cover; border-radius: var(--r-g); border: 1px solid var(--borda); display: block; }
+.titulo-campo { display: flex; align-items: center; gap: 14px; }
+.titulo-campo img { width: 64px; height: 64px; object-fit: contain; border-radius: var(--r-m); background: var(--painel-2); border: 1px solid var(--borda); }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.galeria img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-m); display: block; background: var(--painel-2); }
+.galeria figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.galeria figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--texto-2); }

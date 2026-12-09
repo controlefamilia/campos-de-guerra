@@ -11,6 +11,7 @@ const json = (corpo: unknown) =>
   new Response(JSON.stringify(corpo), { headers: { ...cors, "Content-Type": "application/json" } });
 const digitos = (t: unknown) => String(t ?? "").replace(/\D/g, "");
 const NAO_CONFERE = "Os dados não conferem com o cadastro. Confira e tente de novo.";
+const EQUIPE = { erro: "Contas da equipe recuperam a senha com a administração.", pedir: true };
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -37,9 +38,11 @@ Deno.serve(async (req: Request) => {
 
     const { data: perfil } = await admin.from("profiles").select("id, papel, telefone, data_nascimento").ilike("email", email).maybeSingle();
     if (!perfil) return await falhou();
-    if (perfil.papel !== "cliente") return json({ erro: "Contas da equipe recuperam a senha com a administração.", pedir: true });
+    if (perfil.papel !== "cliente") return json(EQUIPE);
     const { count: escalas } = await admin.from("evento_colaboradores").select("evento_id", { count: "exact", head: true }).eq("user_id", perfil.id);
-    if ((escalas ?? 0) > 0) return json({ erro: "Contas da equipe recuperam a senha com a administração.", pedir: true });
+    if ((escalas ?? 0) > 0) return json(EQUIPE);
+    const { count: grants } = await admin.from("permissoes").select("chave", { count: "exact", head: true }).eq("user_id", perfil.id);
+    if ((grants ?? 0) > 0) return json(EQUIPE);
     if (!perfil.data_nascimento) return json({ erro: "Este cadastro é antigo e não tem data de nascimento. Peça a nova senha à administração.", pedir: true });
 
     const telCadastro = digitos(perfil.telefone);

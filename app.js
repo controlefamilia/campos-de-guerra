@@ -121,7 +121,9 @@ const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', '
 
 function cartaoEvento(e) {
   const esgotado = e.vagas_restantes <= 0;
+  const capa = e.banner_path || e.campo_banner_path;
   return `<a class="cartao" href="#/evento/${e.id}">
+    ${capa ? `<img class="capa" src="${esc(urlMidia(capa))}" alt="" loading="lazy">` : ''}
     <span class="chip">${esc(e.modalidade)}</span>
     <h3>${esc(e.titulo)}</h3>
     <div class="meta"><span>${esc(e.campo_nome)}${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span><span>${dataBR(e.data_inicio)}</span></div>
@@ -130,6 +132,7 @@ function cartaoEvento(e) {
   </a>`;
 }
 const cartaoCampo = (c) => `<a class="cartao" href="#/campo/${c.id}">
+  ${c.banner_path ? `<img class="capa" src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : ''}
   <h3>${esc(c.nome)}</h3><div class="meta"><span>${esc(localTxt(c.cidade, c.uf))}</span>${c.modalidades ? `<span>${esc(c.modalidades)}</span>` : ''}</div>
   <p>${esc((c.descricao || '').slice(0, 140))}</p></a>`;
 
@@ -146,7 +149,7 @@ function blocoMapa(c) {
 
 async function home() {
   const [eventos, listaCampos] = await Promise.all([
-    q(sb.from('eventos_vitrine').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
+    q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
     q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
   ]);
   const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
@@ -207,13 +210,15 @@ async function campos() {
 async function campo(id) {
   const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
   if (!c) return negado('Campo não encontrado.');
-  const todos = await q(sb.from('eventos_vitrine').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
+  const todos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
+  const fotos = await q(sb.from('campo_fotos').select('path').eq('campo_id', id).order('created_at'));
   const agora = new Date();
   const futuros = todos.filter((e) => e.status === 'publicado' && new Date(e.data_inicio) > agora);
   const passados = todos.filter((e) => new Date(e.data_inicio) <= agora).reverse();
   const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
   app.innerHTML = `<a class="voltar" href="#/campos">← Todos os campos</a>
-    <div class="linha"><div><h1>${esc(c.nome)}</h1><p class="sub">${esc(localTxt(c.cidade, c.uf))}</p></div>
+    ${c.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(c.banner_path))}" alt="Foto do campo ${esc(c.nome)}">` : ''}
+    <div class="linha"><div class="titulo-campo">${c.logo_path ? `<img src="${esc(urlMidia(c.logo_path))}" alt="">` : ''}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc(localTxt(c.cidade, c.uf))}</p></div></div>
       <button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button></div>
     ${c.modalidades ? `<div class="acoes">${c.modalidades.split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
     <div class="duas">
@@ -223,6 +228,7 @@ async function campo(id) {
         ${c.endereco ? `<p>${esc(c.endereco)}${c.cep ? ' · CEP ' + esc(c.cep) : ''}<br>${esc(localTxt(c.cidade, c.uf))}</p>` : '<p class="vazio">Endereço ainda não cadastrado.</p>'}
         ${blocoMapa(c)}${texto('Como chegar', c.como_chegar)}</div>
     </div>
+    ${fotos.length ? `<div class="caixa"><h2>Fotos do campo</h2><div class="galeria">${fotos.map((f) => `<a href="${esc(urlMidia(f.path))}" target="_blank" rel="noopener"><img src="${esc(urlMidia(f.path))}" alt="Foto do campo" loading="lazy"></a>`).join('')}</div></div>` : ''}
     <div class="caixa"><div class="linha"><h2>Calendário de eventos</h2>
       <div class="acoes"><button class="btn sec mini" type="button" id="cal-ant" aria-label="Mês anterior">‹</button><b id="cal-titulo"></b><button class="btn sec mini" type="button" id="cal-prox" aria-label="Próximo mês">›</button></div></div>
       <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
@@ -261,7 +267,7 @@ function baixarIcs(e) {
 }
 
 async function evento(id) {
-  const e = await q(sb.from('eventos_vitrine').select('*').eq('id', id).maybeSingle());
+  const e = await q(sb.from('vitrine_eventos').select('*').eq('id', id).maybeSingle());
   if (!e) return negado('Evento não encontrado.');
   const passou = new Date(e.data_inicio) <= new Date();
   const aberto = e.status === 'publicado' && !passou && e.vagas_restantes > 0;
@@ -277,6 +283,7 @@ async function evento(id) {
     </form>`;
   const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
   app.innerHTML = `<a class="voltar" href="#/campo/${e.campo_id}">← ${esc(e.campo_nome)}</a>
+    ${e.banner_path || e.campo_banner_path ? `<img class="capa-campo" src="${esc(urlMidia(e.banner_path || e.campo_banner_path))}" alt="">` : ''}
     <span class="chip">${esc(e.modalidade)}</span>
     <h1>${esc(e.titulo)}</h1>
     <div class="meta"><span><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span>
@@ -433,7 +440,7 @@ async function painel() {
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
   if (ehAdmin() || meus.length || ehGerente()) {
-    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a></div>' : ''}</div>
+    html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/organizacoes">Organizações</a><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
       ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
@@ -469,7 +476,8 @@ async function painelCampo(id) {
   if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
   const c = await q(sb.from('campos').select('*').eq('id', id).single());
   const perms = await q(sb.rpc('minhas_permissoes', { p_campo: id }));
-  const eventos = await q(sb.from('eventos_vitrine').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
+  const orgs = ehAdmin() ? await q(sb.from('organizacoes').select('id, nome').order('nome')) : [];
+  const eventos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
   let gerentesHtml = '<div class="caixa" data-perm="equipe.gerenciar"><h2>Equipe e permissões</h2><div id="equipe-campo"></div></div>';
   if (false) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
@@ -494,6 +502,7 @@ async function painelCampo(id) {
         <label>Limite de vagas<input type="number" id="ne-vagas" min="1" step="1" required></label>
       </div><button class="btn" type="submit">Criar evento (rascunho)</button></form>
     </div>
+    <div class="caixa" data-perm="campo.editar"><h2>Imagens do campo</h2><div id="imagens-campo"></div></div>
     <div class="caixa" data-perm="campo.editar"><h2>Dados do campo</h2>
       <form id="editar-campo"><div class="campos-form">
         <label>Nome<input id="c-nome" required value="${esc(c.nome)}"></label>
@@ -513,11 +522,13 @@ async function painelCampo(id) {
       <label>Como chegar e ponto de encontro<textarea id="c-chegar">${esc(c.como_chegar || '')}</textarea></label>
       <p class="vazio">Latitude e longitude são as do portão de entrada. No Google Maps, toque e segure no portão para ver os números. Sem elas, o site não mostra os botões de rota.</p>
       <label class="inline"><input type="checkbox" id="c-ativo"${c.ativo ? ' checked' : ''}> Mostrar este campo no site</label>
-      ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>` : ''}
+      ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>
+      <label>Organização (cliente da plataforma)<select id="c-org"><option value="">Sem organização</option>${orgs.map((o) => `<option value="${o.id}"${o.id === c.organizacao_id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
     </div>${gerentesHtml}`;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (perms.includes('equipe.gerenciar')) equipeDoCampo(id, perms);
+  if (perms.includes('campo.editar')) imagensDoCampo(c);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -533,7 +544,7 @@ async function painelCampo(id) {
     ev.preventDefault();
     try {
       await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
-        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked } : {}) }).eq('id', id));
+        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
       aviso('Dados do campo salvos.'); rotear();
     } catch (e) { falha(e); }
   });
@@ -627,6 +638,8 @@ async function painelEvento(id) {
         <label>Limite de vagas<input type="number" id="e-vagas" min="1" step="1" required value="${e.vagas}"></label>
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
+      <label>Banner do evento (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
+      ${e.banner_path ? `<div class="galeria"><figure><img src="${esc(urlMidia(e.banner_path))}" alt="Banner atual"><figcaption>Banner atual</figcaption></figure></div>` : ''}
       <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
       <label>Regras (FPS, equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
       <label>Briefing da operação<textarea id="e-briefing">${esc(e.briefing || '')}</textarea></label>
@@ -660,6 +673,11 @@ async function painelEvento(id) {
   $$('[data-rm-colab]').forEach((b) => b.addEventListener('click', async () => {
     try { await q(sb.from('evento_colaboradores').delete().eq('evento_id', id).eq('user_id', b.dataset.rmColab)); aviso('Colaborador removido.'); rotear(); } catch (err) { falha(err); }
   }));
+  $('#e-banner')?.addEventListener('change', async (ev) => {
+    const arq = ev.target.files[0]; if (!arq) return;
+    aviso('Enviando imagem…');
+    try { const p = await enviarMidia('eventos/' + id, arq, 1800); await q(sb.from('eventos').update({ banner_path: p }).eq('id', id)); apagarMidia(e.banner_path); aviso('Banner salvo.'); rotear(); } catch (err) { falha(err); }
+  });
   $('#add-colab')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -1017,6 +1035,92 @@ async function historico() {
     </tbody></table></div>`;
 }
 
+/* ---------------- Imagens (logo, banner, galeria) ---------------- */
+
+const urlMidia = (p) => (p ? sb.storage.from('midia').getPublicUrl(p).data.publicUrl : '');
+// Redimensiona no navegador antes de enviar: arquivo menor e sem os dados embutidos da câmera (local, aparelho)
+async function prepararImagem(arquivo, max, tipo) {
+  if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) throw new Error('Envie uma imagem JPG, PNG ou WebP.');
+  if (arquivo.size > 15 * 1024 * 1024) throw new Error('Imagem muito grande (máximo 15 MB).');
+  const bmp = await createImageBitmap(arquivo);
+  const f = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error('Não foi possível processar a imagem.'))), tipo, 0.86));
+}
+async function enviarMidia(pasta, arquivo, max = 1600, tipo = 'image/jpeg') {
+  const blob = await prepararImagem(arquivo, max, tipo);
+  const caminho = `${pasta}/${crypto.randomUUID()}.${tipo === 'image/png' ? 'png' : 'jpg'}`;
+  const { error } = await sb.storage.from('midia').upload(caminho, blob, { contentType: tipo });
+  if (error) throw error;
+  return caminho;
+}
+const apagarMidia = (p) => (p ? sb.storage.from('midia').remove([p]).catch(() => {}) : null);
+
+// Painel do campo: logo, banner e galeria
+async function imagensDoCampo(c) {
+  const alvo = $('#imagens-campo');
+  if (!alvo) return;
+  const fotos = await q(sb.from('campo_fotos').select('*').eq('campo_id', c.id).order('created_at'));
+  alvo.innerHTML = `<p class="vazio">Envie só imagens que o campo tem direito de usar e, se aparecerem pessoas, com autorização delas.</p>
+    <div class="campos-form">
+      <label>Logo do campo<input type="file" accept="image/jpeg,image/png,image/webp" data-midia="logo"></label>
+      <label>Banner (foto principal)<input type="file" accept="image/jpeg,image/png,image/webp" data-midia="banner"></label>
+      <label>Adicionar foto à galeria (${fotos.length} de 12)<input type="file" accept="image/jpeg,image/png,image/webp" data-midia="galeria"${fotos.length >= 12 ? ' disabled' : ''}></label>
+    </div>
+    <div class="galeria">
+      ${c.logo_path ? `<figure><img src="${esc(urlMidia(c.logo_path))}" alt="Logo atual"><figcaption>Logo <button class="btn sec mini" type="button" data-rm-midia="logo">Remover</button></figcaption></figure>` : ''}
+      ${c.banner_path ? `<figure><img src="${esc(urlMidia(c.banner_path))}" alt="Banner atual"><figcaption>Banner <button class="btn sec mini" type="button" data-rm-midia="banner">Remover</button></figcaption></figure>` : ''}
+      ${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="Foto da galeria" loading="lazy"><figcaption>Galeria <button class="btn sec mini" type="button" data-rm-foto="${f.id}">Remover</button></figcaption></figure>`).join('')}
+    </div>`;
+  $$('[data-midia]', alvo).forEach((inp) => inp.addEventListener('change', async () => {
+    const arq = inp.files[0]; if (!arq) return;
+    inp.disabled = true; aviso('Enviando imagem…');
+    try {
+      const tipo = inp.dataset.midia;
+      if (tipo === 'logo') { const p = await enviarMidia('campos/' + c.id, arq, 600, 'image/png'); await q(sb.from('campos').update({ logo_path: p }).eq('id', c.id)); apagarMidia(c.logo_path); }
+      else if (tipo === 'banner') { const p = await enviarMidia('campos/' + c.id, arq, 1800); await q(sb.from('campos').update({ banner_path: p }).eq('id', c.id)); apagarMidia(c.banner_path); }
+      else { const p = await enviarMidia('campos/' + c.id, arq, 1600); await q(sb.from('campo_fotos').insert({ campo_id: c.id, path: p, enviado_por: user.id })); }
+      aviso('Imagem salva.'); rotear();
+    } catch (e) { inp.disabled = false; falha(e); }
+  }));
+  $$('[data-rm-midia]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    const col = b.dataset.rmMidia === 'logo' ? 'logo_path' : 'banner_path';
+    try { await q(sb.from('campos').update({ [col]: null }).eq('id', c.id)); apagarMidia(c[col]); aviso('Imagem removida.'); rotear(); } catch (e) { falha(e); }
+  }));
+  $$('[data-rm-foto]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    const f = fotos.find((x) => x.id === b.dataset.rmFoto);
+    try { await q(sb.from('campo_fotos').delete().eq('id', f.id)); apagarMidia(f.path); aviso('Foto removida.'); rotear(); } catch (e) { falha(e); }
+  }));
+}
+
+/* ---------------- Admin Master: organizações (clientes da plataforma) ---------------- */
+
+async function organizacoes() {
+  if (!exigirLogin()) return;
+  if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
+  const [orgs, cs] = await Promise.all([q(sb.from('organizacoes').select('*').order('nome')), q(sb.from('campos').select('id, nome, organizacao_id').order('nome'))]);
+  const STATUS = { teste: 'Em teste', ativa: 'Ativa', suspensa: 'Suspensa', cancelada: 'Cancelada' };
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Organizações</h1>
+    <p class="sub">Cada organização é um cliente da plataforma e pode ter um ou mais campos. Planos e valores ainda não estão definidos; o status da assinatura é só um registro.</p>
+    ${orgs.length ? `<div class="tabela-box"><table><thead><tr><th>Organização</th><th>Campos</th><th>Assinatura</th></tr></thead><tbody>
+      ${orgs.map((o) => `<tr><td>${esc(o.nome)}<br><span class="vazio">${esc([o.documento, o.contato].filter(Boolean).join(' · '))}</span></td>
+        <td>${cs.filter((c) => c.organizacao_id === o.id).map((c) => `<a href="#/painel/campo/${c.id}">${esc(c.nome)}</a>`).join(', ') || '<span class="vazio">Nenhum campo vinculado</span>'}</td>
+        <td><select aria-label="Assinatura de ${esc(o.nome)}" data-org-status="${o.id}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === o.assinatura_status ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vazio">Nenhuma organização cadastrada.</p>'}
+    <div class="caixa"><h2>Nova organização</h2><form id="org-nova"><div class="campos-form">
+      <label>Nome<input id="o-nome" required></label><label>CNPJ ou CPF (opcional)<input id="o-doc"></label><label>Contato (opcional)<input id="o-contato"></label>
+    </div><button class="btn" type="submit">Cadastrar organização</button></form>
+    <p class="vazio">Para vincular um campo, abra o campo e escolha a organização em "Dados do campo".</p></div>`;
+  $('#org-nova').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try { await q(sb.from('organizacoes').insert({ nome: $('#o-nome').value.trim(), documento: $('#o-doc').value.trim() || null, contato: $('#o-contato').value.trim() || null, criado_por: user.id })); aviso('Organização cadastrada.'); rotear(); } catch (e) { falha(e); }
+  });
+  $$('[data-org-status]').forEach((s) => s.addEventListener('change', async () => {
+    try { await q(sb.from('organizacoes').update({ assinatura_status: s.value }).eq('id', s.dataset.orgStatus)); aviso('Assinatura atualizada.'); } catch (e) { falha(e); rotear(); }
+  }));
+}
+
 /* ---------------- Central de permissões ---------------- */
 
 // Caixas de seleção do catálogo para uma pessoa em um campo. `permitidas` limita o que quem está editando pode conceder.
@@ -1109,7 +1213,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
 let navegacao = 0;
