@@ -221,17 +221,20 @@ function cadastro() {
     <label>Telefone (WhatsApp)<input type="tel" id="telefone" required autocomplete="tel" placeholder="(34) 90000-0000"></label>
     <label>E-mail<input type="email" id="email" required autocomplete="email"></label>
     <label>Senha (mínimo 8 caracteres)<input type="password" id="senha" required minlength="8" autocomplete="new-password"></label>
-    <label class="inline"><input type="checkbox" id="maior" required> <span>Tenho 18 anos ou mais (ingresso de menor é comprado pelo responsável legal)</span></label>
+    <label>Data de nascimento (é preciso ter 18 anos ou mais; ingresso de menor é comprado pelo responsável)<input type="date" id="nascimento" required autocomplete="bday"></label>
     <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a>, os <a href="#/uso" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>
     <button class="btn" type="submit">Criar conta</button></form>
     <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    const nasc = $('#nascimento').value;
+    const limite = new Date(); limite.setFullYear(limite.getFullYear() - 18);
+    if (!nasc || new Date(nasc + 'T00:00:00') > limite) return aviso('É preciso ter 18 anos ou mais para criar conta.', true);
     const { data, error } = await sb.auth.signUp({
       email: $('#email').value.trim(), password: $('#senha').value,
-      options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim(), aceite_termos: 'true' } },
+      options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim(), aceite_termos: 'true', data_nascimento: nasc } },
     });
-    if (error) return falha(error);
+    if (error) return aviso(/already registered/i.test(error.message) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.' : error.message, true);
     if (!data.session) { app.innerHTML = '<div class="caixa estreita"><h1>Confirme seu e-mail</h1><p>Enviamos um link de confirmação para o seu e-mail. Abra o link e depois entre com sua senha.</p><a class="btn" href="#/entrar">Ir para o login</a></div>'; return; }
     await carregarSessao();
     const voltar = sessionStorage.getItem('voltar'); sessionStorage.removeItem('voltar');
@@ -673,14 +676,36 @@ async function usuarios() {
 
 function recuperar() {
   app.innerHTML = `<div class="caixa estreita"><h1>Esqueci minha senha</h1>
-    <p>Informe o e-mail do seu cadastro. A administração gera uma senha provisória e envia para o WhatsApp cadastrado na sua conta.</p>
+    <p>Confirme os dados do seu cadastro e escolha uma senha nova.</p>
     <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="email"></label>
-    <button class="btn" type="submit">Pedir nova senha</button></form>
+    <label>Telefone (WhatsApp) do cadastro<input type="tel" id="telefone" required autocomplete="tel"></label>
+    <label>Data de nascimento<input type="date" id="nascimento" required autocomplete="bday"></label>
+    <label>Nova senha (mínimo 8 caracteres)<input type="password" id="nova" required minlength="8" autocomplete="new-password"></label>
+    <label>Repita a nova senha<input type="password" id="nova2" required minlength="8" autocomplete="new-password"></label>
+    <button class="btn" type="submit">Trocar senha</button></form>
+    <div id="rec-extra"></div>
     <p><a href="#/entrar">Voltar ao login</a></p></div>`;
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    try { await q(sb.rpc('pedir_nova_senha', { p_email: $('#email').value })); } catch (e) { return falha(e); }
-    app.innerHTML = '<div class="caixa estreita"><h1>Pedido registrado</h1><p>Se este e-mail tiver cadastro, a administração vai enviar uma senha provisória para o WhatsApp da conta. No primeiro acesso com ela, o site pede que você crie uma senha nova.</p><a class="btn sec" href="#/entrar">Voltar ao login</a></div>';
+    if ($('#nova').value !== $('#nova2').value) return aviso('As duas senhas não são iguais.', true);
+    const botao = $('button', ev.target); botao.disabled = true;
+    const email = $('#email').value.trim();
+    const { data, error } = await sb.functions.invoke('recuperar-senha', { body: {
+      email, telefone: $('#telefone').value, data_nascimento: $('#nascimento').value, nova_senha: $('#nova').value } });
+    botao.disabled = false;
+    if (error) return falha(error);
+    if (data?.ok) {
+      app.innerHTML = '<div class="caixa estreita"><h1>Senha alterada</h1><p>Sua senha nova já está valendo.</p><a class="btn" href="#/entrar">Entrar</a></div>';
+      return;
+    }
+    aviso(data?.erro || 'Não foi possível trocar a senha.', true);
+    if (data?.pedir || data?.bloqueado) {
+      $('#rec-extra').innerHTML = '<p>A administração pode gerar uma senha provisória e enviar para o WhatsApp do seu cadastro.</p><button class="btn sec" type="button" id="pedir-adm">Pedir senha à administração</button>';
+      $('#pedir-adm').addEventListener('click', async () => {
+        try { await q(sb.rpc('pedir_nova_senha', { p_email: email })); } catch (e) { return falha(e); }
+        $('#rec-extra').innerHTML = '<p><span class="chip ok">Pedido registrado</span> A administração vai enviar uma senha provisória para o WhatsApp do cadastro.</p>';
+      });
+    }
   });
 }
 
