@@ -149,3 +149,7 @@ button.cal-dia.tem:hover, button.cal-dia.sel { background: var(--caqui); color: 
 #nav a.eu i { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--caqui); color: #10120F; font: 700 13px var(--corpo); font-style: normal; }
 #nav a.eu span { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; }
 #nav a.eu small { font-size: 10px; font-weight: 500; color: var(--caqui); }
+
+.perm-form { gap: 12px; }
+.perm-form fieldset { border: 1px solid var(--borda); border-radius: var(--r-m); padding: 10px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 7px; }
+.perm-form legend { font: 600 11px var(--corpo); letter-spacing: .06em; text-transform: uppercase; color: var(--verde-claro); padding: 0 6px; }

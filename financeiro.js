@@ -270,7 +270,7 @@ async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat, s
   const tabelasFin = ['lancamentos', 'recorrencias', 'categorias_financeiras', 'financeiro_permissoes'];
   const [recs, perms, logs] = await Promise.all([
     escopo === 'campo' ? q(sb.from('recorrencias').select('*').eq('campo_id', campoId).order('created_at')) : [],
-    escopo === 'campo' && souGerente ? q(sb.from('financeiro_permissoes').select('*, user:profiles!financeiro_permissoes_user_id_fkey(nome, email)').eq('campo_id', campoId)) : [],
+    [],
     q((escopo === 'campo' ? sb.from('auditoria').select('*').eq('campo_id', campoId) : sb.from('auditoria').select('*')).in('tabela', tabelasFin).order('quando', { ascending: false }).limit(60)),
   ]);
   const idsQuem = [...new Set(logs.map((l) => l.quem).filter(Boolean))];
@@ -298,14 +298,10 @@ async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat, s
     <div class="acoes">${proprias.map((c) => `<span class="chip ${c.tipo === 'receita' ? '' : 'alerta'}">${esc(c.nome)} · ${c.tipo}<button type="button" class="x" aria-label="Remover categoria ${esc(c.nome)}" data-cat-del="${c.id}">×</button></span>`).join('') || '<span class="vazio">Nenhuma categoria própria.</span>'}</div>
     <form id="cat-nova"><div class="campos-form"><label>Tipo<select id="c-tipo"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
       <label>Nome da categoria<input id="c-nome" required minlength="2" maxlength="60"></label></div><button class="btn sec" type="submit">Adicionar categoria</button></form></div>`;
-  if (escopo === 'campo' && souGerente) html += `<div class="caixa"><h2>Quem pode ver este financeiro</h2>
-    <p class="vazio">Este financeiro é do campo. Só o gerente decide quem mais enxerga.</p>
+  if (escopo === 'campo' && podeEditar && !ehAdmin()) html += `<div class="caixa"><h2>Quem pode ver este financeiro</h2>
+    <p class="vazio">Este financeiro é do campo. A plataforma só enxerga se você compartilhar.</p>
     <label class="inline"><input type="checkbox" id="fin-compartilhar"${compartilhado ? ' checked' : ''}> <span>Compartilhar o financeiro deste campo com a administração da plataforma (Admin Master), só para consulta</span></label>
-    <h3>Pessoas liberadas</h3>
-    ${perms.length ? `<div class="tabela-box"><table><tbody>${perms.map((p) => `<tr><td>${esc(p.user?.nome || '')}<br>${esc(p.user?.email || '')}</td><td>${p.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</td>
-      <td><button class="btn sec mini" type="button" data-perm-del="${p.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma liberação extra.</p>'}
-    <form id="perm-nova"><div class="campos-form"><label>E-mail da pessoa (já cadastrada)<input type="email" id="p-email" required></label>
-      <label>Acesso<select id="p-nivel"><option value="ver">Só ver</option><option value="editar">Ver e lançar</option></select></label></div><button class="btn sec" type="submit">Liberar acesso</button></form></div>`;
+    <p class="vazio">Para liberar o financeiro a um colaborador, use "Equipe e permissões" na página do campo.</p></div>`;
   const ROT = { lancamentos: 'lançamento', recorrencias: 'item fixo', categorias_financeiras: 'categoria', financeiro_permissoes: 'permissão' };
   const resumo = (l) => {
     const d = l.depois || {}, a = l.antes || {};

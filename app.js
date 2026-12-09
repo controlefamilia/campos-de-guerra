@@ -68,7 +68,8 @@ async function carregarSessao() {
   if (user) {
     perfil = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null);
     const col = await q(sb.from('evento_colaboradores').select('evento_id').eq('user_id', user.id).limit(1)).catch(() => []);
-    ehColaborador = col.length > 0;
+    const pm = await q(sb.from('permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
+    ehColaborador = col.length > 0 || pm.length > 0;
     const fin = await q(sb.from('financeiro_permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
     ehFinanceiro = fin.length > 0;
   }
@@ -428,15 +429,15 @@ async function ingressos() {
 async function painel() {
   if (!exigirLogin()) return;
   let html = `<h1>${AREA === 'admin' ? 'Admin Master' : 'Painel da equipe'}</h1>`;
-  if (ehGerente()) {
-    const meus = ehAdmin()
-      ? await q(sb.from('campos').select('*').order('nome'))
-      : (await q(sb.from('campo_gerentes').select('campo:campos(*)').eq('user_id', user.id))).map((r) => r.campo).filter(Boolean);
+  const meus = ehAdmin()
+    ? await q(sb.from('campos').select('*').order('nome'))
+    : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
+  if (ehAdmin() || meus.length || ehGerente()) {
     html += `<div class="linha"><h2>${ehAdmin() ? 'Todos os campos' : 'Meus campos'}</h2>${ehAdmin() ? '<div class="acoes"><a class="btn sec mini" href="#/painel/financeiro">Financeiro geral</a><a class="btn sec mini" href="#/painel/usuarios">Usuários e papéis</a><a class="btn sec mini" href="#/painel/historico">Histórico de ações</a></div>' : ''}</div>
       ${meus.length ? `<div class="grade">${meus.map((c) => `<a class="cartao" href="#/painel/campo/${c.id}"><h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${!c.aprovado ? 'Aguardando aprovação' : c.ativo ? 'Ativo' : 'Oculto do site'}</span><span>${c.pix_chave ? 'Pix cadastrado' : 'Sem chave Pix'}</span></div></a>`).join('')}</div>` : '<p class="vazio">Nenhum campo liberado para você ainda.</p>'}
-      <div class="caixa"><h3>Cadastrar novo campo</h3>
-      <form id="novo-campo" class="campos-form"><label>Nome do campo<input id="nc-nome" required></label><button class="btn" type="submit">Cadastrar campo</button></form></div>`;
+      ${ehGerente() ? `<div class="caixa"><h3>Cadastrar novo campo</h3>
+      <form id="novo-campo" class="campos-form"><label>Nome do campo<input id="nc-nome" required></label><button class="btn" type="submit">Cadastrar campo</button></form></div>` : ''}`;
   }
   const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
   const visiveis = escalas.filter((x) => x.evento);
@@ -467,9 +468,10 @@ async function painelCampo(id) {
   if (!exigirLogin()) return;
   if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
   const c = await q(sb.from('campos').select('*').eq('id', id).single());
+  const perms = await q(sb.rpc('minhas_permissoes', { p_campo: id }));
   const eventos = await q(sb.from('eventos_vitrine').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
-  let gerentesHtml = '';
-  if (ehAdmin()) {
+  let gerentesHtml = '<div class="caixa" data-perm="equipe.gerenciar"><h2>Equipe e permissões</h2><div id="equipe-campo"></div></div>';
+  if (false) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
     gerentesHtml = `<div class="caixa"><h2>Gerentes deste campo</h2>
       ${gs.length ? `<div class="tabela-box"><table><tbody>${gs.map((g) => `<tr><td>${esc(g.user?.nome || '')}</td><td>${esc(g.user?.email || '')}</td>
@@ -478,13 +480,13 @@ async function painelCampo(id) {
   }
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${esc(c.nome)}</h1>
     ${c.aprovado ? '' : '<p><span class="chip alerta">Aguardando aprovação do Admin Master</span> O campo e os eventos dele só aparecem no site depois da aprovação.</p>'}
-    ${!ehAdmin() || c.financeiro_visivel_plataforma ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : '<p class="vazio">O financeiro deste campo é controlado pelo gerente e não foi compartilhado com a plataforma.</p>'}
+    ${perms.includes('financeiro.ver') || perms.includes('financeiro.editar') ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : !ehAdmin() ? '' : '<p class="vazio">O financeiro deste campo é controlado pelo gerente e não foi compartilhado com a plataforma.</p>'}
     <div class="caixa"><h2>Eventos</h2>
       ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Evento</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
         ${eventos.map((e) => `<tr><td><a href="#/painel/evento/${e.id}">${esc(e.titulo)}</a></td><td>${dataBR(e.data_inicio)}</td>
         <td>${STATUS_EVENTO[e.status]}</td><td>${e.vagas - e.vagas_restantes} / ${e.vagas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum evento neste campo.</p>'}
-      <h3>Novo evento</h3>
-      <form id="novo-evento"><div class="campos-form">
+      <h3 data-perm="eventos.gerenciar">Novo evento</h3>
+      <form id="novo-evento" data-perm="eventos.gerenciar"><div class="campos-form">
         <label>Título<input id="ne-titulo" required></label>
         <label>Modalidade<select id="ne-mod">${opcoes(MODALIDADES)}</select></label>
         <label>Data e hora<input type="datetime-local" id="ne-data" required></label>
@@ -492,7 +494,7 @@ async function painelCampo(id) {
         <label>Limite de vagas<input type="number" id="ne-vagas" min="1" step="1" required></label>
       </div><button class="btn" type="submit">Criar evento (rascunho)</button></form>
     </div>
-    <div class="caixa"><h2>Dados do campo</h2>
+    <div class="caixa" data-perm="campo.editar"><h2>Dados do campo</h2>
       <form id="editar-campo"><div class="campos-form">
         <label>Nome<input id="c-nome" required value="${esc(c.nome)}"></label>
         <label>Endereço<input id="c-endereco" value="${esc(c.endereco || '')}"></label>
@@ -514,7 +516,9 @@ async function painelCampo(id) {
       ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
     </div>${gerentesHtml}`;
-  $('#novo-evento').addEventListener('submit', async (ev) => {
+  $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
+  if (perms.includes('equipe.gerenciar')) equipeDoCampo(id, perms);
+  $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       const e = await q(sb.from('eventos').insert({
@@ -525,7 +529,7 @@ async function painelCampo(id) {
       aviso('Evento criado como rascunho. Complete as regras e publique.'); ir('#/painel/evento/' + e.id);
     } catch (e) { falha(e); }
   });
-  $('#editar-campo').addEventListener('submit', async (ev) => {
+  $('#editar-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
@@ -555,6 +559,7 @@ async function painelEvento(id) {
   const e = await q(sb.from('eventos').select('*, campo:campos(id, nome)').eq('id', id).maybeSingle());
   const minha = (await q(sb.from('evento_colaboradores').select('funcao').eq('evento_id', id).eq('user_id', user.id)))[0];
   if (!e || (!gerencia && !minha)) return negado('Este evento não está liberado para o seu login.');
+  const perms = e.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
   let html = `<a class="voltar" href="${gerencia ? '#/painel/campo/' + e.campo.id : '#/painel'}">← ${esc(e.campo.nome)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
     <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
@@ -593,15 +598,15 @@ async function painelEvento(id) {
         <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
       </div>
       ${verFin ? blocoFinanceiro : ''}
-      <div class="caixa"><h2>Ingressos</h2>
+      <div class="caixa" data-perm="ingressos.ver"><h2>Ingressos</h2>
       ${ings.length ? `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>
         ${ings.map((i) => `<tr><td>${esc(i.cliente?.nome || '')}</td><td>${esc(i.cliente?.telefone || '')}<br>${esc(i.cliente?.email || '')}</td>
           <td>${i.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'} · ${brl(i.valor_centavos)}</td><td>${chipStatus(i.status)}${i.cancelado_motivo ? '<br>' + esc(i.cancelado_motivo) : ''}</td>
-          <td><div class="acoes">${i.status === 'aguardando_pagamento' ? `<button class="btn mini" type="button" data-pagar="${i.id}">Confirmar pagamento</button>` : ''}
+          <td><div class="acoes">${i.status === 'aguardando_pagamento' ? `<button class="btn mini" type="button" data-perm="ingressos.confirmar_pagamento" data-pagar="${i.id}">Confirmar pagamento</button>` : ''}
           ${i.comprovante_path ? `<button class="btn sec mini" type="button" data-ver-comp="${esc(i.comprovante_path)}">Ver comprovante</button>` : ''}
-          ${i.status === 'aguardando_pagamento' || i.status === 'pago' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}" data-status="${i.status}">Cancelar</button>` : ''}</div></td></tr>`).join('')}
+          ${i.status === 'aguardando_pagamento' || i.status === 'pago' ? `<button class="btn sec mini" type="button" data-perm="ingressos.cancelar" data-cancelar="${i.id}" data-status="${i.status}">Cancelar</button>` : ''}</div></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="vazio">Nenhum ingresso vendido ainda.</p>'}</div>
-      <div class="caixa"><h2>Colaboradores do evento</h2>
+      <div class="caixa" data-perm="equipe.gerenciar"><h2>Colaboradores do evento</h2>
       ${cols.length ? `<div class="tabela-box"><table><thead><tr><th>Nome</th><th>Função</th><th>Ler QR Code</th><th>Receber dinheiro</th><th></th></tr></thead><tbody>
         ${cols.map((c) => `<tr><td>${esc(c.user?.nome || '')}<br>${esc(c.user?.email || '')}</td><td>${esc(c.funcao)}</td>
           <td><input type="checkbox" aria-label="Liberar leitura de QR Code" data-perm="pode_ler_qr" data-user="${c.user_id}"${c.pode_ler_qr ? ' checked' : ''}></td>
@@ -612,7 +617,7 @@ async function painelEvento(id) {
         <label>Função<input id="ac-funcao" value="Portaria" required></label></div>
         <label class="inline"><input type="checkbox" id="ac-qr" checked> Liberar leitura de QR Code</label>
         <button class="btn" type="submit">Adicionar colaborador</button></form></div>
-      <div class="caixa"><h2>Dados do evento</h2>
+      <div class="caixa" data-perm="eventos.gerenciar"><h2>Dados do evento</h2>
       <form id="editar-evento"><div class="campos-form">
         <label>Título<input id="e-titulo" required value="${esc(e.titulo)}"></label>
         <label>Modalidade<select id="e-mod">${opcoes(MODALIDADES.includes(e.modalidade) ? MODALIDADES : [e.modalidade, ...MODALIDADES], e.modalidade)}</select></label>
@@ -629,6 +634,7 @@ async function painelEvento(id) {
       <button class="btn" type="submit">Salvar evento</button></form></div>`;
   }
   app.innerHTML = html;
+  $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (!gerencia) return;
   $$('[data-pagar]').forEach((b) => b.addEventListener('click', async () => {
     try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.pagar })); aviso('Pagamento confirmado.'); rotear(); } catch (err) { falha(err); }
@@ -654,7 +660,7 @@ async function painelEvento(id) {
   $$('[data-rm-colab]').forEach((b) => b.addEventListener('click', async () => {
     try { await q(sb.from('evento_colaboradores').delete().eq('evento_id', id).eq('user_id', b.dataset.rmColab)); aviso('Colaborador removido.'); rotear(); } catch (err) { falha(err); }
   }));
-  $('#add-colab').addEventListener('submit', async (ev) => {
+  $('#add-colab')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#ac-email').value }));
@@ -663,7 +669,7 @@ async function painelEvento(id) {
       aviso((u.nome || u.email) + ' adicionado ao evento.'); rotear();
     } catch (err) { falha(err); }
   });
-  $('#editar-evento').addEventListener('submit', async (ev) => {
+  $('#editar-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
@@ -765,14 +771,14 @@ async function usuarios() {
       </div><p class="vazio">A pessoa entra com esta senha e o site pede uma senha nova no primeiro acesso.</p>
       <button class="btn" type="submit">Cadastrar usuário</button></form></div>
     <label>Buscar por nome ou e-mail<input id="busca" type="search"></label>
-    <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Papel</th><th>Senha</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
+    <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Cargo</th><th>Acesso</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
   const desenhar = () => {
     const termo = $('#busca').value.trim().toLowerCase();
     $('#linhas').innerHTML = lista.filter((u) => !termo || (u.nome + ' ' + u.email).toLowerCase().includes(termo)).map((u) => `<tr>
       <td>${esc(u.nome)}</td><td>${esc(u.email || '')}<br>${esc(u.telefone || '')}</td>
       <td><select aria-label="Papel de ${esc(u.nome)}" data-papel="${u.id}"${u.id === user.id ? ' disabled' : ''}>
       ${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${k === u.papel ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td>${u.id === user.id ? '' : `<button class="btn sec mini" type="button" data-nova-senha="${u.id}">Gerar senha provisória</button>`}</td></tr>`).join('');
+      <td><div class="acoes"><a class="btn mini" href="#/painel/usuario/${u.id}">Permissões</a>${u.id === user.id ? '' : `<button class="btn sec mini" type="button" data-nova-senha="${u.id}">Gerar senha provisória</button>`}</div></td></tr>`).join('');
     $$('[data-nova-senha]').forEach((b) => b.addEventListener('click', () => gerarSenha(lista.find((x) => x.id === b.dataset.novaSenha), b)));
     $$('[data-papel]').forEach((s) => s.addEventListener('change', async () => {
       const u = lista.find((x) => x.id === s.dataset.papel);
@@ -1011,6 +1017,88 @@ async function historico() {
     </tbody></table></div>`;
 }
 
+/* ---------------- Central de permissões ---------------- */
+
+// Caixas de seleção do catálogo para uma pessoa em um campo. `permitidas` limita o que quem está editando pode conceder.
+async function editorPermissoes(alvo, userId, campoId, permitidas, aoSalvar) {
+  const [catalogo, atuais] = await Promise.all([
+    q(sb.from('permissoes_catalogo').select('*').order('ordem')),
+    q(sb.from('permissoes').select('chave').eq('user_id', userId).eq('campo_id', campoId)),
+  ]);
+  const tem = new Set(atuais.map((a) => a.chave));
+  const modulos = [...new Set(catalogo.map((c) => c.modulo))];
+  alvo.innerHTML = `<form class="perm-form">${modulos.map((m) => `<fieldset><legend>${esc(m)}</legend>${catalogo.filter((c) => c.modulo === m).map((c) => {
+    const pode = !permitidas || permitidas.includes(c.chave);
+    return `<label class="inline"><input type="checkbox" value="${c.chave}"${tem.has(c.chave) ? ' checked' : ''}${pode ? '' : ' disabled'}> <span>${esc(c.rotulo)}${pode ? '' : ' (só o Admin Master concede)'}</span></label>`;
+  }).join('')}</fieldset>`).join('')}
+    <div class="acoes"><button class="btn sec mini" type="button" data-todos="1">Marcar tudo</button><button class="btn sec mini" type="button" data-todos="0">Desmarcar tudo</button>
+    <button class="btn" type="submit">Salvar permissões</button></div></form>`;
+  $$('[data-todos]', alvo).forEach((b) => b.addEventListener('click', () => $$('input[type=checkbox]:not(:disabled)', alvo).forEach((c) => { c.checked = b.dataset.todos === '1'; })));
+  $('form', alvo).addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const caixas = $$('input[type=checkbox]:not(:disabled)', alvo);
+    const incluir = caixas.filter((c) => c.checked && !tem.has(c.value)).map((c) => c.value);
+    const remover = caixas.filter((c) => !c.checked && tem.has(c.value)).map((c) => c.value);
+    try {
+      if (incluir.length) await q(sb.from('permissoes').insert(incluir.map((chave) => ({ user_id: userId, campo_id: campoId, chave, concedido_por: user.id }))));
+      if (remover.length) await q(sb.from('permissoes').delete().eq('user_id', userId).eq('campo_id', campoId).in('chave', remover));
+      aviso(incluir.length || remover.length ? 'Permissões salvas. Valem a partir de agora.' : 'Nada mudou.');
+      if (aoSalvar) aoSalvar();
+    } catch (e) { falha(e); }
+  });
+}
+
+// Admin Master: permissões de um usuário, campo a campo
+async function usuarioPermissoes(id) {
+  if (!exigirLogin()) return;
+  if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
+  const [u, cs, grants] = await Promise.all([
+    q(sb.from('profiles').select('*').eq('id', id).maybeSingle()),
+    q(sb.from('campos').select('id, nome').order('nome')),
+    q(sb.from('permissoes').select('campo_id').eq('user_id', id)),
+  ]);
+  if (!u) return negado('Usuário não encontrado.');
+  const qtd = (c) => grants.filter((g) => g.campo_id === c).length;
+  app.innerHTML = `<a class="voltar" href="#/painel/usuarios">← Usuários</a><h1>Permissões de ${esc(u.nome || u.email)}</h1>
+    <p class="sub">${esc(u.email || '')} · ${PAPEIS[u.papel]}. O cargo é só um rótulo: o acesso vem das caixas marcadas em cada campo. Sem nenhuma caixa, a pessoa não entra no campo.</p>
+    <div class="caixa"><label>Campo<select id="up-campo">${cs.map((c) => `<option value="${c.id}">${esc(c.nome)}${qtd(c.id) ? ` · ${qtd(c.id)} permissões` : ''}</option>`).join('')}</select></label>
+      <div id="up-editor"></div></div>`;
+  const abrir = () => editorPermissoes($('#up-editor'), id, $('#up-campo').value, null, () => {});
+  $('#up-campo').addEventListener('change', abrir);
+  if (cs.length) await abrir(); else $('#up-editor').innerHTML = '<p class="vazio">Nenhum campo cadastrado.</p>';
+}
+
+// Gerente com "equipe.gerenciar": colaboradores do campo e o que cada um pode fazer
+async function equipeDoCampo(campoId, minhas) {
+  const alvo = $('#equipe-campo');
+  const linhas = await q(sb.from('permissoes').select('user_id, chave, user:profiles!permissoes_user_id_fkey(nome, email)').eq('campo_id', campoId));
+  const pessoas = new Map();
+  linhas.forEach((l) => { const p = pessoas.get(l.user_id) || { id: l.user_id, nome: l.user?.nome, email: l.user?.email, chaves: [] }; p.chaves.push(l.chave); pessoas.set(l.user_id, p); });
+  const lista = [...pessoas.values()].filter((p) => p.id !== user.id);
+  const permitidas = ehAdmin() ? null : minhas.filter((k) => k !== 'equipe.gerenciar');
+  alvo.innerHTML = `<p class="vazio">${ehAdmin() ? 'Você define as permissões dos gerentes. O gerente define as dos colaboradores dele.' : 'Você define o que cada colaborador pode fazer neste campo, dentro do que foi liberado para você.'}</p>
+    ${lista.length ? `<div class="tabela-box"><table><tbody>${lista.map((p) => { const gerente = p.chaves.includes('equipe.gerenciar'); return `<tr><td>${esc(p.nome || '')}<br>${esc(p.email || '')}</td>
+      <td>${gerente ? '<span class="chip">Gerente</span>' : '<span class="chip cinza">Colaborador</span>'} ${p.chaves.length} permissões</td>
+      <td>${ehAdmin() || !gerente ? `<button class="btn sec mini" type="button" data-eq-editar="${p.id}">Editar permissões</button>` : '<span class="vazio">Definido pelo Admin Master</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Ninguém além de você tem acesso a este campo.</p>'}
+    <form id="eq-add" class="campos-form"><label>E-mail da pessoa (já cadastrada no site)<input type="email" id="eq-email" required></label><button class="btn sec" type="submit">Adicionar à equipe</button></form>
+    <div id="eq-editor"></div>`;
+  const abrir = (uid, nome) => {
+    $('#eq-editor').innerHTML = `<h3>Permissões de ${esc(nome || 'colaborador')}</h3><div id="eq-caixas"></div>`;
+    editorPermissoes($('#eq-caixas'), uid, campoId, permitidas, () => equipeDoCampo(campoId, minhas));
+    $('#eq-editor').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  $$('[data-eq-editar]').forEach((b) => b.addEventListener('click', () => { const p = pessoas.get(b.dataset.eqEditar); abrir(p.id, p.nome || p.email); }));
+  $('#eq-add').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#eq-email').value }));
+      if (!u) return aviso('Nenhum cadastro com este e-mail. A pessoa precisa criar a conta no site primeiro.', true);
+      if (u.id === user.id) return aviso('Você não altera as suas próprias permissões.', true);
+      abrir(u.id, u.nome || u.email);
+    } catch (e) { falha(e); }
+  });
+}
+
 /* ---------------- Rotas ---------------- */
 
 const ID = '([0-9a-f-]{36})';
@@ -1021,7 +1109,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
 ];
 let navegacao = 0;
