@@ -1,6 +1,6 @@
 /* Fase 5: XP, patentes, conquistas, temporadas, Hall dos Operadores e painel de gamificação do Admin Master. */
 
-const TIPOS_HALL = { xp: ['XP de carreira', 'XP'], pontos: ['Pontos da temporada', 'Pontos'], kd: ['K/D', 'K/D'], eliminacoes: ['Eliminações verificadas', 'Eliminações'], objetivos: ['Objetivos', 'Objetivos'],
+const TIPOS_HALL = { xp: ['XP de carreira', 'XP'], pontos: ['Pontos da temporada', 'Pontos'], objetivos: ['Objetivos', 'Objetivos'],
   especialistas: ['Especialistas (reanimações e ações)', 'Ações'], presenca: ['Presença', 'Jogos'], equipes: ['Unidades', 'Média'] };
 const RARIDADE = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária' };
 const PESOS_XP = [['presenca', 'Participação confirmada'], ['vitoria', 'Vitória'], ['eliminacao', 'Eliminação verificada'], ['objetivo', 'Objetivo confirmado'], ['reanimacao', 'Reanimação simulada'], ['especialista', 'Ação de especialista'], ['fair_play', 'Fair play']];

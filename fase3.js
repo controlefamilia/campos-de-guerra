@@ -9,8 +9,8 @@ const avatarHtml = (o, classe = '') => (o?.avatar_path
 const cartaoOperador = (o) => `<a class="cartao operador" href="#/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)}
   <div><h3>${esc(o.nickname)}</h3><div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}</div></div></a>`;
 const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Partidas com súmula publicada', s ? s.partidas : null],
-  ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null], ['Eliminações verificadas', s ? s.eliminacoes : null],
-  ['K/D', typeof kdTexto === 'function' ? kdTexto(s) : null], ['Objetivos', s ? s.objetivos : null], ['Campos diferentes', s ? s.campos : null],
+  ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null],
+  ['Objetivos', s ? s.objetivos : null], ['Campos diferentes', s ? s.campos : null],
   ['Modalidades', s ? (s.modalidades.length ? s.modalidades.join(', ') : '—') : null], ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null]];
 
 // Recorta (quadrado para a skin, 3:1 para o banner), reduz e regrava a imagem: o arquivo novo sai sem EXIF nem localização
@@ -176,7 +176,7 @@ async function perfilOperador(nick) {
     <div id="po-carreira"></div>
     <div class="caixa"><h2>Estatísticas oficiais</h2>
       ${s ? `<div class="tabela-box"><table><tbody>${linhasEstat(s).map(([r, v]) => `<tr><td>${r}</td><td>${v == null ? ND : esc(String(v))}</td></tr>`).join('')}</tbody></table></div>
-        <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos. K/D usa apenas partidas com eliminações efetuadas e sofridas apuradas.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
+        <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
     <div id="po-unidade"></div><div id="po-form"></div>`;
   carreiraBloco('#po-carreira', o.nickname).catch(() => {});
   q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="#/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});

@@ -4,7 +4,7 @@ const ST_RESULTADO = { nao_iniciado: ['Sem resultado', 'cinza'], rascunho: ['Ras
 const APURACAO = { casual: 'Casual (sem apuração oficial)', classificado: 'Classificado (vale para estatísticas oficiais)', parcial: 'Apuração parcial' };
 const COBERTURA = { nenhuma: 'Sem apuração individual', coletiva: 'Só resultado coletivo (vitória, derrota, objetivos)', individual: 'Individual (eliminações por jogador)' };
 const RES = { vitoria: 'Vitória', derrota: 'Derrota', empate: 'Empate', sem_resultado: 'Sem resultado' };
-const COLS_NUM = [['eliminacoes', 'Elim.', 'Eliminações efetuadas'], ['sofridas', 'Sofr.', 'Eliminações sofridas'], ['objetivos', 'Obj.', 'Objetivos'], ['reanimacoes', 'Rean.', 'Reanimações simuladas'], ['acoes_especialista', 'Esp.', 'Ações de especialista'], ['penalidades', 'Pen.', 'Penalidades']];
+const COLS_NUM = [['objetivos', 'Obj.', 'Objetivos'], ['reanimacoes', 'Rean.', 'Reanimações simuladas'], ['acoes_especialista', 'Esp.', 'Ações de especialista'], ['penalidades', 'Pen.', 'Penalidades']];
 const nd = (v) => (v == null ? ND : esc(String(v)));
 const chipRes = (s) => `<span class="chip ${ST_RESULTADO[s][1]}">${ST_RESULTADO[s][0]}</span>`;
 function kdTexto(s) {
@@ -33,7 +33,7 @@ async function resultadosEvento(id) {
         <td><select data-c="resultado"${travado ? ' disabled' : ''}><option value="">N/D</option>${Object.entries(RES).map(([k, v]) => `<option value="${k}"${k === l.resultado ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
         ${COLS_NUM.map((c) => `<td><input data-c="${c[0]}" type="number" min="0" max="999" step="1" aria-label="${c[2]}" value="${l[c[0]] ?? ''}"${travado ? ' disabled' : ''}></td>`).join('')}<td>${fp(l.fair_play)}</td></tr>`).join('')}</tbody></table></div>
     ${travado ? '' : `<div class="acoes"><button class="btn" type="button" data-sm-salvar="${s.id}">Salvar súmula</button></div>
-      <details><summary>Importar de planilha (CSV)</summary><p class="vazio">Uma linha por participante: nome;facção;resultado;eliminações;sofridas;objetivos. Resultado: vitoria, derrota, empate ou vazio. O nome precisa ser igual ao da lista acima. Campo vazio fica como N/D.</p>
+      <details><summary>Importar de planilha (CSV)</summary><p class="vazio">Uma linha por participante: nome;facção;resultado;objetivos. Resultado: vitoria, derrota, empate ou vazio. O nome precisa ser igual ao da lista acima. Campo vazio fica como N/D.</p>
         <textarea data-csv placeholder="Fulano de Tal;Azul;vitoria;12;4;2"></textarea><button class="btn sec mini" type="button" data-csv-ver="${s.id}">Conferir antes de aplicar</button><div data-csv-previa></div></details>`}</div>`;
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a><h1>Súmulas e resultados</h1>
     <p>${chipRes(e.resultado_status)} ${e.resultado_versao ? `Versão ${e.resultado_versao}, publicada em ${dataBR(e.resultado_publicado_em)}.` : 'Nada publicado ainda.'} ${e.resultado_versao ? `<a href="../#/resultado/${id}" target="_blank" rel="noopener">Ver página pública</a>` : ''}</p>
@@ -76,7 +76,7 @@ async function resultadosEvento(id) {
   $$('[data-csv-ver]').forEach((b) => b.addEventListener('click', () => {
     linhasVistas.clear();
     const caixa = b.closest('[data-sumula]'), previa = $('[data-csv-previa]', caixa);
-    const campos = ['faccao', 'resultado', 'eliminacoes', 'sofridas', 'objetivos'];
+    const campos = ['faccao', 'resultado', 'objetivos'];
     const linhas = $('[data-csv]', caixa).value.split(/\r?\n/).map((t) => t.trim()).filter(Boolean).map((t, n) => {
       const p = t.split(/[;\t]/).map((x) => x.trim()); const tr = $$('tbody tr', caixa).filter((r) => r.dataset.nome === (p[0] || '').toLowerCase());
       let erro = '';
@@ -109,8 +109,8 @@ async function resultadoPublico(id) {
   // Agregados por lado e por unidade: só soma o que foi apurado; sem apuração fica N/D
   const agregar = (chave) => { const m = new Map(); r.linhas.forEach((l) => { const k = l[chave]; if (!k) return; const g = m.get(k) || { nome: k, ops: 0, vit: 0, part: 0, elim: null, obj: null }; g.part++; if (l.resultado === 'vitoria') g.vit++;
     if (l.eliminacoes != null) g.elim = (g.elim || 0) + l.eliminacoes; if (l.objetivos != null) g.obj = (g.obj || 0) + l.objetivos; m.set(k, g); }); return [...m.values()].sort((a, b) => b.vit - a.vit || (b.obj || 0) - (a.obj || 0)); };
-  const tabelaAg = (titulo, rot, linhas) => (linhas.length ? `<div class="caixa"><h2>${titulo}</h2><div class="tabela-box"><table><thead><tr><th>${rot}</th><th>Participações</th><th>Vitórias individuais</th><th>Objetivos</th><th>Eliminações</th></tr></thead><tbody>
-    ${linhas.map((g) => `<tr><td><b>${esc(g.nome)}</b></td><td>${g.part}</td><td>${g.vit}</td><td>${nd(g.obj)}</td><td>${nd(g.elim)}</td></tr>`).join('')}</tbody></table></div></div>` : '');
+  const tabelaAg = (titulo, rot, linhas) => (linhas.length ? `<div class="caixa"><h2>${titulo}</h2><div class="tabela-box"><table><thead><tr><th>${rot}</th><th>Participações</th><th>Vitórias individuais</th><th>Objetivos</th></tr></thead><tbody>
+    ${linhas.map((g) => `<tr><td><b>${esc(g.nome)}</b></td><td>${g.part}</td><td>${g.vit}</td><td>${nd(g.obj)}</td></tr>`).join('')}</tbody></table></div></div>` : '');
   const temNum = (c) => r.linhas.some((l) => l[c] != null);
   const cols = COLS_NUM.filter((c) => temNum(c[0]));
   app.innerHTML = `<a class="voltar" href="#/evento/${id}">← ${esc(r.titulo)}</a>${r.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(r.banner_path))}" alt="">` : ''}
@@ -146,11 +146,11 @@ async function aar(id) {
       <p class="vazio">É o registro do dia do evento: mudar de unidade depois não altera este relatório.</p></div>
     <div class="caixa"><h2>Seu desempenho</h2>${L.length ? `<div class="stats">
         <div class="stat"><b>${L.filter((l) => l.resultado === 'vitoria').length}–${L.filter((l) => l.resultado === 'derrota').length}–${L.filter((l) => l.resultado === 'empate').length}</b><span>Vitórias–derrotas–empates</span></div>
-        <div class="stat"><b>${nd(somaDe('eliminacoes'))}</b><span>Eliminações verificadas</span></div><div class="stat"><b>${kd ? esc(kd) : ND}</b><span>K/D</span></div>
+        
         <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>XP ganho neste evento</span></div></div>
       <div class="tabela-box"><table><thead><tr><th>Partida</th><th>Facção / lado</th><th>Resultado</th>${COLS_NUM.map((c) => `<th title="${c[2]}">${c[1]}</th>`).join('')}<th>Fair play</th></tr></thead><tbody>
         ${L.map((l) => `<tr><td>${esc(l.sumula_nome)}</td><td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${COLS_NUM.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}<td>${l.fair_play == null ? ND : l.fair_play ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="vazio">K/D é a soma das eliminações efetuadas dividida pela soma das sofridas, só nas partidas em que os dois números foram apurados. O XP deste evento soma presença e resultado, conforme a regra em vigor.</p>`
+      <p class="vazio">O XP deste evento soma presença e resultado, conforme a regra em vigor.</p>`
       : '<p class="vazio">Sua presença está registrada, mas você não aparece na súmula publicada.</p>'}
       <div class="acoes">${L.length ? '<button class="btn" type="button" id="aar-compartilhar">Compartilhar meu resultado</button>' : ''}<a class="btn sec" href="#/resultado/${id}">Ver resultado completo e álbum</a><a class="btn sec" href="#/campo/${r.campo_id}">Avaliar o campo</a></div></div>
     <div class="caixa"><h2>Contestação</h2>${m.contestacoes.map((c) => `<p><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> ${esc(c.texto)}${c.resposta ? `<br><span class="vazio">Resposta: ${esc(c.resposta)}</span>` : ''}</p>`).join('')}
@@ -158,7 +158,7 @@ async function aar(id) {
   q(sb.from('xp_ledger').select('xp').eq('evento_id', id).eq('user_id', user.id)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.xp, 0) + ' XP'; }).catch(() => {});
   $('#aar-compartilhar')?.addEventListener('click', async () => {
     const link = new URL(RAIZ || '.', document.baseURI).href + '#/resultado/' + id;
-    const texto = `Missão concluída: ${r.titulo}, no campo ${r.campo}. ${L.filter((l) => l.resultado === 'vitoria').length} vitórias em ${L.length} ${L.length === 1 ? 'partida' : 'partidas'}${somaDe('objetivos') != null ? `, ${somaDe('objetivos')} objetivos` : ''}${kd ? `, K/D ${kd}` : ''}.`;
+    const texto = `Missão concluída: ${r.titulo}, no campo ${r.campo}. ${L.filter((l) => l.resultado === 'vitoria').length} vitórias em ${L.length} ${L.length === 1 ? 'partida' : 'partidas'}${somaDe('objetivos') != null ? `, ${somaDe('objetivos')} objetivos` : ''}.`;
     try { if (navigator.share) await navigator.share({ title: 'Campo de Batalha', text: texto, url: link }); else { await navigator.clipboard.writeText(texto + ' ' + link); aviso('Texto e link copiados.'); } } catch (err) { if (err?.name !== 'AbortError') aviso('Não foi possível compartilhar.', true); }
   });
   $('#aar-ct')?.addEventListener('submit', async (ev) => { ev.preventDefault(); try { await q(sb.rpc('contestar_resultado', { p_evento: id, p_texto: $('#aar-texto').value })); aviso('Contestação enviada para a organização.'); rotear(); } catch (err) { falha(err); } });
@@ -193,7 +193,7 @@ async function comparar(a, b) {
       <label>De<input type="date" id="cp-de" disabled></label><label>Até<input type="date" id="cp-ate" disabled></label>
       <label>Modalidade<select id="cp-mod"><option value="">Todas</option>${opcoes(MODALIDADES)}</select></label></div>
       <div class="tabela-box"><table><thead><tr><th></th><th>${avatarHtml(x)} ${esc(x.nickname)}</th><th>${avatarHtml(y)} ${esc(y.nickname)}</th></tr></thead><tbody id="cp-linhas"></tbody></table></div>
-      <p class="vazio">Os dois lados usam o mesmo período e a mesma modalidade. N/D significa que o dado não existe ou que o operador preferiu não mostrar; não é zero. K/D não mede habilidade sozinho: objetivos, vitórias e fair play contam tanto quanto.</p></div>`;
+      <p class="vazio">Os dois lados usam o mesmo período e a mesma modalidade. N/D significa que o dado não existe ou que o operador preferiu não mostrar; não é zero. O que conta aqui é presença, vitória, objetivos e fair play.</p></div>`;
   const iso = (d) => d.toISOString().slice(0, 10);
   const desenhar = async () => {
     const p = $('#cp-periodo').value, hoje = new Date(); let de = null, ate = null;

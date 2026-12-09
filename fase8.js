@@ -15,7 +15,8 @@ async function jogoAoVivo(id) {
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
   if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste evento.');
   const regra = (await q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle())) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
-  let partidas = [], atual = null, registros = [];
+  let partidas = [], atual = null, registros = [], destaques = [], presentes = [];
+  const TIPO_DESTAQUE = { jogo: 'Destaque do jogo', objetivo: 'Destaque em objetivos', fair_play: 'Destaque de fair play' };
 
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
@@ -27,6 +28,8 @@ async function jogoAoVivo(id) {
     if (atual) atual = partidas.find((p) => p.id === atual.id) || null;
     if (!atual) atual = partidas.find((p) => p.status === 'em_andamento' || p.status === 'pausada') || partidas[partidas.length - 1] || null;
     registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
+    destaques = atual ? await q(sb.from('partida_destaques').select('id, tipo, motivo, ingresso_id').eq('partida_id', atual.id).eq('anulado', false)) : [];
+    if (conduz && !presentes.length) { try { presentes = await q(sb.from('ingressos').select('id, participante_nome').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome')); } catch { presentes = []; } }
   };
   const fotoUrl = async (path) => (await sb.storage.from('jogo').createSignedUrl(path, 600)).data?.signedUrl;
 
@@ -77,6 +80,15 @@ async function jogoAoVivo(id) {
           <label>Foto (opcional, tirada na hora ou da galeria)<input type="file" id="jr-foto" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
           <button class="btn" type="submit">Registrar</button></form>
         <p class="vazio">Cada registro guarda o minuto do jogo e quem registrou. As fotos ficam visíveis só para a equipe do campo.</p></div>
+      ${conduz || destaques.length ? `<div class="caixa"><h2>Destaques da partida</h2>
+        ${destaques.length ? `<div class="grade">${destaques.map((d) => `<div class="medalha epica">${typeof medalhaIcone === 'function' ? medalhaIcone('epica') : ''}<b>${esc(presentes.find((x) => x.id === d.ingresso_id)?.participante_nome || 'Participante')}</b><span>${TIPO_DESTAQUE[d.tipo]}</span>${d.motivo ? `<span class="vazio">${esc(d.motivo)}</span>` : ''}
+          ${conduz ? `<button class="btn sec mini" type="button" data-tirar-destaque="${d.id}">Retirar</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nenhum destaque indicado ainda.</p>'}
+        ${conduz ? (presentes.length ? `<form id="jg-destaque" class="campos-form">
+          <label>Jogador (com entrada registrada na portaria)<select id="jd-ing" required>${presentes.map((x) => `<option value="${x.id}">${esc(x.participante_nome || 'Sem nome')}</option>`).join('')}</select></label>
+          <label>Reconhecimento<select id="jd-tipo">${Object.entries(TIPO_DESTAQUE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+          <label>Motivo (opcional)<input id="jd-motivo" maxlength="200" placeholder="Ex.: segurou o objetivo sozinho por 10 minutos"></label>
+          <button class="btn sec" type="submit">Indicar destaque</button></form>` : '<p class="vazio">Os jogadores aparecem aqui depois que a portaria registrar a entrada deles.</p>') : ''}
+        <p class="vazio">Os destaques são indicados por quem conduz o jogo e valem como reconhecimento individual, no lugar de contagem de eliminações.</p></div>` : ''}
       <div class="caixa"><div class="linha"><h2>Linha do tempo</h2><span class="vazio">${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}</span></div>
         ${registros.length ? `<div class="jg-linha-tempo">${registros.map((r) => `<div class="jg-reg ${r.tipo}${r.anulado ? ' anulado' : ''}">
           <span class="jg-min">${relogio(r.segundo)}</span>
@@ -104,6 +116,14 @@ async function jogoAoVivo(id) {
       const url = await fotoUrl(b.dataset.foto);
       if (!url) return aviso('Não foi possível abrir a foto.', true);
       b.outerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="jg-foto" src="${esc(url)}" alt="Foto do registro"></a>`;
+    }));
+    $('#jg-destaque')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try { await q(sb.from('partida_destaques').insert({ partida_id: p.id, evento_id: id, ingresso_id: $('#jd-ing').value, tipo: $('#jd-tipo').value, motivo: $('#jd-motivo').value.trim() || null }));
+        aviso('Destaque indicado.'); await carregar(); desenharPainel(); } catch (err) { aviso(/duplicate|unique/i.test(err.message || '') ? 'Este jogador já tem esse destaque nesta partida.' : (err.message || 'Não foi possível indicar.'), true); }
+    });
+    $$('[data-tirar-destaque]').forEach((b) => b.addEventListener('click', async () => {
+      try { await q(sb.from('partida_destaques').update({ anulado: true }).eq('id', b.dataset.tirarDestaque)); await carregar(); desenharPainel(); } catch (err) { falha(err); }
     }));
     $('#jg-reg').addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -138,7 +158,7 @@ async function jogoAoVivo(id) {
   // Sincroniza com o que os outros colaboradores registraram, sem atrapalhar quem está digitando
   jogoSinc = setInterval(async () => {
     if (!$('#jg-painel')) return pararJogo();
-    if (document.hidden || document.activeElement?.closest('#jg-reg, #jg-nova')) return;
+    if (document.hidden || document.activeElement?.closest('#jg-reg, #jg-nova, #jg-destaque')) return;
     try { const antes = JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length]); await carregar();
       if (antes !== JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length])) desenhar(); } catch { /* tenta de novo no próximo ciclo */ }
   }, 6000);
