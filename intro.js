@@ -1,5 +1,5 @@
 /* Intro de abertura (6 s): só na PRIMEIRA visita, só para quem chega pela página inicial.
-   - Cenas reais curtas (assets/intro.mp4, ~1 MB, sem som) → clarão de explosão desenhado em código → logo → o site entra com fade-in.
+   - Cenas reais curtas (assets/intro.mp4, ~185 KB, sem som, filtro caqui com falha de transmissão; cenas do Pexels, licença livre) → clarão de explosão desenhado em código → logo → o site entra com fade-in.
    - Botão "Pular", e qualquer toque ou tecla encerra. O site carrega por trás enquanto a intro roda.
    - Sem o vídeo (rede lenta, economia de dados ou arquivo ausente), roda só a explosão com o logo (~2,5 s).
    - Quem pediu menos movimento no aparelho não vê a intro. */
@@ -39,7 +39,7 @@
   const raiz = document.body.dataset.area && document.body.dataset.area !== 'site' ? '../' : '';
   const el = document.createElement('div');
   el.id = 'abb-intro'; el.setAttribute('role', 'presentation');
-  el.innerHTML = `${lenta ? '' : `<video muted playsinline preload="auto" poster=""><source src="${raiz}assets/intro.webm" type="video/webm"><source src="${raiz}assets/intro.mp4" type="video/mp4"></video>`}
+  el.innerHTML = `${lenta ? '' : `<video muted playsinline preload="auto" src="${raiz}assets/intro.mp4?v=1"></video>`}
     <canvas></canvas><div class="clarao"></div>
     <div class="marca"><img src="${raiz}assets/logo-96.webp" srcset="${raiz}assets/logo.png 512w" sizes="210px" alt="Airsoft Base Brasil"><b>Airsoft Base Brasil</b><small>Sua próxima missão começa aqui</small></div>
     <button type="button" class="pular">Pular ›</button>`;
@@ -96,7 +96,7 @@
     if (comecou) return; comecou = true; v.classList.add('tocando');
     timers.push(setTimeout(explodir, 4300), setTimeout(fim, 6200));
   });
-  v.addEventListener('error', () => { if (!comecou) { comecou = true; semVideo(); } }, true);
+  v.addEventListener('error', () => { if (!comecou) { comecou = true; v.remove(); semVideo(); } });
   v.play().catch(() => { if (!comecou) { comecou = true; semVideo(); } });
   // Rede lenta: se o vídeo não começar em 1,5 s, segue sem ele
   timers.push(setTimeout(() => { if (!comecou) { comecou = true; v.remove(); semVideo(); } }, 1500));

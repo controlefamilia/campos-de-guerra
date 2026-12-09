@@ -19,3 +19,8 @@ O crédito não aparece na interface; fica registrado aqui.
 | Capa da Central do Operador | Taiwangun | https://unsplash.com/photos/isd_Aw2_4K4 | photo-1769430534992-0c5f4a6c3fa3 |
 | Capa de Benefícios | Taiwangun | https://unsplash.com/photos/Raoz8bPdoUQ | photo-1776687774155-eb2745fa530b |
 | Capa de Avisos | Taiwangun | https://unsplash.com/photos/vqWFVhV_cew | photo-1690966481120-b7a406e149a0 |
+
+## Intro de abertura (assets/intro.mp4)
+Cenas do Pexels (licença Pexels: uso comercial livre, edição permitida, crédito opcional), cortadas e com filtro caqui:
+- Soldier Silhouette in Smoky Battlefield Scene — Amar Preciado — https://www.pexels.com/video/soldier-silhouette-in-smoky-battlefield-scene-30892759/
+- Vídeos Pexels 14443228, 12767126 e 14443133 (operadores táticos e entrada em CQB), baixados de pexels.com em 09/12/2026.
