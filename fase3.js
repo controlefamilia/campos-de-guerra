@@ -13,7 +13,7 @@ const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : nul
   ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null], ['K/D, eliminações e objetivos', null], ['Patente e XP', null]];
 
 // Recorta (quadrado para a skin, 3:1 para o banner), reduz e regrava a imagem: o arquivo novo sai sem EXIF nem localização
-async function imagemPerfil(arquivo, largura, altura) {
+async function imagemPerfil(arquivo, largura, altura, pasta) {
   if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type)) throw new Error('Envie uma imagem JPG, PNG ou WebP.');
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Imagem muito grande (máximo 15 MB).');
   const bmp = await createImageBitmap(arquivo);
@@ -22,7 +22,7 @@ async function imagemPerfil(arquivo, largura, altura) {
   const c = document.createElement('canvas'); c.width = largura; c.height = altura;
   c.getContext('2d').drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, largura, altura);
   const blob = await new Promise((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error('Não foi possível processar a imagem.'))), 'image/jpeg', 0.86));
-  const caminho = `perfis/${user.id}/${crypto.randomUUID()}.jpg`;
+  const caminho = `${pasta || 'perfis/' + user.id}/${crypto.randomUUID()}.jpg`;
   const { error } = await sb.storage.from('midia').upload(caminho, blob, { contentType: 'image/jpeg' });
   if (error) throw error;
   return caminho;
@@ -67,7 +67,7 @@ async function operador() {
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
-      <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<a class="btn sec mini" href="#/operadores">Buscar operadores</a></div>
+      <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/unidades">Minha Unidade e convites</a></div></div>
       <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="#/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
     </div>
     <div class="caixa"><h2>Identidade e skin</h2>
@@ -173,7 +173,8 @@ async function perfilOperador(nick) {
     <div class="caixa"><h2>Estatísticas oficiais</h2>
       ${s ? `<div class="tabela-box"><table><tbody>${linhasEstat(s).map(([r, v]) => `<tr><td>${r}</td><td>${v == null ? ND : esc(String(v))}</td></tr>`).join('')}</tbody></table></div>
         <p class="vazio">Contam só presenças registradas na portaria. K/D, objetivos, patente e XP aparecem quando houver resultados oficiais publicados.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
-    <div id="po-form"></div>`;
+    <div id="po-unidade"></div><div id="po-form"></div>`;
+  q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="#/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});
   $('#po-seguir')?.addEventListener('click', async () => { try { await q(sb.rpc('seguir_operador', { p_alvo: o.id, p_seguir: !o.sigo })); rotear(); } catch (err) { falha(err); } });
   $('#po-bloquear')?.addEventListener('click', async (ev) => {
     if (!o.bloqueei && !doisToques(ev.target, 'Confirmar bloqueio')) return;
@@ -233,4 +234,133 @@ async function moderacao() {
     ev.preventDefault();
     try { await q(sb.rpc('responder_lgpd', { p_id: f.dataset.lgpd, p_status: $('[data-st]', f).value, p_resposta: $('[data-resp]', f).value })); aviso('Resposta registrada.'); rotear(); } catch (err) { falha(err); }
   }));
+}
+
+/* ---------------- Minha Unidade: equipes, squads, convites ---------------- */
+
+const CARGOS = { comandante: 'Comandante', subcomandante: 'Subcomandante', lider_squad: 'Líder de squad', lider_grupo: 'Líder de grupo', membro: 'Membro' };
+const brasaoHtml = (e, classe = '') => (e.brasao_path ? `<img class="avatar ${classe}" src="${esc(urlMidia(e.brasao_path))}" alt="" loading="lazy">` : `<span class="avatar ${classe}" aria-hidden="true">${esc(e.sigla || '?')}</span>`);
+const cartaoEquipe = (e) => `<a class="cartao operador" href="#/unidade/${e.id}">${brasaoHtml(e)}
+  <div><h3>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h3><div class="meta"><span>${e.tipo === 'squad' ? 'Squad independente' : 'Equipe'}</span>${e.cidade || e.uf ? `<span>${esc(localTxt(e.cidade, e.uf))}</span>` : ''}
+    <span>${e.membros} de ${e.limite_membros} integrantes</span></div>${e.recrutando ? '<span class="chip ok">Recrutando</span>' : ''}</div></a>`;
+
+async function unidades() {
+  const [minha, convites] = user ? await Promise.all([q(sb.rpc('minha_equipe')), q(sb.rpc('meus_convites'))]) : [null, []];
+  app.innerHTML = `<h1>Unidades</h1><p class="sub">Equipes permanentes e squads independentes. Cargo na unidade é só organização do time: não dá nenhum acesso administrativo no site.</p>
+    ${convites.map((c) => `<div class="caixa destaque"><span class="chip ok">Convite</span><p>${c.de ? esc(c.de) + ' convidou você para' : 'Você foi convidado para'} <b>${esc(c.equipe.nome)}</b> [${esc(c.equipe.sigla)}]. Vale até ${dataBR(c.expira_em)}.</p>
+      <div class="acoes"><button class="btn mini" type="button" data-cv="${c.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-cv="${c.id}" data-ok="0">Recusar</button><a class="btn sec mini" href="#/unidade/${c.equipe.id}">Ver unidade</a></div></div>`).join('')}
+    <div class="acoes">${minha ? `<a class="btn" href="#/unidade/${minha}">Abrir minha unidade</a>` : user ? '<a class="btn" href="#/unidade/nova">Criar unidade</a>' : '<a class="btn" href="#/entrar">Entrar para criar ou participar</a>'}</div>
+    <form id="bu" class="caixa"><div class="campos-form">
+      <label>Nome ou sigla<input id="bu-termo" maxlength="40" autocomplete="off"></label>
+      <label>Estado<select id="bu-uf"><option value="">Todos</option>${opcoes(UFS)}</select></label></div>
+      <label class="inline"><input type="checkbox" id="bu-rec"> Só quem está recrutando</label>
+      <button class="btn" type="submit">Buscar</button></form>
+    <div id="bu-lista" class="grade"></div>`;
+  const buscar = async () => { const l = await q(sb.rpc('buscar_equipes', { p_termo: $('#bu-termo').value, p_uf: $('#bu-uf').value || null, p_recrutando: $('#bu-rec').checked })); $('#bu-lista').innerHTML = l.map(cartaoEquipe).join('') || '<p class="vazio">Nenhuma unidade encontrada.</p>'; };
+  $('#bu').addEventListener('submit', (ev) => { ev.preventDefault(); buscar().catch(falha); });
+  $$('[data-cv]').forEach((b) => b.addEventListener('click', async () => {
+    try { const id = await q(sb.rpc('responder_convite', { p_convite: b.dataset.cv, p_token: null, p_aceitar: b.dataset.ok === '1' })); aviso(b.dataset.ok === '1' ? 'Você entrou na unidade.' : 'Convite recusado.'); if (id) ir('#/unidade/' + id); else rotear(); } catch (err) { falha(err); }
+  }));
+  await buscar();
+}
+
+function formEquipe(e = {}) {
+  return `<div class="campos-form">
+      <label>Nome<input id="un-nome" required minlength="3" maxlength="40" value="${esc(e.nome || '')}"></label>
+      <label>Sigla (2 a 5 letras ou números)<input id="un-sigla" required maxlength="5" pattern="[A-Za-z0-9]{2,5}" value="${esc(e.sigla || '')}"></label>
+      ${e.id ? '' : '<label>Tipo<select id="un-tipo"><option value="equipe">Equipe permanente (pode ter vários squads)</option><option value="squad">Squad independente</option></select></label>'}
+      <label>Cidade<input id="un-cidade" maxlength="80" value="${esc(e.cidade || '')}"></label>
+      <label>Estado (UF)<select id="un-uf"><option value="">Selecione</option>${opcoes(UFS, e.uf)}</select></label>
+      ${e.id ? `<label>Limite de integrantes<input type="number" id="un-limite" min="2" max="200" value="${e.limite_membros}"></label>` : ''}</div>
+    <label>Descrição (até 500 caracteres)<textarea id="un-desc" maxlength="500">${esc(e.descricao || '')}</textarea></label>
+    <label class="inline"><input type="checkbox" id="un-publica"${e.publica === false ? '' : ' checked'}> <span>Unidade pública <span class="vazio">aparece na busca; desligada, só os integrantes veem</span></span></label>
+    <label class="inline"><input type="checkbox" id="un-rec"${e.recrutando ? ' checked' : ''}> <span>Recrutando <span class="vazio">aceita pedidos de ingresso</span></span></label>`;
+}
+const dadosEquipe = () => ({ nome: $('#un-nome').value, sigla: $('#un-sigla').value, tipo: $('#un-tipo')?.value, cidade: $('#un-cidade').value, uf: $('#un-uf').value, descricao: $('#un-desc').value,
+  publica: $('#un-publica').checked, recrutando: $('#un-rec').checked, ...($('#un-limite') ? { limite_membros: parseInt($('#un-limite').value, 10) } : {}) });
+
+async function novaUnidade() {
+  if (!exigirLogin()) return;
+  if (!perfil?.nickname) { app.innerHTML = '<div class="caixa"><h2>Falta o nickname</h2><p>Escolha seu nickname na Central do Operador antes de criar uma unidade.</p><a class="btn" href="#/operador">Abrir Central do Operador</a></div>'; return; }
+  app.innerHTML = `<a class="voltar" href="#/unidades">← Unidades</a><h1>Criar unidade</h1><form id="un" class="caixa">${formEquipe()}<button class="btn" type="submit">Criar unidade</button></form>`;
+  $('#un').addEventListener('submit', async (ev) => { ev.preventDefault(); try { const id = await q(sb.rpc('criar_equipe', { p: dadosEquipe() })); aviso('Unidade criada. Você é o comandante.'); ir('#/unidade/' + id); } catch (err) { falha(err); } });
+}
+
+async function unidade(id) {
+  const e = await q(sb.rpc('equipe_detalhe', { p_equipe: id }));
+  if (!e) { app.innerHTML = '<div class="caixa"><h2>Unidade não disponível</h2><p>Esta unidade não existe ou é privada.</p><a class="btn sec" href="#/unidades">Buscar unidades</a></div>'; return; }
+  const lista = e.lista_membros;
+  const meu = e.meu_cargo, comando = meu === 'comandante' || meu === 'subcomandante', lider = comando || meu === 'lider_squad';
+  const nomeSquad = (s) => e.squads.find((x) => x.id === s)?.nome;
+  const linhaMembro = (m) => `<div class="item-linha"><div>${m.publico ? `<a href="#/operador/${encodeURIComponent(m.nickname)}">` : ''}${avatarHtml(m)} <b>${esc(m.nickname || 'Operador')}</b>${m.publico ? '</a>' : ''}
+      <p class="vazio">${CARGOS[m.cargo]}${m.squad_id && nomeSquad(m.squad_id) ? ' · Squad ' + esc(nomeSquad(m.squad_id)) : ''}${m.classe ? ' · ' + esc(m.classe) : ''}</p></div>
+    ${comando && m.id !== user?.id && m.cargo !== 'comandante' && !(meu === 'subcomandante' && m.cargo === 'subcomandante') ? `<div class="acoes">
+      <select data-m-cargo="${m.id}" aria-label="Cargo de ${esc(m.nickname || '')}">${Object.entries(CARGOS).filter(([k]) => k !== 'comandante' && (meu === 'comandante' || k !== 'subcomandante')).map(([k, v]) => `<option value="${k}"${k === m.cargo ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      ${e.squads.length ? `<select data-m-squad="${m.id}" aria-label="Squad de ${esc(m.nickname || '')}"><option value="">Sem squad</option>${e.squads.map((s) => `<option value="${s.id}"${s.id === m.squad_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
+      ${meu === 'comandante' ? `<button class="btn sec mini" type="button" data-m-transferir="${m.id}">Passar o comando</button>` : ''}
+      <button class="btn sec mini" type="button" data-m-remover="${m.id}">Remover</button></div>` : ''}</div>`;
+  const linkConvite = (t) => `${location.origin}/#/convite/${t}`;
+  app.innerHTML = `<a class="voltar" href="#/unidades">← Unidades</a>
+    <div class="caixa identidade">${e.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(e.banner_path))}" alt="">` : ''}
+      <div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>
+        <div class="meta"><span>${e.tipo === 'squad' ? 'Squad independente' : 'Equipe'}</span>${e.cidade || e.uf ? `<span>${esc(localTxt(e.cidade, e.uf))}</span>` : ''}<span>${e.membros} de ${e.limite_membros} integrantes</span></div>
+        ${e.descricao ? `<p class="regras">${esc(e.descricao)}</p>` : ''}
+        <div class="acoes">${meu ? `<span class="chip ok">Você: ${CARGOS[meu]}</span><button class="btn sec mini" type="button" id="un-sair">Sair da unidade</button>`
+          : e.meu_pedido ? '<span class="chip alerta">Pedido enviado</span><button class="btn sec mini" type="button" id="un-cancelar-pedido">Cancelar pedido</button>'
+          : e.recrutando && user ? '<button class="btn mini" type="button" id="un-pedir">Pedir para entrar</button>' : e.recrutando ? '<a class="btn mini" href="#/entrar">Entrar para pedir vaga</a>' : '<span class="chip cinza">Não está recrutando</span>'}</div></div></div></div>
+    <div id="un-form-pedido"></div>
+    ${meu ? `<div class="duas"><div class="caixa"><h2>Avisos</h2>${e.avisos.length ? e.avisos.map((a) => `<div class="item-linha"><div><p class="regras">${esc(a.texto)}</p><p class="vazio">${esc(a.autor || '')} · ${dataBR(a.created_at)}</p></div></div>`).join('') : '<p class="vazio">Nenhum aviso.</p>'}
+        ${lider ? '<form id="un-aviso" class="campos-form"><label>Novo aviso<input id="av-texto" required maxlength="500"></label><button class="btn sec" type="submit">Publicar aviso</button></form>' : ''}</div>
+      <div class="caixa"><h2>Calendário da unidade</h2>${e.calendario.length ? e.calendario.map((c) => `<div class="item-linha"><div><a href="#/evento/${c.id}"><b>${esc(c.titulo)}</b></a><p class="vazio">${esc(c.campo)} · ${dataBR(c.data_inicio)} · ${c.vao} ${c.vao === 1 ? 'integrante vai' : 'integrantes vão'}</p></div></div>`).join('') : '<p class="vazio">Nenhum integrante com ingresso para eventos futuros.</p>'}</div></div>` : ''}
+    <div class="caixa"><h2>Integrantes</h2><div id="un-membros"></div></div>
+    ${comando && e.tipo === 'equipe' ? `<div class="caixa"><h2>Squads</h2>${e.squads.length ? e.squads.map((s) => `<div class="item-linha"><div><b>${esc(s.nome)}</b></div><div class="acoes"><button class="btn sec mini" type="button" data-sq-del="${s.id}">Excluir</button></div></div>`).join('') : '<p class="vazio">Nenhum squad. Exemplos: Alpha, Bravo, Charlie.</p>'}
+      <form id="un-squad" class="campos-form"><label>Novo squad<input id="sq-nome" required minlength="2" maxlength="30"></label><button class="btn sec" type="submit">Criar squad</button></form></div>` : ''}
+    ${lider ? `<div class="caixa"><h2>Convites e pedidos</h2>
+      <h3>Pedidos para entrar</h3>${e.pedidos.length ? e.pedidos.map((p) => `<div class="item-linha"><div><b>${esc(p.nickname || 'Operador')}</b><p class="vazio">${dataBR(p.created_at)}${p.mensagem ? ' · ' + esc(p.mensagem) : ''}</p></div>
+        <div class="acoes"><button class="btn mini" type="button" data-pd="${p.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-pd="${p.id}" data-ok="0">Recusar</button></div></div>`).join('') : '<p class="vazio">Nenhum pedido.</p>'}
+      <h3>Convites em aberto</h3>${e.convites.length ? e.convites.map((c) => `<div class="item-linha"><div>${c.token ? `<b>Link de convite</b> <span class="vazio">${c.usos} de ${c.max_usos} usos</span><div class="qr pequeno" data-qr-link="${esc(linkConvite(c.token))}"></div>` : `<b>${esc(c.nickname || 'Operador')}</b>`}<p class="vazio">Vale até ${dataBR(c.expira_em)}</p></div>
+        <div class="acoes">${c.token ? `<button class="btn sec mini" type="button" data-copiar-link="${esc(linkConvite(c.token))}">Copiar link</button>` : ''}<button class="btn sec mini" type="button" data-cv-rev="${c.id}">Revogar</button></div></div>`).join('') : '<p class="vazio">Nenhum convite em aberto.</p>'}
+      <form id="un-convidar" class="campos-form"><label>Convidar por nickname<input id="cv-nick" maxlength="20" required></label><button class="btn sec" type="submit">Enviar convite</button></form>
+      <form id="un-link" class="campos-form"><label>Link ou QR Code: quantas pessoas podem usar<input type="number" id="cv-usos" min="1" max="50" value="10"></label><label>Validade (dias)<input type="number" id="cv-dias" min="1" max="30" value="7"></label><button class="btn sec" type="submit">Gerar link de convite</button></form></div>` : ''}
+    ${comando ? `<div class="caixa"><h2>Dados da unidade</h2><form id="un-editar">${formEquipe(e)}
+      <div class="campos-form"><label>Brasão<input type="file" id="un-brasao" accept="image/jpeg,image/png,image/webp"></label><label>Banner<input type="file" id="un-banner" accept="image/jpeg,image/png,image/webp"></label></div>
+      <button class="btn" type="submit">Salvar unidade</button></form></div>` : ''}`;
+  $('#un-membros').innerHTML = lista.length ? lista.map(linhaMembro).join('') : '<p class="vazio">Os integrantes desta unidade preferem não aparecer.</p>';
+  $$('[data-qr-link]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qrLink); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); });
+  const acao = (fn, msg) => async (ev) => { ev?.preventDefault?.(); try { await fn(ev); if (msg) aviso(msg); rotear(); } catch (err) { falha(err); } };
+  const membro = (alvo, a, extra = {}) => q(sb.rpc('gerir_membro', { p_equipe: id, p_user: alvo, p_acao: a, p_cargo: null, p_squad: null, ...extra }));
+  $('#un-sair')?.addEventListener('click', async (ev) => { if (!doisToques(ev.target, 'Confirmar saída')) return; try { await q(sb.rpc('sair_da_equipe')); aviso('Você saiu da unidade.'); ir('#/unidades'); } catch (err) { falha(err); } });
+  $('#un-cancelar-pedido')?.addEventListener('click', acao(() => q(sb.rpc('pedir_ingresso_equipe', { p_equipe: id, p_mensagem: null, p_cancelar: true })), 'Pedido cancelado.'));
+  $('#un-pedir')?.addEventListener('click', () => {
+    $('#un-form-pedido').innerHTML = '<form class="caixa" id="un-pedido"><label>Mensagem para a liderança (opcional)<input id="pd-msg" maxlength="300"></label><button class="btn" type="submit">Enviar pedido</button></form>';
+    $('#un-pedido').addEventListener('submit', acao(() => q(sb.rpc('pedir_ingresso_equipe', { p_equipe: id, p_mensagem: $('#pd-msg').value || null, p_cancelar: false })), 'Pedido enviado.'));
+  });
+  $('#un-aviso')?.addEventListener('submit', acao(() => q(sb.rpc('publicar_aviso_equipe', { p_equipe: id, p_texto: $('#av-texto').value })), 'Aviso publicado.'));
+  $('#un-squad')?.addEventListener('submit', acao(() => q(sb.rpc('gerir_squad', { p_equipe: id, p_nome: $('#sq-nome').value, p_excluir: null })), 'Squad criado.'));
+  $$('[data-sq-del]').forEach((b) => b.addEventListener('click', async () => { if (!doisToques(b, 'Confirmar exclusão')) return; acao(() => q(sb.rpc('gerir_squad', { p_equipe: id, p_nome: null, p_excluir: b.dataset.sqDel })), 'Squad excluído.')(); }));
+  $$('[data-m-cargo]').forEach((s) => s.addEventListener('change', acao(() => membro(s.dataset.mCargo, 'cargo', { p_cargo: s.value }), 'Cargo atualizado.')));
+  $$('[data-m-squad]').forEach((s) => s.addEventListener('change', acao(() => membro(s.dataset.mSquad, 'squad', { p_squad: s.value || null }), 'Squad atualizado.')));
+  $$('[data-m-transferir]').forEach((b) => b.addEventListener('click', () => { if (doisToques(b, 'Confirmar: passar o comando')) acao(() => membro(b.dataset.mTransferir, 'transferir'), 'Comando transferido.')(); }));
+  $$('[data-m-remover]').forEach((b) => b.addEventListener('click', () => { if (doisToques(b, 'Confirmar remoção')) acao(() => membro(b.dataset.mRemover, 'remover'), 'Integrante removido.')(); }));
+  $$('[data-pd]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('responder_pedido_equipe', { p_pedido: b.dataset.pd, p_aceitar: b.dataset.ok === '1' })), 'Pedido respondido.')));
+  $$('[data-cv-rev]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('revogar_convite', { p_convite: b.dataset.cvRev })), 'Convite revogado.')));
+  $$('[data-copiar-link]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copiarLink); aviso('Link copiado.'); } catch { aviso('Não foi possível copiar.', true); } }));
+  $('#un-convidar')?.addEventListener('submit', acao(() => q(sb.rpc('convidar_para_equipe', { p_equipe: id, p_nickname: $('#cv-nick').value, p_max_usos: 1, p_dias: 7 })), 'Convite enviado.'));
+  $('#un-link')?.addEventListener('submit', acao(() => q(sb.rpc('convidar_para_equipe', { p_equipe: id, p_nickname: null, p_max_usos: parseInt($('#cv-usos').value, 10), p_dias: parseInt($('#cv-dias').value, 10) })), 'Link de convite criado.'));
+  $('#un-editar')?.addEventListener('submit', acao(() => q(sb.rpc('editar_equipe', { p_equipe: id, p: dadosEquipe() })), 'Unidade salva.'));
+  const enviarImg = (sel, chave, w, h) => $(sel)?.addEventListener('change', async (ev) => {
+    const arq = ev.target.files[0]; if (!arq) return; aviso('Enviando imagem…');
+    try { const caminho = await imagemPerfil(arq, w, h, `equipes/${id}`); await q(sb.rpc('editar_equipe', { p_equipe: id, p: { ...dadosEquipe(), [chave]: caminho } })); apagarMidia(e[chave]); aviso('Imagem salva.'); rotear(); } catch (err) { falha(err); }
+  });
+  enviarImg('#un-brasao', 'brasao_path', 512, 512); enviarImg('#un-banner', 'banner_path', 1500, 500);
+}
+
+async function conviteLink(token) {
+  const e = UUID.test(token) ? await q(sb.rpc('convite_por_token', { p_token: token })) : null;
+  if (!e) { app.innerHTML = '<div class="caixa"><h2>Convite inválido</h2><p>Este convite venceu, foi revogado ou já foi usado.</p><a class="btn sec" href="#/unidades">Ver unidades</a></div>'; return; }
+  app.innerHTML = `<div class="caixa identidade"><div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><span class="chip ok">Convite</span><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>
+    <div class="meta"><span>${e.membros} de ${e.limite_membros} integrantes</span><span>Convite vale até ${dataBR(e.expira_em)}</span></div>
+    <div class="acoes">${user ? '<button class="btn" type="button" id="cv-aceitar">Aceitar e entrar na unidade</button>' : '<a class="btn" href="#/entrar">Entrar ou criar conta para aceitar</a>'}<a class="btn sec" href="#/unidade/${e.id}">Ver unidade</a></div></div></div></div>`;
+  if (!user) sessionStorage.setItem('voltar', location.hash);
+  $('#cv-aceitar')?.addEventListener('click', async () => { try { const id = await q(sb.rpc('responder_convite', { p_convite: null, p_token: token, p_aceitar: true })); aviso('Você entrou na unidade.'); ir('#/unidade/' + id); } catch (err) { falha(err); } });
 }

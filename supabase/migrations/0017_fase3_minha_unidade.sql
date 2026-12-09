@@ -1,0 +1,12 @@
+-- Fase 3 (parte 2): Minha Unidade — equipes, squads, convites, pedidos de ingresso, cargos, avisos, calendário e snapshot de escalação.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com os nomes "fase3_minha_unidade" e "fase3_minha_unidade_contagem". Falta copiar o texto integral para cá.
+--
+-- tabelas (RLS ligado, sem acesso direto; tudo por função): equipes, squads, equipe_membros (um operador em uma unidade por vez),
+--          convites_equipe, pedidos_equipe, avisos_equipe, escalacoes (leitura só do próprio operador)
+-- funções: cargo_na_equipe, pode_gerir_midia (aceita equipes/<id>/ para o comando), entrar_na_equipe, criar_equipe, editar_equipe,
+--          cartao_equipe, buscar_equipes, equipes_publicas, minha_equipe, equipe_do_operador, equipe_detalhe (+ equipe_detalhe_base),
+--          convidar_para_equipe, revogar_convite, meus_convites, convite_por_token, responder_convite, pedir_ingresso_equipe,
+--          responder_pedido_equipe, gerir_membro, sair_da_equipe, gerir_squad, publicar_aviso_equipe
+-- gatilho: ingressos_escalacao grava o snapshot de equipe, squad, cargo e classe quando a entrada é registrada na portaria

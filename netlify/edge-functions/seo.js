@@ -40,6 +40,12 @@ async function dados(tipo, chave, origem) {
         address: { '@type': 'PostalAddress', streetAddress: c.endereco || undefined, addressLocality: c.cidade || undefined, addressRegion: c.uf || undefined, addressCountry: 'BR' },
         ...(c.latitude != null && c.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: c.latitude, longitude: c.longitude } } : {}) } };
   }
+  if (tipo === 'unidade' && ID.test(chave)) {
+    const u = await api('rpc/equipe_detalhe', { p_equipe: chave });
+    if (!u) return null;
+    return { titulo: `${u.nome} [${u.sigla}] · unidade de airsoft`, descricao: curto(u.descricao || `Unidade ${u.nome} no Campo de Batalha.`), imagem: u.banner_path ? midia(u.banner_path) : u.brasao_path ? midia(u.brasao_path) : null,
+      corpo: `<h1>${esc(u.nome)} [${esc(u.sigla)}]</h1><p>${esc(local(u.cidade, u.uf))}</p><p>${esc(u.descricao || '')}</p>`, ld: null };
+  }
   if (tipo === 'operador' && /^[A-Za-z0-9_.-]{3,20}$/.test(chave)) {
     const o = await api('rpc/perfil_publico', { p_nickname: chave });
     if (!o) return null;
@@ -50,8 +56,8 @@ async function dados(tipo, chave, origem) {
 }
 
 async function sitemap(origem) {
-  const [campos, eventos, nicks] = await Promise.all([api('campos?ativo=eq.true&select=id'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id'), api('rpc/nicknames_publicos', {})]);
-  const urls = [`${origem}/`, ...(campos || []).map((c) => `${origem}/campo/${c.id}`), ...(eventos || []).map((e) => `${origem}/evento/${e.id}`), ...(nicks || []).map((n) => `${origem}/operador/${encodeURIComponent(n)}`)];
+  const [campos, eventos, nicks, unidades] = await Promise.all([api('campos?ativo=eq.true&select=id'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id'), api('rpc/nicknames_publicos', {}), api('rpc/equipes_publicas', {})]);
+  const urls = [`${origem}/`, ...(campos || []).map((c) => `${origem}/campo/${c.id}`), ...(eventos || []).map((e) => `${origem}/evento/${e.id}`), ...(nicks || []).map((n) => `${origem}/operador/${encodeURIComponent(n)}`), ...(unidades || []).map((u) => `${origem}/unidade/${u}`)];
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`,
     { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
 }
@@ -82,4 +88,4 @@ ${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</
   return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
 };
 
-export const config = { path: ['/evento/*', '/campo/*', '/operador/*', '/sitemap.xml'] };
+export const config = { path: ['/evento/*', '/campo/*', '/operador/*', '/unidade/*', '/sitemap.xml'] };

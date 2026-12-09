@@ -83,7 +83,7 @@ function renderNav() {
   const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
   let html;
   if (AREA === 'site') {
-    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/operadores', 'Operadores');
+    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades');
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
       html += link('#/operador', 'Central do Operador') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
@@ -1156,6 +1156,7 @@ const rotas = AREA === 'site' ? [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
+  [/^\/unidades$/, unidades], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
