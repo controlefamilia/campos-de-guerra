@@ -232,13 +232,17 @@ const legendaMarcacoes = (lista) => {
 async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = {}) {
   const box = $(alvo); if (!box) return;
   const dados = await comCache('mapas:' + eventoId, async () => {
-    const [ev, partidas, ver, editar] = await Promise.all([
-      q(sb.from('eventos').select('mapa_path, mapa_legenda, mapa_marcacoes').eq('id', eventoId).maybeSingle()),
-      q(sb.from('partidas').select('id, nome, ordem, mapa_path, mapa_marcacoes').eq('evento_id', eventoId).order('ordem')).catch(() => []),
-      q(sb.rpc('pode_ver_mapa', { p_evento: eventoId })),
-      q(sb.rpc('pode_editar_mapa', { p_evento: eventoId })),
+    const [ver, editar] = await Promise.all([q(sb.rpc('pode_ver_mapa', { p_evento: eventoId })), q(sb.rpc('pode_editar_mapa', { p_evento: eventoId }))]);
+    if (!ver && !editar) return { ver, editar };
+    const [ev, partidas, extras] = await Promise.all([
+      q(sb.from('eventos').select('mapa_path').eq('id', eventoId).maybeSingle()),
+      q(sb.from('partidas').select('id, nome, ordem, mapa_path').eq('evento_id', eventoId).order('ordem')).catch(() => []),
+      q(sb.from('mapas_missao').select('partida_id, marcacoes, legenda').eq('evento_id', eventoId)).catch(() => []),
     ]);
-    return { ev: ev || {}, partidas, ver, editar };
+    const daChave = (pid) => extras.find((x) => (x.partida_id || null) === pid) || {};
+    const e = ev || {}; e.mapa_legenda = daChave(null).legenda || null; e.mapa_marcacoes = daChave(null).marcacoes || [];
+    partidas.forEach((p) => { p.mapa_marcacoes = daChave(p.id).marcacoes || []; });
+    return { ev: e, partidas, ver, editar };
   }).catch(() => null);
   if (!dados || (!dados.ver && !dados.editar)) { box.innerHTML = ''; return; }
   const { ev, partidas, editar } = dados;
@@ -246,9 +250,9 @@ async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = 
   if (!ev.mapa_path && !comMapa.length && !editar) { box.innerHTML = ''; return; }
   const mapas = [...(ev.mapa_path ? [{ k: 'ev', partida: null, path: ev.mapa_path, rot: 'Mapa do evento', marc: ev.mapa_marcacoes || [] }] : []),
     ...comMapa.map((p) => ({ k: p.id, partida: p.id, path: p.mapa_path, rot: 'Partida ' + (p.nome || p.ordem), marc: p.mapa_marcacoes || [] }))];
-  const figura = (m) => `<figure class="mapa-missao" data-fig="${m.k}"><div class="mapa-quadro"><img data-mapa="${m.k}" alt="${esc(m.rot)}"><svg class="mapa-svg" data-svg="${m.k}" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+  const figura = (m) => `<figure class="mapa-missao" data-fig="${m.k}"><div class="mapa-quadro"><img data-mapa="${m.k}" alt="${esc(m.rot)}" draggable="false"><div class="mapa-marca-dagua" aria-hidden="true"></div><svg class="mapa-svg" data-svg="${m.k}" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
     <figcaption>${esc(m.rot)}</figcaption><div data-leg="${m.k}">${legendaMarcacoes(m.marc)}</div>
-    <div class="acoes"><a class="btn sec mini" data-mapa-abrir="${m.k}" href="#" target="_blank" rel="noopener" hidden>Abrir a imagem em tela cheia</a>${editar ? `<button class="btn sec mini" type="button" data-marcar="${m.k}">Marcar no mapa</button>` : ''}</div>
+    <div class="acoes"><button class="btn sec mini" type="button" data-tela-cheia="${m.k}">Tela cheia</button>${editar ? `<button class="btn sec mini" type="button" data-marcar="${m.k}">Marcar no mapa</button>` : ''}</div>
     <div data-editor="${m.k}"></div></figure>`;
   box.innerHTML = `<div class="caixa"><h2>${titulo}</h2>
     ${ev.mapa_path ? '' : '<p class="vazio">O mapa do evento ainda não foi enviado.</p>'}
@@ -272,9 +276,19 @@ async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = 
         svg.dataset.h = h; svg.setAttribute('viewBox', `0 0 1000 ${h}`); desenharMarcacoes(svg, m.marc);
       }, { once: true });
       img.src = url;
-      const a = box.querySelector(`[data-mapa-abrir="${m.k}"]`); a.href = url; a.hidden = false;
+
     });
   }
+  // Marca d'água com o nome de quem está vendo: desestimula print e cópia do mapa
+  const quem = [perfil?.nome || user?.user_metadata?.nome, user?.email].filter(Boolean).join(' · ') || 'Uso exclusivo';
+  const texto = escSvg(`${quem} · uso exclusivo do evento`);
+  const svgDagua = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="230"><text x="0" y="140" transform="rotate(-24 230 115)" font-family="sans-serif" font-size="17" font-weight="700" fill="#fff" fill-opacity=".22" stroke="#000" stroke-opacity=".18" stroke-width=".6">${texto}</text></svg>`;
+  $$('.mapa-marca-dagua', box).forEach((d) => { d.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDagua)}")`; });
+  $$('.mapa-quadro', box).forEach((q2) => q2.addEventListener('contextmenu', (e) => e.preventDefault()));
+  $$('[data-tela-cheia]', box).forEach((b) => b.addEventListener('click', () => {
+    const quadro = b.closest('figure').querySelector('.mapa-quadro');
+    (quadro.requestFullscreen || quadro.webkitRequestFullscreen || (() => {})).call(quadro);
+  }));
   if (!editar) return;
 
   // Editor de marcações

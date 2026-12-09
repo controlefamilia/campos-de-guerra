@@ -106,7 +106,7 @@ function renderNavAntigo() {
   }
   $('#nav').innerHTML = html;
   if (user && AREA === 'site') contarAvisos().catch(() => {});
-  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); Object.keys(localStorage).filter((k) => k.startsWith('cdb-cache:mapas:')).forEach((k) => localStorage.removeItem(k)); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
 }
 const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {

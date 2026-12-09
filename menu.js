@@ -115,7 +115,7 @@ function renderNav() {
   else html = '<span id="nuvem" class="nuvem"></span>' + link(elo('site', '#/'), 'Início', 'so-largo') + link(elo('site', '#/lojas'), 'Lojas', 'so-largo') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
   atualizarNuvem();
-  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
+  $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); Object.keys(localStorage).filter((k) => k.startsWith('cdb-cache:mapas:')).forEach((k) => localStorage.removeItem(k)); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
   if (user && AREA === 'site') contarAvisos().catch(() => {});
   document.body.classList.toggle('sem-lateral', AREA !== 'site' && !user);
   if (AREA === 'site' || user) renderLateral();
