@@ -145,3 +145,17 @@ Patrocinadores (faixa de logos com link, na home, no Hall e por temporada) e aba
 garantido (sorteio bloqueado no banco); avisos dentro do site com preferências.
 Ficou para depois: e-mail e notificação no celular (dependem de serviço de envio); lembrete automático antes do evento;
 central de suporte; seguir unidades; PWA instalável; métricas de produto.
+
+### Fase 7 — entregue (migração 0022, arquivos fase7.js, sw.js, manifest.webmanifest, _headers)
+Revisão de segurança: privilégios padrão da tabela lotes removidos, funções de gatilho fechadas, cabeçalhos de segurança com política
+de conteúdo (sem script embutido), conferência de RLS em todas as tabelas, buckets com limite de tamanho e tipo.
+Aplicativo instalável com cache só dos arquivos do site. Hall com cache de 10 minutos. Métricas de produto. Guia comercial em docs/guia-comercial.md.
+Idioma, moeda e país centralizados em LOCAL (app.js); os textos das telas continuam escritos direto em português.
+
+Pendências gerais do projeto:
+- Copiar para o repositório o SQL integral das migrações 0016 a 0022 (hoje só no histórico do Supabase).
+- Decisões do dono: provedor de pagamento, serviço de e-mail/push, dados da empresa para as páginas legais, revisão jurídica,
+  modelo de preços, domínio próprio, plano pago do Supabase (backups automáticos e proteção contra senhas vazadas).
+- Verificação em duas etapas do Admin Master ainda não ativada na conta.
+- Telas que só foram testadas no banco, por falta de dados reais: lista de espera, venda na hora, empréstimos, ocorrências, fechamento,
+  conciliação, unidade com integrantes, súmula preenchida, resultado publicado, cartão de loja e faixa de patrocinadores.
