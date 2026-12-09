@@ -2,8 +2,9 @@
 create or replace function public.vendas_cupom_comissao() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if tg_op = 'UPDATE' and old.comissao_pct is not null and not public.is_admin() then
-    new.comissao_pct := old.comissao_pct;  -- só o Admin Master corrige a % de um mês já lançado
+  if not public.is_admin() then
+    -- a loja não escolhe a própria %: vale a do pacote; só o Admin Master corrige um mês já lançado
+    new.comissao_pct := case when tg_op = 'UPDATE' then old.comissao_pct else null end;
   end if;
   if new.comissao_pct is null then
     select lp.comissao_pct into new.comissao_pct
