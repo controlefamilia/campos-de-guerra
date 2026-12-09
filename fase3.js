@@ -63,8 +63,8 @@ async function operador() {
     <div id="op-carreira"></div>
     <div class="duas">
       <div class="caixa"><h2>Próxima missão</h2>${missao ? `<h3>${esc(missao.titulo)}</h3><div class="meta"><span>${esc(missao.campo?.nome || '')}</span><span>${dataBR(missao.data_inicio)}</span></div>
-        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="#/evento/${missao.id}">Ver evento</a></div>
-        ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para eventos futuros.</p>` : ''}` : '<p class="vazio">Nenhum evento marcado.</p><a class="btn" href="#/eventos">Explorar eventos</a>'}</div>
+        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="#/evento/${missao.id}">Ver jogo</a></div>
+        ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para jogos futuros.</p>` : ''}` : '<p class="vazio">Nenhum jogo marcado.</p><a class="btn" href="#/eventos">Explorar jogos</a>'}</div>
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
@@ -206,7 +206,7 @@ async function comparar(a, b) {
   app.innerHTML = `<a class="voltar" href="#/operador/${encodeURIComponent(y.nickname)}">← ${esc(y.nickname)}</a><h1>Comparação</h1>
     <div class="caixa"><div class="tabela-box"><table><thead><tr><th></th><th>${avatarHtml(x)} ${esc(x.nickname)}</th><th>${avatarHtml(y)} ${esc(y.nickname)}</th></tr></thead>
       <tbody>${lx.map(([r, v], i) => `<tr><td>${r}</td><td>${cel(v)}</td><td>${cel(ly[i][1])}</td></tr>`).join('')}</tbody></table></div>
-      <p class="vazio">Período: carreira inteira. N/D significa que o dado não existe ou que o operador preferiu não mostrar; não é zero. Comparações por evento, mês e temporada entram junto com os resultados oficiais.</p></div>`;
+      <p class="vazio">Período: carreira inteira. N/D significa que o dado não existe ou que o operador preferiu não mostrar; não é zero. Comparações por jogo, mês e temporada entram junto com os resultados oficiais.</p></div>`;
 }
 
 /* ---------------- Admin Master: moderação e pedidos LGPD ---------------- */
@@ -316,7 +316,7 @@ async function unidade(id) {
     <div id="un-form-pedido"></div>
     ${meu ? `<div class="duas"><div class="caixa"><h2>Avisos</h2>${e.avisos.length ? e.avisos.map((a) => `<div class="item-linha"><div><p class="regras">${esc(a.texto)}</p><p class="vazio">${esc(a.autor || '')} · ${dataBR(a.created_at)}</p></div></div>`).join('') : '<p class="vazio">Nenhum aviso.</p>'}
         ${lider ? '<form id="un-aviso" class="campos-form"><label>Novo aviso<input id="av-texto" required maxlength="500"></label><button class="btn sec" type="submit">Publicar aviso</button></form>' : ''}</div>
-      <div class="caixa"><h2>Calendário da unidade</h2>${e.calendario.length ? e.calendario.map((c) => `<div class="item-linha"><div><a href="#/evento/${c.id}"><b>${esc(c.titulo)}</b></a><p class="vazio">${esc(c.campo)} · ${dataBR(c.data_inicio)} · ${c.vao} ${c.vao === 1 ? 'integrante vai' : 'integrantes vão'}</p></div></div>`).join('') : '<p class="vazio">Nenhum integrante com ingresso para eventos futuros.</p>'}</div></div>` : ''}
+      <div class="caixa"><h2>Calendário da unidade</h2>${e.calendario.length ? e.calendario.map((c) => `<div class="item-linha"><div><a href="#/evento/${c.id}"><b>${esc(c.titulo)}</b></a><p class="vazio">${esc(c.campo)} · ${dataBR(c.data_inicio)} · ${c.vao} ${c.vao === 1 ? 'integrante vai' : 'integrantes vão'}</p></div></div>`).join('') : '<p class="vazio">Nenhum integrante com ingresso para jogos futuros.</p>'}</div></div>` : ''}
     <div class="caixa"><h2>Integrantes</h2><div id="un-membros"></div></div>
     ${comando && e.tipo === 'equipe' ? `<div class="caixa"><h2>Squads</h2>${e.squads.length ? e.squads.map((s) => `<div class="item-linha"><div><b>${esc(s.nome)}</b></div><div class="acoes"><button class="btn sec mini" type="button" data-sq-del="${s.id}">Excluir</button></div></div>`).join('') : '<p class="vazio">Nenhum squad. Exemplos: Alpha, Bravo, Charlie.</p>'}
       <form id="un-squad" class="campos-form"><label>Novo squad<input id="sq-nome" required minlength="2" maxlength="30"></label><button class="btn sec" type="submit">Criar squad</button></form></div>` : ''}

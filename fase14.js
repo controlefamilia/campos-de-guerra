@@ -246,7 +246,7 @@ async function lojasEmBreve() {
       </ul>
       <h3>Tem uma loja de airsoft?</h3>
       <p>As lojas vão poder colocar os produtos na vitrine em pacotes (Básico, Premium, Pro e Master), conectando a própria loja online (Nuvemshop, Shopify e outras): os produtos entram sozinhos e a loja escolhe quais mostrar. Só participam lojas com loja online. ${ORG.contato ? 'Para entrar na lista de espera, fale com ' + esc(ORG.contato) + '.' : 'O contato para as lojas será divulgado aqui no lançamento.'}</p>
-      <div class="acoes"><a class="btn sec" href="#/eventos">Ver próximos eventos</a><a class="btn sec" href="#/guia">Guia do iniciante</a></div></div>`;
+      <div class="acoes"><a class="btn sec" href="#/eventos">Ver próximos jogos</a><a class="btn sec" href="#/guia">Guia do iniciante</a></div></div>`;
 }
 
 /* ---------------- Integração automática (Nuvemshop, Shopify, …) ---------------- */

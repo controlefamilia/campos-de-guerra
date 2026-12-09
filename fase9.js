@@ -156,7 +156,7 @@ async function chamados() {
 }
 
 /* ---------------- Espaços de patrocínio durante a navegação ---------------- */
-const POSICOES_ANUNCIO = { home_meio: 'Home, entre a agenda e os campos', eventos_topo: 'Eventos, abaixo da capa', campos_topo: 'Campos, abaixo da capa', evento_pagina: 'Página do evento, abaixo da compra',
+const POSICOES_ANUNCIO = { home_meio: 'Home, entre a agenda e os campos', eventos_topo: 'Jogos, abaixo da capa', campos_topo: 'Campos, abaixo da capa', evento_pagina: 'Página do jogo, abaixo da compra',
   hall_topo: 'Hall dos Operadores, abaixo da capa', central_topo: 'Central do Operador, abaixo da capa', rodape: 'Rodapé de todas as páginas do site', popup: 'Pop-up depois de um tempo navegando' };
 const POPUP_SEGUNDOS = 45;
 
@@ -357,7 +357,7 @@ async function pontosAdmin() {
     <div class="duas"><div class="caixa"><h2>Lançar bônus ou ajuste</h2><form id="pl-form" class="campos-form">
         <label>Nickname do operador<input id="pl-nick" required maxlength="20"></label><label>Pontos (negativo para retirar)<input type="number" id="pl-pontos" required></label>
         <label>Motivo<input id="pl-desc" required maxlength="200" placeholder="Ex.: 1º lugar em XP no trimestre"></label><button class="btn sec" type="submit">Lançar</button></form></div>
-      <div class="caixa"><h2>Apurar um evento de novo</h2>${evs.length ? `<form id="pa-form" class="campos-form"><label>Evento com resultado publicado<select id="pa-ev">${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)} · ${dataBR(e.data_inicio)}</option>`).join('')}</select></label><button class="btn sec" type="submit">Apurar pontos</button></form>` : '<p class="vazio">Nenhum evento com resultado publicado.</p>'}</div></div>`;
+      <div class="caixa"><h2>Apurar um jogo de novo</h2>${evs.length ? `<form id="pa-form" class="campos-form"><label>Jogo com resultado publicado<select id="pa-ev">${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)} · ${dataBR(e.data_inicio)}</option>`).join('')}</select></label><button class="btn sec" type="submit">Apurar pontos</button></form>` : '<p class="vazio">Nenhum jogo com resultado publicado.</p>'}</div></div>`;
   $('#pm-valor').addEventListener('input', () => { $('#pm-pontos').value = Math.max(1, Math.round(parseFloat($('#pm-valor').value || '0') * ppr)); });
   $('#pr-form').addEventListener('submit', async (ev) => { ev.preventDefault();
     try { await q(sb.from('pontos_regras').update({ ...Object.fromEntries($$('[data-regra]').map((i) => [i.dataset.regra, +i.value])), updated_at: new Date().toISOString() }).eq('id', 1)); aviso('Regras salvas.'); pontosAdmin(); } catch (e) { falha(e); } });
@@ -376,7 +376,7 @@ async function pontosAdmin() {
   $('#pl-form').addEventListener('submit', async (ev) => { ev.preventDefault();
     try { await q(sb.rpc('pontos_lancar', { p_nickname: $('#pl-nick').value, p_pontos: +$('#pl-pontos').value, p_descricao: $('#pl-desc').value })); aviso('Pontos lançados.'); pontosAdmin(); } catch (e) { falha(e); } });
   $('#pa-form')?.addEventListener('submit', async (ev) => { ev.preventDefault();
-    try { const n = await q(sb.rpc('pontos_apurar_evento', { p_evento: $('#pa-ev').value })); aviso(n ? `${n} lançamentos novos.` : 'Nada novo: os pontos deste evento já estavam creditados.'); pontosAdmin(); } catch (e) { falha(e); } });
+    try { const n = await q(sb.rpc('pontos_apurar_evento', { p_evento: $('#pa-ev').value })); aviso(n ? `${n} lançamentos novos.` : 'Nada novo: os pontos deste jogo já estavam creditados.'); pontosAdmin(); } catch (e) { falha(e); } });
 }
 
 /* ---------------- Backup em zip (Admin Master) ---------------- */

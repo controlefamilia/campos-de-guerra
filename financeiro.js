@@ -96,7 +96,7 @@ async function financeiroGeral() { return telaFinanceiro({ escopo: 'geral' }); }
 async function financeiroEvento(id) {
   if (!exigirLogin()) return;
   const e = await q(sb.from('eventos').select('id, titulo, campo_id').eq('id', id).maybeSingle());
-  if (!e) return negado('Evento não encontrado ou não liberado para o seu login.');
+  if (!e) return negado('Jogo não encontrado ou não liberado para o seu login.');
   return telaFinanceiro({ escopo: 'evento', campoId: e.campo_id, eventoId: id, evento: e });
 }
 
@@ -130,18 +130,18 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
   const mov = movimentos(lancs, ings);
   const todasCategorias = [...new Set(mov.map((x) => x.categoria))].sort((a, b) => a.localeCompare(b));
   const campoAtual = cs[0];
-  const titulo = escopo === 'geral' ? 'Financeiro geral' : escopo === 'campo' ? `Financeiro · ${esc(campoAtual?.nome || '')}` : `Financeiro do evento · ${esc(evento.titulo)}`;
+  const titulo = escopo === 'geral' ? 'Financeiro geral' : escopo === 'campo' ? `Financeiro · ${esc(campoAtual?.nome || '')}` : `Financeiro do jogo · ${esc(evento.titulo)}`;
   const voltar = escopo === 'geral' ? ['#/painel', 'Painel'] : escopo === 'campo' ? ['#/painel/campo/' + campoId, campoAtual?.nome || 'Campo'] : ['#/painel/evento/' + eventoId, evento.titulo];
   const intro = escopo === 'geral' ? 'Consolidação dos campos que compartilharam o financeiro com a plataforma. Cada campo controla o próprio financeiro e decide se compartilha; nada é lançado em dobro.'
-    : escopo === 'campo' ? 'Tudo o que entra e sai neste campo: ingressos dos eventos, patrocínios, despesas fixas e contas avulsas.'
-    : 'Inscrições, receitas extras e despesas deste evento. Tudo o que é lançado aqui entra sozinho no financeiro do campo.';
+    : escopo === 'campo' ? 'Tudo o que entra e sai neste campo: ingressos dos jogos, patrocínios, despesas fixas e contas avulsas.'
+    : 'Inscrições, receitas extras e despesas deste jogo. Tudo o que é lançado aqui entra sozinho no financeiro do campo.';
   const selCat = (id, tipo) => `<select id="${id}">${opcoes(nomesCat(tipo))}</select>`;
 
   app.innerHTML = `<a class="voltar" href="${voltar[0]}">← ${esc(voltar[1])}</a><h1>${titulo}</h1><p class="sub">${intro}</p>
     <div class="caixa"><div class="campos-form">
       <label>De<input type="date" id="f-de"></label><label>Até<input type="date" id="f-ate"></label>
       ${escopo === 'geral' ? `<label>Campo<select id="f-campo"><option value="">Todos os campos</option>${cs.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
-      ${escopo !== 'evento' ? `<label>Evento<select id="f-evento"><option value="">Todos</option><option value="-">Sem evento</option>${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)}</option>`).join('')}</select></label>` : ''}
+      ${escopo !== 'evento' ? `<label>Jogo<select id="f-evento"><option value="">Todos</option><option value="-">Sem jogo</option>${evs.map((e) => `<option value="${e.id}">${esc(e.titulo)}</option>`).join('')}</select></label>` : ''}
       <label>Categoria<select id="f-cat"><option value="">Todas</option>${opcoes(todasCategorias)}</select></label>
       <label>Tipo<select id="f-tipo"><option value="">Receitas e despesas</option><option value="receita">Só receitas</option><option value="despesa">Só despesas</option></select></label>
       <label>Situação<select id="f-sit"><option value="">Todas</option><option value="recebido">Recebido ou pago</option><option value="pendente">Pendente</option><option value="previsto">Previsto</option></select></label>
@@ -161,7 +161,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
         <label>Descrição<input id="n-desc" required></label>
         <label>Valor (R$)<input type="number" id="n-valor" min="0.01" step="0.01" required></label>
         <label>Vencimento ou data prevista<input type="date" id="n-venc"></label>
-        ${escopo !== 'evento' ? `<label>Evento (opcional)<select id="n-evento"><option value="">Sem evento</option>${evs.map((e) => `<option value="${e.id}" data-campo="${e.campo_id}">${esc(e.titulo)}</option>`).join('')}</select></label>` : ''}
+        ${escopo !== 'evento' ? `<label>Jogo (opcional)<select id="n-evento"><option value="">Sem jogo</option>${evs.map((e) => `<option value="${e.id}" data-campo="${e.campo_id}">${esc(e.titulo)}</option>`).join('')}</select></label>` : ''}
         <label>Comprovante (opcional, até 5 MB)<input type="file" id="n-anexo" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
       </div><label class="inline"><input type="checkbox" id="n-pago"> Já está pago ou recebido</label>
       <button class="btn" type="submit">Lançar</button></form></div>` : ''}
@@ -196,11 +196,11 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     if (escopo === 'geral') quebra += `<div class="caixa"><h2>Resultado por campo</h2><div class="tabela-box"><table>${cab('Campo')}<tbody>${cs.map((c) => (c.financeiro_visivel_plataforma ? linhaGrupo(c.nome, '#/painel/campo/' + c.id + '/financeiro', lista.filter((x) => x.campo_id === c.id)) : `<tr><td>${esc(c.nome)}</td><td colspan="7" class="vazio">Financeiro não compartilhado pelo campo</td></tr>`)).join('')}</tbody></table></div></div>`;
     if (escopo !== 'evento') {
       const comMov = evs.filter((e) => lista.some((x) => x.evento_id === e.id));
-      quebra += `<div class="caixa"><h2>Resultado por evento</h2>${comMov.length ? `<div class="tabela-box"><table>${cab('Evento')}<tbody>${comMov.map((e) => linhaGrupo(e.titulo, '#/painel/evento/' + e.id + '/financeiro', lista.filter((x) => x.evento_id === e.id))).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum evento com movimentação no período.</p>'}</div>`;
+      quebra += `<div class="caixa"><h2>Resultado por jogo</h2>${comMov.length ? `<div class="tabela-box"><table>${cab('Jogo')}<tbody>${comMov.map((e) => linhaGrupo(e.titulo, '#/painel/evento/' + e.id + '/financeiro', lista.filter((x) => x.evento_id === e.id))).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum jogo com movimentação no período.</p>'}</div>`;
     }
     $('#f-quebra').innerHTML = quebra;
 
-    csvMov = [['Data', 'Campo', 'Evento', 'Tipo', 'Categoria', 'Descrição', 'Origem', 'Situação', 'Valor (R$)']];
+    csvMov = [['Data', 'Campo', 'Jogo', 'Tipo', 'Categoria', 'Descrição', 'Origem', 'Situação', 'Valor (R$)']];
     $('#f-linhas').innerHTML = lista.map((x) => {
       const desp = x.tipo === 'despesa';
       const sit = x.situacao === 'recebido' ? [desp ? 'Pago' : 'Recebido', 'ok'] : x.situacao === 'previsto' ? ['Previsto', 'cinza'] : x.vencida ? ['Vencida', 'vermelho'] : ['Pendente', 'alerta'];
@@ -263,7 +263,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
       const botao = $('button[type=submit]', ev.target); botao.disabled = true;
       const eventoSel = escopo === 'evento' ? eventoId : ($('#n-evento').value || null);
       const campoSel = escopo === 'geral' ? $('#n-campo').value : campoId;
-      if (escopo === 'geral' && eventoSel && evs.find((e) => e.id === eventoSel)?.campo_id !== campoSel) { botao.disabled = false; return aviso('O evento escolhido não é do campo selecionado.', true); }
+      if (escopo === 'geral' && eventoSel && evs.find((e) => e.id === eventoSel)?.campo_id !== campoSel) { botao.disabled = false; return aviso('O jogo escolhido não é do campo selecionado.', true); }
       const pago = $('#n-pago').checked;
       try {
         const novo = await q(sb.from('lancamentos').insert({ campo_id: campoSel, evento_id: eventoSel, tipo: $('#n-tipo').value, categoria: $('#n-cat').value,

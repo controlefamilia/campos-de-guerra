@@ -39,7 +39,7 @@ function elo(area, hash) {
 function menusLaterais() {
   const menus = [{ id: 'site', rot: 'Jogador', itens: [
     { ic: 'inicio', rot: 'Início', href: '#/' },
-    { ic: 'evento', rot: 'Eventos', href: '#/eventos' },
+    { ic: 'evento', rot: 'Jogos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
     { ic: 'beneficio', rot: 'Primeiro jogo', sub: [{ rot: 'Guia do iniciante', href: '#/guia' }, { rot: 'Calculadora de FPS', href: '#/calculadora' }] },
@@ -119,7 +119,7 @@ function renderNav() {
   const h = location.hash || '#/';
   const link = (href, txt, extra = '') => `<a href="${href}" class="${extra}${AREA === 'site' && h === href ? ' ativo' : ''}"${AREA === 'site' && h === href ? ' aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
-  if (!user) html = AREA === 'site' ? link('#/', 'Início', 'so-largo') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas', 'so-largo') + '<a class="nav-login" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
+  if (!user) html = AREA === 'site' ? link('#/', 'Início', 'so-largo') + link('#/campos', 'Campos') + link('#/eventos', 'Jogos') + link('#/lojas', 'Lojas', 'so-largo') + '<a class="nav-login" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
   else html = '<span id="nuvem" class="nuvem"></span>' + link(elo('site', '#/'), 'Início', 'so-largo') + link(elo('site', '#/lojas'), 'Lojas', 'so-largo') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
   atualizarNuvem();
@@ -236,7 +236,7 @@ async function inicio() {
         ${rotulo('Airsoft esportivo · Brasil')}
         <h1>Sua próxima missão <em>começa aqui.</em></h1>
         <p>Encontre campos de airsoft, descubra os próximos jogos e garanta sua vaga.</p>
-        <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos eventos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
+        <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos jogos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
         ${user ? '' : '<a class="hero-cadastro" href="#/cadastro">É operador e ainda não tem conta? <b>Cadastre-se grátis →</b></a>'}
       </div>
     </section>

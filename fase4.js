@@ -18,7 +18,7 @@ function kdTexto(s) {
 async function resultadosEvento(id) {
   if (!exigirLogin()) return;
   const [lancar, publicar] = await Promise.all([q(sb.rpc('pode_resultado', { p_evento: id, p_publicar: false })), q(sb.rpc('pode_resultado', { p_evento: id, p_publicar: true }))]);
-  if (!lancar) return negado('Os resultados deste evento não estão liberados para o seu login.');
+  if (!lancar) return negado('Os resultados deste jogo não estão liberados para o seu login.');
   const [e, sumulas, contest, fotos, perms] = await Promise.all([
     q(sb.from('eventos').select('*').eq('id', id).single()), q(sb.rpc('sumulas_do_evento', { p_evento: id })), publicar ? q(sb.rpc('contestacoes_do_evento', { p_evento: id })) : [],
     q(sb.from('evento_fotos').select('*').eq('evento_id', id).order('created_at')), q(sb.from('eventos').select('campo_id').eq('id', id).single()).then((x) => q(sb.rpc('minhas_permissoes', { p_campo: x.campo_id }))),
@@ -37,23 +37,23 @@ async function resultadosEvento(id) {
         <textarea data-csv placeholder="Fulano de Tal;Azul;vitoria;12;4;2"></textarea><button class="btn sec mini" type="button" data-csv-ver="${s.id}">Conferir antes de aplicar</button><div data-csv-previa></div></details>`}</div>`;
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a><h1>Súmulas e resultados</h1>
     <p>${chipRes(e.resultado_status)} ${e.resultado_versao ? `Versão ${e.resultado_versao}, publicada em ${dataBR(e.resultado_publicado_em)}.` : 'Nada publicado ainda.'} ${e.resultado_versao ? `<a href="../#/resultado/${id}" target="_blank" rel="noopener">Ver página pública</a>` : ''}</p>
-    <div class="caixa"><h2>Regras de apuração</h2><p class="sub">Aparecem na página do evento antes da inscrição. Estatística que não foi anotada fica como N/D: nunca vira zero, e ninguém entra por autodeclaração.</p>
+    <div class="caixa"><h2>Regras de apuração</h2><p class="sub">Aparecem na página do jogo antes da inscrição. Estatística que não foi anotada fica como N/D: nunca vira zero, e ninguém entra por autodeclaração.</p>
       <form id="rs-regras"><div class="campos-form">
-        <label>Tipo de evento<select id="rs-apuracao">${Object.entries(APURACAO).map(([k, v]) => `<option value="${k}"${k === e.apuracao ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Tipo de jogo<select id="rs-apuracao">${Object.entries(APURACAO).map(([k, v]) => `<option value="${k}"${k === e.apuracao ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Cobertura da apuração<select id="rs-cobertura">${Object.entries(COBERTURA).map(([k, v]) => `<option value="${k}"${k === e.cobertura ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Prazo de contestação (dias)<input type="number" id="rs-prazo" min="0" max="60" value="${e.prazo_contestacao_dias}"></label></div>
         <label>Como os resultados são apurados (quem anota, critérios, penalidades)<textarea id="rs-texto" maxlength="2000">${esc(e.regras_apuracao || '')}</textarea></label>
         <button class="btn sec" type="submit">Salvar regras</button></form></div>
     ${sumulas.map(tabela).join('') || '<div class="caixa"><p class="vazio">Nenhuma súmula. Só entra na súmula quem teve a entrada registrada na portaria.</p></div>'}
-    ${travado ? '' : `<div class="caixa"><h2>Nova súmula</h2><p class="sub">Lance o evento inteiro em uma súmula ou uma súmula por rodada. Nunca os dois, para nada contar em dobro.</p>
-      <div class="acoes">${sumulas.length ? '' : '<button class="btn sec" type="button" data-nova="evento">Súmula única do evento</button>'}${sumulas.some((s) => s.escopo === 'evento') ? '' : '<button class="btn sec" type="button" data-nova="rodada">Adicionar rodada</button>'}</div></div>`}
+    ${travado ? '' : `<div class="caixa"><h2>Nova súmula</h2><p class="sub">Lance o jogo inteiro em uma súmula ou uma súmula por rodada. Nunca os dois, para nada contar em dobro.</p>
+      <div class="acoes">${sumulas.length ? '' : '<button class="btn sec" type="button" data-nova="evento">Súmula única do jogo</button>'}${sumulas.some((s) => s.escopo === 'evento') ? '' : '<button class="btn sec" type="button" data-nova="rodada">Adicionar rodada</button>'}</div></div>`}
     <div class="caixa"><h2>Validação e publicação</h2>
       <p class="sub">Quem lança envia para validação; quem tem permissão de publicar confere e publica. Depois de publicado, qualquer correção vira uma nova versão (retificação) e a anterior fica guardada.</p>
       <div class="acoes">${travado ? `<button class="btn sec" type="button" id="rs-devolver">Devolver para rascunho</button>${publicar ? '<button class="btn" type="button" id="rs-publicar">Conferi: publicar resultado</button>' : '<span class="vazio">Aguardando quem tem permissão de publicar.</span>'}`
         : sumulas.length ? '<button class="btn" type="button" id="rs-enviar">Enviar para validação</button>' : ''}</div>
       ${travado && publicar && e.resultado_enviado_por === user.id ? '<p class="vazio">Foi você quem enviou. Sempre que der, peça para outra pessoa autorizada conferir antes de publicar.</p>' : ''}</div>
-    ${podeFotos ? `<div class="caixa"><h2>Álbum do evento</h2><p class="sub">Aparece na página do resultado e no relatório dos jogadores. Envie só fotos que o campo tem direito de usar e, se aparecerem pessoas, com autorização delas. Até 40 fotos.</p>
-      ${fotos.length ? `<div class="galeria">${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="${esc(f.legenda || 'Foto do evento')}" loading="lazy"><figcaption>${esc(f.legenda || '')} <button class="btn sec mini" type="button" data-foto-del="${f.id}" data-path="${esc(f.path)}">Remover</button></figcaption></figure>`).join('')}</div>` : '<p class="vazio">Nenhuma foto.</p>'}
+    ${podeFotos ? `<div class="caixa"><h2>Álbum do jogo</h2><p class="sub">Aparece na página do resultado e no relatório dos jogadores. Envie só fotos que o campo tem direito de usar e, se aparecerem pessoas, com autorização delas. Até 40 fotos.</p>
+      ${fotos.length ? `<div class="galeria">${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="${esc(f.legenda || 'Foto do jogo')}" loading="lazy"><figcaption>${esc(f.legenda || '')} <button class="btn sec mini" type="button" data-foto-del="${f.id}" data-path="${esc(f.path)}">Remover</button></figcaption></figure>`).join('')}</div>` : '<p class="vazio">Nenhuma foto.</p>'}
       <div class="campos-form"><label>Legenda (opcional)<input id="ft-legenda" maxlength="140"></label><label>Adicionar foto<input type="file" id="ft-arquivo" accept="image/jpeg,image/png,image/webp"></label></div></div>` : ''}
     ${publicar ? `<div class="caixa"><h2>Contestações</h2>${contest.length ? contest.map((c) => `<div class="item-linha"><div><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> <b>${esc(c.quem || '')}</b> <span class="vazio">${dataBR(c.created_at)} · versão ${c.versao}</span>
         <p class="regras">${esc(c.texto)}</p>${c.resposta ? `<p class="vazio">Resposta: ${esc(c.resposta)}</p>` : ''}
@@ -103,7 +103,7 @@ async function resultadosEvento(id) {
 
 async function resultadoPublico(id) {
   const r = await q(sb.rpc('resultado_do_evento', { p_evento: id }));
-  if (!r) { app.innerHTML = `<div class="caixa"><h2>Resultado não disponível</h2><p>Este evento ainda não tem resultado publicado.</p><a class="btn sec" href="#/evento/${id}">Ver evento</a></div>`; return; }
+  if (!r) { app.innerHTML = `<div class="caixa"><h2>Resultado não disponível</h2><p>Este jogo ainda não tem resultado publicado.</p><a class="btn sec" href="#/evento/${id}">Ver jogo</a></div>`; return; }
   const rodadas = [...new Set(r.linhas.map((l) => l.rodada))];
   const fotos = await q(sb.from('evento_fotos').select('path, legenda').eq('evento_id', id).order('created_at'));
   // Agregados por lado e por unidade: só soma o que foi apurado; sem apuração fica N/D
@@ -123,7 +123,7 @@ async function resultadoPublico(id) {
       ${r.linhas.filter((l) => l.rodada === nome).map((l) => `<tr${l.eu ? ' class="eu-linha"' : ''}><td>${l.nickname ? `<a href="#/operador/${encodeURIComponent(l.nickname)}">${avatarHtml(l)} ${esc(l.nickname)}</a>` : '<span class="vazio">Operador reservado</span>'}${l.equipe ? ` <span class="vazio">[${esc(l.equipe)}]</span>` : ''}${l.eu ? ' <span class="chip">você</span>' : ''}</td>
         <td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${cols.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
     ${tabelaAg('Por facção / lado', 'Lado', agregar('faccao'))}${tabelaAg('Por unidade', 'Unidade', agregar('equipe'))}
-    ${fotos.length ? `<div class="caixa"><h2>Álbum do evento</h2><div class="galeria">${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="${esc(f.legenda || 'Foto do evento')}" loading="lazy">${f.legenda ? `<figcaption>${esc(f.legenda)}</figcaption>` : ''}</figure>`).join('')}</div></div>` : ''}`;
+    ${fotos.length ? `<div class="caixa"><h2>Álbum do jogo</h2><div class="galeria">${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="${esc(f.legenda || 'Foto do jogo')}" loading="lazy">${f.legenda ? `<figcaption>${esc(f.legenda)}</figcaption>` : ''}</figure>`).join('')}</div></div>` : ''}`;
 }
 
 /* ---------------- Relatório pós-operação (AAR) ---------------- */
@@ -131,7 +131,7 @@ async function resultadoPublico(id) {
 async function aar(id) {
   if (!exigirLogin()) return;
   const [r, m] = await Promise.all([q(sb.rpc('resultado_do_evento', { p_evento: id })), q(sb.rpc('meu_aar', { p_evento: id }))]);
-  if (!m?.presente) return negado('O relatório pós-operação é de quem teve a presença registrada neste evento.');
+  if (!m?.presente) return negado('O relatório pós-operação é de quem teve a presença registrada neste jogo.');
   if (!r) { app.innerHTML = `<div class="caixa"><span class="chip alerta">Missão encerrada</span><h2>Aguardando resultado</h2><p>Sua presença está registrada. O relatório aparece aqui quando a organização publicar o resultado oficial.</p><a class="btn sec" href="#/operador">Voltar à Central do Operador</a></div>`; return; }
   const x = m.escalacao, L = m.linhas;
   const somaDe = (c) => (L.some((l) => l[c] != null) ? L.reduce((s, l) => s + (l[c] ?? 0), 0) : null);
@@ -142,15 +142,15 @@ async function aar(id) {
   app.innerHTML = `<a class="voltar" href="#/operador">← Central do Operador</a>${r.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(r.banner_path))}" alt="">` : ''}
     <span class="chip ok">Missão concluída</span><h1>${esc(r.titulo)}</h1>
     <div class="meta"><span>${esc(r.campo)}</span><span>${dataBR(r.data_inicio)}</span><span>${esc(r.modalidade)}</span></div>
-    <div class="caixa"><h2>Sua escalação</h2><p>${x?.equipe_nome ? `<b>${esc(x.equipe_nome)}</b> [${esc(x.equipe_sigla)}]${x.squad_nome ? ' · Squad ' + esc(x.squad_nome) : ''} · ${CARGOS[x.cargo] || ''}` : 'Sem unidade neste evento'}${x?.classe ? ' · ' + esc(x.classe) : ''}</p>
-      <p class="vazio">É o registro do dia do evento: mudar de unidade depois não altera este relatório.</p></div>
+    <div class="caixa"><h2>Sua escalação</h2><p>${x?.equipe_nome ? `<b>${esc(x.equipe_nome)}</b> [${esc(x.equipe_sigla)}]${x.squad_nome ? ' · Squad ' + esc(x.squad_nome) : ''} · ${CARGOS[x.cargo] || ''}` : 'Sem unidade neste jogo'}${x?.classe ? ' · ' + esc(x.classe) : ''}</p>
+      <p class="vazio">É o registro do dia do jogo: mudar de unidade depois não altera este relatório.</p></div>
     <div class="caixa"><h2>Seu desempenho</h2>${L.length ? `<div class="stats">
         <div class="stat"><b>${L.filter((l) => l.resultado === 'vitoria').length}–${L.filter((l) => l.resultado === 'derrota').length}–${L.filter((l) => l.resultado === 'empate').length}</b><span>Vitórias–derrotas–empates</span></div>
         
-        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>XP ganho neste evento</span></div></div>
+        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>XP ganho neste jogo</span></div></div>
       <div class="tabela-box"><table><thead><tr><th>Partida</th><th>Facção / lado</th><th>Resultado</th>${COLS_NUM.map((c) => `<th title="${c[2]}">${c[1]}</th>`).join('')}<th>Fair play</th></tr></thead><tbody>
         ${L.map((l) => `<tr><td>${esc(l.sumula_nome)}</td><td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${COLS_NUM.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}<td>${l.fair_play == null ? ND : l.fair_play ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="vazio">O XP deste evento soma presença e resultado, conforme a regra em vigor.</p>`
+      <p class="vazio">O XP deste jogo soma presença e resultado, conforme a regra em vigor.</p>`
       : '<p class="vazio">Sua presença está registrada, mas você não aparece na súmula publicada.</p>'}
       <div class="acoes">${L.length ? '<button class="btn" type="button" id="aar-compartilhar">Compartilhar meu resultado</button>' : ''}<a class="btn sec" href="#/resultado/${id}">Ver resultado completo e álbum</a><a class="btn sec" href="#/campo/${r.campo_id}">Avaliar o campo</a></div></div>
     <div class="caixa"><h2>Contestação</h2>${m.contestacoes.map((c) => `<p><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> ${esc(c.texto)}${c.resposta ? `<br><span class="vazio">Resposta: ${esc(c.resposta)}</span>` : ''}</p>`).join('')}

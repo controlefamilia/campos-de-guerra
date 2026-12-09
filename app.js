@@ -93,7 +93,7 @@ function renderNavAntigo() {
   const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
   let html;
   if (AREA === 'site') {
-    html = link('#/', 'Eventos') + link('#/campos', 'Campos') + link('#/hall', 'Hall') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades') + link('#/lojas', 'Lojas');
+    html = link('#/', 'Jogos') + link('#/campos', 'Campos') + link('#/hall', 'Hall') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades') + link('#/lojas', 'Lojas');
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
       html += link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
@@ -167,16 +167,16 @@ async function eventosPagina() {
   const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
   const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
-    ${capaPagina('eventos', 'Agenda', 'Eventos', 'Todos os jogos abertos nos campos da plataforma.')}
-    <div class="caixa busca" id="busca-eventos"><h2>Buscar eventos</h2>
+    ${capaPagina('eventos', 'Agenda', 'Jogos', 'Todos os jogos abertos nos campos da plataforma.')}
+    <div class="caixa busca" id="busca-eventos"><h2>Buscar jogos</h2>
       <div class="campos-form">
-        <label>Campo, evento ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
+        <label>Campo, jogo ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
         <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
         <label>Modalidade<select id="b-mod"><option value="">Todas</option>${opcoes(modalidades)}</select></label>
         <label>A partir de<input type="date" id="b-data"></label>
         <label>Preço até (R$)<input type="number" id="b-preco" min="0" step="1"></label>
       </div>
-      <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só eventos com vagas</label><label class="inline"><input type="checkbox" id="b-ini"> Jogos para iniciantes</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
+      <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só jogos com vagas</label><label class="inline"><input type="checkbox" id="b-ini"> Jogos para iniciantes</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
     </div>
     <div class="linha"><div><p class="rotulo">// Próximos jogos</p><h2>Agenda aberta</h2></div><span class="vazio" id="b-total"></span></div>
     <div id="b-resultado"></div>`;
@@ -185,9 +185,9 @@ async function eventosPagina() {
     const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked, ini = $('#b-ini').checked;
     const r = eventos.filter((e) => (!t || sem([e.titulo, e.campo_nome, e.campo_cidade, e.modalidade].join(' ')).includes(t)) && (!uf || e.campo_uf === uf) && (!mod || e.modalidade === mod)
       && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || precoDe(e) <= preco * 100) && (!vagas || e.vagas_restantes > 0) && (!ini || e.aceita_iniciante));
-    $('#b-total').textContent = `${r.length} de ${eventos.length} evento${eventos.length === 1 ? '' : 's'}`;
+    $('#b-total').textContent = `${r.length} de ${eventos.length} jogo${eventos.length === 1 ? '' : 's'}`;
     $('#b-resultado').innerHTML = r.length ? `<div class="agenda-lista">${r.map(linhaEvento).join('')}</div>`
-      : `<p class="vazio">${eventos.length ? 'Nenhum evento com estes filtros. Tente limpar a busca.' : 'Nenhum evento aberto no momento.'}</p>`;
+      : `<p class="vazio">${eventos.length ? 'Nenhum jogo com estes filtros. Tente limpar a busca.' : 'Nenhum jogo aberto no momento.'}</p>`;
   };
   ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas', '#b-ini'].forEach((s) => $(s).addEventListener('input', filtrar));
   $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; $('#b-ini').checked = false; filtrar(); });
@@ -237,14 +237,14 @@ async function campo(id) {
     </div>
     ${blocoLimitesCampo(c)}
     ${fotos.length ? `<div class="caixa"><h2>Fotos do campo</h2><div class="galeria">${fotos.map((f) => `<a href="${esc(urlMidia(f.path))}" target="_blank" rel="noopener"><img src="${esc(urlMidia(f.path))}" alt="Foto do campo" loading="lazy"></a>`).join('')}</div></div>` : ''}
-    <div class="caixa"><div class="linha"><h2>Calendário de eventos</h2>
+    <div class="caixa"><div class="linha"><h2>Calendário de jogos</h2>
       <div class="acoes"><button class="btn sec mini" type="button" id="cal-ant" aria-label="Mês anterior">‹</button><b id="cal-titulo"></b><button class="btn sec mini" type="button" id="cal-prox" aria-label="Próximo mês">›</button></div></div>
       <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
     <div><p class="rotulo">// Agenda do campo</p><h2>Próximos jogos</h2></div>
-    ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os eventos</a></div>'}
+    ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os jogos</a></div>'}
     <div class="caixa" id="social-campo"></div>
-    <div class="caixa"><h2>Eventos anteriores</h2>
-      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
+    <div class="caixa"><h2>Jogos anteriores</h2>
+      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
   campanhasDoCampo(id).catch(() => {});
   $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/campo/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
@@ -258,7 +258,7 @@ async function campo(id) {
     $('#cal').innerHTML = h + '</div>';
     const lista = diaSel ? porDia(diaSel) : doMes;
     $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="#/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
-      <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(precoDe(e))}</span></div></a>`).join('') : '<p class="vazio">Nenhum evento neste mês.</p>';
+      <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(precoDe(e))}</span></div></a>`).join('') : '<p class="vazio">Nenhum jogo neste mês.</p>';
     $$('#cal [data-dia]').forEach((b) => b.addEventListener('click', () => desenharCal(+b.dataset.dia === diaSel ? null : +b.dataset.dia)));
   };
   $('#cal-ant').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); desenharCal(); });
@@ -282,7 +282,7 @@ function baixarIcs(e) {
 // Área restrita (equipe/): a pessoa escolhe por onde entra. Comando = dono/gerente do campo;
 // Equipe = colaboradores (portaria, financeiro); Lojista = loja parceira (configura a loja e também joga).
 const PERFIS_ACESSO = {
-  comando: { rot: 'Comando', sub: 'Dono ou gerente do campo', txt: 'Eventos, jogos, portaria, resultados e financeiro do seu campo.', foto: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', ic: 'campo' },
+  comando: { rot: 'Comando', sub: 'Dono ou gerente do campo', txt: 'Jogos, partidas, portaria, resultados e financeiro do seu campo.', foto: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', ic: 'campo' },
   equipe: { rot: 'Equipe', sub: 'Colaborador do campo', txt: 'Portaria, check-in, jogo ao vivo e as tarefas liberadas pelo Comando.', foto: 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', ic: 'usuarios' },
   lojista: { rot: 'Lojista', sub: 'Loja parceira', txt: 'Conecte a sua loja online e escolha os produtos da vitrine. Sua conta de jogador continua a mesma.', foto: 'https://images.unsplash.com/photo-1539164497212-44b208124bbe', ic: 'comercial' },
 };
@@ -430,7 +430,7 @@ function whatsCampo(v) {
 
 async function painel() {
   if (!exigirLogin()) return;
-  let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Eventos, portaria, resultados e financeiro do seu campo.');
+  let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Jogos, portaria, resultados e financeiro do seu campo.');
   if (!ehAdmin()) html += '<div class="acoes"><a class="btn sec" href="#/painel/chamados">Solicitar suporte</a></div>';
   html += '<div id="reservas-pendentes"></div>';
   if (ehAdmin()) {
@@ -464,7 +464,7 @@ async function painel() {
   const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
   const visiveis = escalas.filter((x) => x.evento);
   if (visiveis.length) {
-    html += `<h2>Eventos em que sou colaborador</h2><div class="grade">${visiveis.map((x) => `<a class="cartao" href="#/painel/evento/${x.evento.id}">
+    html += `<h2>Jogos em que sou colaborador</h2><div class="grade">${visiveis.map((x) => `<a class="cartao" href="#/painel/evento/${x.evento.id}">
       <span class="chip">${esc(x.funcao)}</span><h3>${esc(x.evento.titulo)}</h3>
       <div class="meta"><span>${esc(x.evento.campo?.nome || '')}</span><span>${dataBR(x.evento.data_inicio)}</span>
       <span>${x.pode_ler_qr ? 'Leitura de QR Code liberada' : 'Sem leitura de QR Code'}</span></div></a>`).join('')}</div>`;
@@ -504,20 +504,20 @@ async function painelCampo(id) {
       <form id="add-gerente" class="campos-form"><label>E-mail do Comando (já cadastrado no site)<input type="email" id="ag-email" required></label><button class="btn" type="submit">Liberar campo para este Comando</button></form></div>`;
   }
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${esc(c.nome)}</h1>
-    ${c.aprovado ? '' : '<p><span class="chip alerta">Aguardando aprovação do Admin Master</span> O campo e os eventos dele só aparecem no site depois da aprovação.</p>'}
+    ${c.aprovado ? '' : '<p><span class="chip alerta">Aguardando aprovação do Admin Master</span> O campo e os jogos dele só aparecem no site depois da aprovação.</p>'}
     ${perms.includes('financeiro.ver') || perms.includes('financeiro.editar') ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : !ehAdmin() ? '' : '<p class="vazio">O financeiro deste campo é controlado pelo Comando e não foi compartilhado com a plataforma.</p>'}
-    <div class="caixa"><h2>Eventos</h2>
-      ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Evento</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
+    <div class="caixa"><h2>Jogos</h2>
+      ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Jogo</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
         ${eventos.map((e) => `<tr><td><a href="#/painel/evento/${e.id}">${esc(e.titulo)}</a></td><td>${dataBR(e.data_inicio)}</td>
-        <td>${STATUS_EVENTO[e.status]}</td><td>${e.vagas - e.vagas_restantes} / ${e.vagas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum evento neste campo.</p>'}
-      <h3 data-perm="eventos.gerenciar">Novo evento</h3>
+        <td>${STATUS_EVENTO[e.status]}</td><td>${e.vagas - e.vagas_restantes} / ${e.vagas}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum jogo neste campo.</p>'}
+      <h3 data-perm="eventos.gerenciar">Novo jogo</h3>
       <form id="novo-evento" data-perm="eventos.gerenciar"><div class="campos-form">
         <label>Título<input id="ne-titulo" required></label>
         <label>Modalidade<select id="ne-mod">${opcoes(MODALIDADES)}</select></label>
         <label>Data e hora<input type="datetime-local" id="ne-data" required></label>
         <label>Preço (R$)<input type="number" id="ne-preco" min="0" step="0.01" required></label>
         <label>Limite de vagas<input type="number" id="ne-vagas" min="1" step="1" required></label>
-      </div><button class="btn" type="submit">Criar evento (rascunho)</button></form>
+      </div><button class="btn" type="submit">Criar jogo (rascunho)</button></form>
     </div>
     <div class="caixa" data-perm="campo.editar"><h2>Imagens do campo</h2><div id="imagens-campo"></div></div>
     <div class="caixa" data-perm="campo.editar"><h2>Dados do campo</h2>
@@ -559,7 +559,7 @@ async function painelCampo(id) {
         data_inicio: new Date($('#ne-data').value).toISOString(),
         preco_centavos: Math.round(parseFloat($('#ne-preco').value) * 100), vagas: parseInt($('#ne-vagas').value, 10), created_by: user.id,
       }).select().single());
-      aviso('Evento criado como rascunho. Complete as regras e publique.'); ir('#/painel/evento/' + e.id);
+      aviso('Jogo criado como rascunho. Complete as regras e publique.'); ir('#/painel/evento/' + e.id);
     } catch (e) { falha(e); }
   });
   $('#editar-campo')?.addEventListener('submit', async (ev) => {
@@ -591,12 +591,12 @@ async function painelEvento(id) {
   const [gerencia, lerQr] = await Promise.all([q(sb.rpc('gerencia_evento', { p_evento: id })), q(sb.rpc('pode_ler_qr', { p_evento: id }))]);
   const e = await q(sb.from('eventos').select('*, campo:campos(id, nome, limites_fps, aceita_iniciante)').eq('id', id).maybeSingle());
   const minha = (await q(sb.from('evento_colaboradores').select('funcao').eq('evento_id', id).eq('user_id', user.id)))[0];
-  if (!e || (!gerencia && !minha)) return negado('Este evento não está liberado para o seu login.');
+  if (!e || (!gerencia && !minha)) return negado('Este jogo não está liberado para o seu login.');
   const perms = e.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
   let html = `<a class="voltar" href="${gerencia ? '#/painel/campo/' + e.campo.id : '#/painel'}">← ${esc(e.campo.nome)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
     <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
-    ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste evento.</p>'}`;
+    ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste jogo.</p>'}`;
   if (perms.includes('jogo.conduzir') || perms.includes('jogo.registrar')) html += `<a class="btn grande" href="#/painel/evento/${id}/jogo">Jogo ao vivo: cronômetro, placar e registros</a>`;
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   html += '<div id="mapa-painel"></div>';
@@ -615,14 +615,14 @@ async function painelEvento(id) {
     const emDinheiro = pagos.filter((i) => i.forma_pagamento === 'dinheiro' && i.confirmado_por);
     const idsCaixa = [...new Set(emDinheiro.map((i) => i.confirmado_por))];
     const nomesCaixa = idsCaixa.length ? await q(sb.from('profiles').select('id, nome').in('id', idsCaixa)) : [];
-    const blocoFinanceiro = `<div class="caixa"><h2>Resultado do evento</h2>
+    const blocoFinanceiro = `<div class="caixa"><h2>Resultado do jogo</h2>
       <div class="stats">
         <div class="stat"><b>${brl(fin.ingressos)}</b><span>Ingressos recebidos</span></div>
         <div class="stat"><b>${brl(fin.outras)}</b><span>Patrocínio e outras</span></div>
-        <div class="stat"><b>${brl(fin.pagas + fin.aPagar)}</b><span>Despesas do evento</span></div>
+        <div class="stat"><b>${brl(fin.pagas + fin.aPagar)}</b><span>Despesas do jogo</span></div>
         <div class="stat"><b>${brl(fin.ingressos + fin.outras - fin.pagas - fin.aPagar)}</b><span>Resultado</span></div>
       </div>
-      <a class="btn sec" href="#/painel/evento/${id}/financeiro">Abrir financeiro do evento</a>
+      <a class="btn sec" href="#/painel/evento/${id}/financeiro">Abrir financeiro do jogo</a>
       <h3>Caixa da portaria (dinheiro)</h3>
       ${idsCaixa.length ? `<div class="tabela-box"><table><thead><tr><th>Quem recebeu</th><th>Ingressos</th><th>Total</th></tr></thead><tbody>
         ${idsCaixa.map((u) => { const l = emDinheiro.filter((i) => i.confirmado_por === u); return `<tr><td>${esc(nomesCaixa.find((n) => n.id === u)?.nome || 'Usuário')}</td><td>${l.length}</td><td>${brl(soma(l))}</td></tr>`; }).join('')}
@@ -636,21 +636,21 @@ async function painelEvento(id) {
         <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
       </div>
       ${e.status === 'cancelado' && pagos.length ? `<div class="caixa alerta-caixa" data-perm="ingressos.estornar"><h2>Reembolsos pendentes</h2>
-        <p>Este evento foi cancelado. ${pagos.length} ${pagos.length > 1 ? 'ingressos pagos aguardam' : 'ingresso pago aguarda'} devolução, total de <b>${brl(soma(pagos))}</b>. Devolva o valor a cada jogador e registre em <b>Estornar</b> na lista de ingressos abaixo: o jogador recebe o aviso e o caixa do evento fica certo.</p></div>` : ''}
+        <p>Este jogo foi cancelado. ${pagos.length} ${pagos.length > 1 ? 'ingressos pagos aguardam' : 'ingresso pago aguarda'} devolução, total de <b>${brl(soma(pagos))}</b>. Devolva o valor a cada jogador e registre em <b>Estornar</b> na lista de ingressos abaixo: o jogador recebe o aviso e o caixa do jogo fica certo.</p></div>` : ''}
       ${verFin ? blocoFinanceiro : ''}
       ${tabelaIngressos(ings)}${extrasFase2}
-      <div class="caixa" data-perm="equipe.gerenciar"><h2>Colaboradores do evento</h2>
+      <div class="caixa" data-perm="equipe.gerenciar"><h2>Colaboradores do jogo</h2>
       ${cols.length ? `<div class="tabela-box"><table><thead><tr><th>Nome</th><th>Função</th><th>Ler QR Code</th><th>Receber dinheiro</th><th></th></tr></thead><tbody>
         ${cols.map((c) => `<tr><td>${esc(c.user?.nome || '')}<br>${esc(c.user?.email || '')}</td><td>${esc(c.funcao)}</td>
           <td><input type="checkbox" aria-label="Liberar leitura de QR Code" data-colab="pode_ler_qr" data-user="${c.user_id}"${c.pode_ler_qr ? ' checked' : ''}></td>
           <td><input type="checkbox" aria-label="Liberar recebimento em dinheiro" data-colab="pode_receber_dinheiro" data-user="${c.user_id}"${c.pode_receber_dinheiro ? ' checked' : ''}></td>
-          <td><button class="btn sec mini" type="button" data-rm-colab="${c.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum colaborador neste evento.</p>'}
+          <td><button class="btn sec mini" type="button" data-rm-colab="${c.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum colaborador neste jogo.</p>'}
       <form id="add-colab"><div class="campos-form">
         <label>E-mail do colaborador (já cadastrado no site)<input type="email" id="ac-email" required></label>
         <label>Função<input id="ac-funcao" value="Portaria" required></label></div>
         <label class="inline"><input type="checkbox" id="ac-qr" checked> Liberar leitura de QR Code</label>
         <button class="btn" type="submit">Adicionar colaborador</button></form></div>
-      <div class="caixa" data-perm="eventos.gerenciar"><h2>Dados do evento</h2>
+      <div class="caixa" data-perm="eventos.gerenciar"><h2>Dados do jogo</h2>
       <form id="editar-evento"><div class="campos-form">
         <label>Título<input id="e-titulo" required value="${esc(e.titulo)}"></label>
         <label>Modalidade<select id="e-mod">${opcoes(MODALIDADES.includes(e.modalidade) ? MODALIDADES : [e.modalidade, ...MODALIDADES], e.modalidade)}</select></label>
@@ -662,14 +662,14 @@ async function painelEvento(id) {
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <p class="pix" id="e-aviso-cancelar" hidden><b>Ao salvar como Cancelado:</b> as reservas não pagas são canceladas, todos os inscritos recebem aviso e os ingressos pagos aparecem em Reembolsos pendentes para você registrar a devolução.</p>
-      <label>Banner do evento (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
+      <label>Banner do jogo (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
       ${e.banner_path ? `<div class="galeria"><figure><img src="${esc(urlMidia(e.banner_path))}" alt="Banner atual"><figcaption>Banner atual</figcaption></figure></div>` : ''}
       <label>Sobre o jogo<textarea id="e-desc">${esc(e.descricao || '')}</textarea></label>
       <label>Regras do jogo (equipamentos, horários, etc.)<textarea id="e-regras">${esc(e.regras || '')}</textarea></label>
       <label>Briefing da operação<textarea id="e-briefing">${esc(e.briefing || '')}</textarea></label>
       <label>Checklist de equipamentos<textarea id="e-checklist">${esc(e.checklist || '')}</textarea></label>
       ${formLimitesJogo(e, e.campo)}
-      <button class="btn" type="submit">Salvar evento</button></form></div>`;
+      <button class="btn" type="submit">Salvar jogo</button></form></div>`;
   }
   app.innerHTML = html;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
@@ -694,7 +694,7 @@ async function painelEvento(id) {
       const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#ac-email').value }));
       if (!u) return aviso('Nenhum cadastro com este e-mail. A pessoa precisa criar a conta no site primeiro.', true);
       await q(sb.from('evento_colaboradores').upsert({ evento_id: id, user_id: u.id, funcao: $('#ac-funcao').value.trim(), pode_ler_qr: $('#ac-qr').checked, adicionado_por: user.id }));
-      aviso((u.nome || u.email) + ' adicionado ao evento.'); rotear();
+      aviso((u.nome || u.email) + ' adicionado ao jogo.'); rotear();
     } catch (err) { falha(err); }
   });
   if ($('#e-lim-grade')) ligarLimitesJogo();
@@ -705,7 +705,7 @@ async function painelEvento(id) {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
         preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), status: $('#e-status').value,
         descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null, ...lerLimitesJogo() }).eq('id', id));
-      aviso($('#e-status').value === 'cancelado' && e.status !== 'cancelado' ? 'Evento cancelado. Inscritos avisados e reservas não pagas canceladas.' : 'Evento salvo.'); rotear();
+      aviso($('#e-status').value === 'cancelado' && e.status !== 'cancelado' ? 'Jogo cancelado. Inscritos avisados e reservas não pagas canceladas.' : 'Jogo salvo.'); rotear();
     } catch (err) { falha(err); }
   });
 }
@@ -846,7 +846,7 @@ function paginaLegal(titulo, intro, secoes) {
 
 function termos() {
   paginaLegal('Termo de responsabilidade do jogador',
-    'Ao criar a conta e a cada compra de ingresso, você declara que leu e aceita este termo. Ele vale para todos os eventos divulgados na plataforma.', [
+    'Ao criar a conta e a cada compra de ingresso, você declara que leu e aceita este termo. Ele vale para todos os jogos divulgados na plataforma.', [
     secao('Ciência dos riscos', [
       'O airsoft e o paintball são atividades físicas de combate simulado, com disparo de projéteis, corrida, terreno irregular, obstáculos e contato com o ambiente. Há risco de hematomas, cortes, torções, quedas e lesões nos olhos, dentes e face.',
       'Participo por vontade própria, conheço esses riscos e assumo os que são próprios da prática, comprometendo-me a reduzi-los seguindo as regras de segurança.',
@@ -860,7 +860,7 @@ function termos() {
     secao('Regras de jogo e conduta', [
       'Sigo o briefing, as regras da modalidade (SAR, pré-SAR, MilSim, CQB e outras), os limites de energia e FPS medidos no cronógrafo e a distância mínima de engajamento definida para cada tipo de equipamento.',
       'Acuso honestamente quando for atingido. Disparo às cegas, disparo em quem está sem proteção, em árbitros, em animais ou para fora do campo é proibido.',
-      'Pirotecnia, granadas e fumaça só podem ser usadas quando autorizadas pela organização do evento.',
+      'Pirotecnia, granadas e fumaça só podem ser usadas quando autorizadas pela organização do jogo.',
       'Agressão física ou verbal, discriminação e desrespeito à arbitragem resultam em retirada do jogo, sem reembolso.',
       'É proibido jogar sob efeito de álcool ou de drogas.',
     ]),
@@ -875,10 +875,10 @@ function termos() {
     ]),
     secao('Menores de idade', [
       'Menores de 18 anos só participam quando o campo permitir e com conta própria criada pelo responsável legal (pai, mãe ou responsável legal) em Meus dependentes. A plataforma confere o documento do responsável antes de liberar ingressos para o menor.',
-      'O ingresso do menor é comprado pelo responsável legal, que declara conhecer este termo, responde pelos atos do menor durante o evento e apresenta documento e autorização assinada na portaria.',
+      'O ingresso do menor é comprado pelo responsável legal, que declara conhecer este termo, responde pelos atos do menor durante o jogo e apresenta documento e autorização assinada na portaria.',
     ]),
     secao('Imagem', [
-      'Autorizo o uso gratuito de fotos e vídeos feitos durante os eventos para divulgação da organização e do campo, em redes sociais e materiais de comunicação. Posso pedir a retirada de uma imagem específica pelo contato da organização.',
+      'Autorizo o uso gratuito de fotos e vídeos feitos durante os jogos para divulgação da organização e do campo, em redes sociais e materiais de comunicação. Posso pedir a retirada de uma imagem específica pelo contato da organização.',
     ]),
     secao('Aceite eletrônico', [
       'O aceite marcado no cadastro e na compra do ingresso fica registrado com data e hora e tem a mesma validade de uma assinatura para os fins deste termo.',
@@ -890,23 +890,23 @@ function termos() {
 function termosDeUso() {
   paginaLegal('Termos de uso', 'Regras para usar a plataforma Airsoft Base Brasil.', [
     secao('O que é a plataforma', [
-      'O Airsoft Base Brasil divulga eventos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
-      'Cada evento é organizado pelo Comando do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
+      'O Airsoft Base Brasil divulga jogos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
+      'Cada jogo é organizado pelo Comando do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
     ]),
     secao('Conta', [
       'O cadastro exige nome, telefone e e-mail verdadeiros. A senha é pessoal: não compartilhe.',
       'Para criar conta é preciso ter 18 anos ou mais. A conta de menor de idade é criada pelo responsável legal em Meus dependentes, com as fotos do documento do responsável, guardadas em área privada e vistas só pela administração da plataforma.',
-      'Contas com dados falsos, uso abusivo de reservas ou conduta inadequada nos eventos podem ser suspensas.',
+      'Contas com dados falsos, uso abusivo de reservas ou conduta inadequada nos jogos podem ser suspensas.',
     ]),
     secao('Reserva, pagamento e ingresso', [
       'A reserva só garante a vaga dentro do prazo indicado. Reservas via Pix não pagas no prazo são canceladas automaticamente e a vaga volta a ficar disponível.',
       'O pagamento é feito diretamente ao organizador do campo, por Pix na chave informada ou em dinheiro na portaria. A plataforma não guarda dados de cartão nem processa pagamentos.',
       'O ingresso é liberado depois que o organizador confirma o pagamento. Cada QR Code vale para uma única entrada; prints repetidos são recusados na portaria.',
-      'Há limite de ingressos por pessoa em cada evento.',
+      'Há limite de ingressos por pessoa em cada jogo.',
     ]),
     secao('Responsabilidades', [
-      'O organizador do campo responde pela realização do evento, pela segurança do local e pelas informações que publica.',
-      'O jogador responde pelo cumprimento do termo de responsabilidade e das regras do evento.',
+      'O organizador do campo responde pela realização do jogo, pela segurança do local e pelas informações que publica.',
+      'O jogador responde pelo cumprimento do termo de responsabilidade e das regras do jogo.',
       'Podemos atualizar estes termos. A data da última atualização aparece no topo da página.',
     ]),
   ]);
@@ -916,18 +916,18 @@ function privacidade() {
   paginaLegal('Privacidade e cookies', 'Como tratamos seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).', [
     secao('Dados que coletamos', [
       'Cadastro: nome, telefone, e-mail e senha (guardada de forma criptografada, sem acesso da equipe).',
-      'Uso: ingressos reservados e comprados, forma de pagamento escolhida, data e hora da entrada no evento e registro do aceite dos termos.',
+      'Uso: ingressos reservados e comprados, forma de pagamento escolhida, data e hora da entrada no jogo e registro do aceite dos termos.',
       'Não coletamos dados de cartão nem dados bancários.',
       'Perfil de operador (opcional): nickname, foto ou avatar (skin), banner, cidade, estado, classe preferida e texto de apresentação. O perfil nasce privado e só fica público se você ligar essa opção na Central do Operador. Nome completo, e-mail, telefone e data de nascimento nunca aparecem no perfil público. Você pode desligar o perfil, remover a foto, baixar seus dados e pedir a exclusão da conta a qualquer momento.',
     ]),
     secao('Para que usamos', [
-      'Criar e proteger sua conta, emitir e validar ingressos, confirmar pagamentos e permitir que o organizador do evento fale com você sobre a sua participação (execução de contrato).',
+      'Criar e proteger sua conta, emitir e validar ingressos, confirmar pagamentos e permitir que o organizador do jogo fale com você sobre a sua participação (execução de contrato).',
       'Cumprir obrigações legais e manter registros de segurança, como o histórico de alterações feitas por administradores (obrigação legal e legítimo interesse).',
       'Não vendemos dados e não enviamos publicidade de terceiros.',
     ]),
     secao('Quem tem acesso', [
-      'Você, a administração da plataforma e os organizadores e colaboradores dos eventos em que você tem ingresso, cada um apenas no que precisa para o seu trabalho.',
-      'Os dados de pagamento ficam visíveis só para você e para quem confirma pagamentos daquele evento.',
+      'Você, a administração da plataforma e os organizadores e colaboradores dos jogos em que você tem ingresso, cada um apenas no que precisa para o seu trabalho.',
+      'Os dados de pagamento ficam visíveis só para você e para quem confirma pagamentos daquele jogo.',
       'Usamos fornecedores de hospedagem e banco de dados para manter o serviço no ar. Eles podem armazenar dados fora do Brasil, com garantias contratuais de proteção.',
     ]),
     secao('Por quanto tempo', [
@@ -939,7 +939,7 @@ function privacidade() {
     ]),
     secao('Cookies e armazenamento no navegador', [
       'Usamos armazenamento essencial no seu navegador para manter você conectado, guardar dados para o uso sem internet e lembrar as suas escolhas.',
-      'Somente com a sua permissão, usamos ferramentas de medição e anúncios de terceiros (Google Analytics e Google Ads, Meta e TikTok). Elas registram as páginas visitadas e ações como ver um evento, reservar uma vaga ou criar a conta, para medir o uso do site e mostrar anúncios de eventos de airsoft. Se você escolher "Só os essenciais", essas ferramentas não são carregadas.',
+      'Somente com a sua permissão, usamos ferramentas de medição e anúncios de terceiros (Google Analytics e Google Ads, Meta e TikTok). Elas registram as páginas visitadas e ações como ver um jogo, reservar uma vaga ou criar a conta, para medir o uso do site e mostrar anúncios de jogos de airsoft. Se você escolher "Só os essenciais", essas ferramentas não são carregadas.',
       'Você pode mudar a sua escolha a qualquer momento em "Preferências de cookies", no rodapé do site. As fontes do site são carregadas do Google Fonts, que pode registrar o endereço IP do acesso.',
     ]),
   ]);
@@ -949,19 +949,19 @@ function cancelamento() {
   paginaLegal('Cancelamento e reembolso', 'Regras gerais da plataforma. O organizador de cada campo pode oferecer condições mais favoráveis.', [
     secao('Antes de pagar', [
       'Você pode cancelar a reserva a qualquer momento em Meus ingressos, sem custo.',
-      'Reservas não pagas podem ser canceladas pela organização do campo e deixam de valer quando o evento começa.',
+      'Reservas não pagas podem ser canceladas pela organização do campo e deixam de valer quando o jogo começa.',
     ]),
     secao('Depois de pagar', [
-      'Desistência: você pode desistir em até 7 dias após a compra, desde que o pedido seja feito antes do início do evento, com devolução integral do valor pago.',
+      'Desistência: você pode desistir em até 7 dias após a compra, desde que o pedido seja feito antes do início do jogo, com devolução integral do valor pago.',
       'Fora desse prazo, a devolução ou a transferência do ingresso para outra data ou outra pessoa depende da política do organizador do campo.',
-      'Ausência no dia do evento, atraso ou retirada do jogo por descumprimento das regras de segurança não geram reembolso.',
+      'Ausência no dia do jogo, atraso ou retirada do jogo por descumprimento das regras de segurança não geram reembolso.',
     ]),
-    secao('Evento cancelado ou adiado', [
-      'Se o organizador cancelar o evento, você recebe o valor de volta integralmente.',
-      'Se o evento for adiado, por chuva forte ou outro motivo, você escolhe entre manter o ingresso para a nova data ou receber o valor de volta.',
+    secao('Jogo cancelado ou adiado', [
+      'Se o organizador cancelar o jogo, você recebe o valor de volta integralmente.',
+      'Se o jogo for adiado, por chuva forte ou outro motivo, você escolhe entre manter o ingresso para a nova data ou receber o valor de volta.',
     ]),
     secao('Como pedir', [
-      'O pedido é feito diretamente ao organizador do campo, que é quem recebeu o pagamento, pelos contatos informados no evento.',
+      'O pedido é feito diretamente ao organizador do campo, que é quem recebeu o pagamento, pelos contatos informados no jogo.',
       'A devolução é feita pelo mesmo meio do pagamento, em até 7 dias após a aprovação do pedido.',
     ]),
   ]);
@@ -971,7 +971,7 @@ function cancelamento() {
 
 function renderRodape() {
   const base = AREA === 'site' ? '' : '../';
-  $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de eventos de airsoft</span>
+  $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de jogos de airsoft</span>
     <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}</nav>`;
   let aceito = false;
   try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }
@@ -993,7 +993,7 @@ async function historico() {
     q(sb.from('auditoria').select('*').order('quando', { ascending: false }).limit(200)),
     q(sb.from('profiles').select('id, nome')),
   ]);
-  const TABELAS = { profiles: 'Usuário', campos: 'Campo', eventos: 'Evento', ingressos: 'Ingresso', lancamentos: 'Financeiro', campo_gerentes: 'Comando do campo', evento_colaboradores: 'Colaborador' };
+  const TABELAS = { profiles: 'Usuário', campos: 'Campo', eventos: 'Jogo', ingressos: 'Ingresso', lancamentos: 'Financeiro', campo_gerentes: 'Comando do campo', evento_colaboradores: 'Colaborador' };
   const resumo = (l) => {
     let txt;
     if (l.acao === 'alterou') txt = Object.keys(l.depois || {}).map((k) => `${k}: ${JSON.stringify(l.antes?.[k])} → ${JSON.stringify(l.depois[k])}`).join('; ');
@@ -1001,7 +1001,7 @@ async function historico() {
     return txt.length > 180 ? txt.slice(0, 180) + '…' : txt;
   };
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Histórico de ações</h1>
-    <p class="sub">Últimas 200 alterações em campos, eventos, ingressos, papéis e financeiro.</p>
+    <p class="sub">Últimas 200 alterações em campos, jogos, ingressos, papéis e financeiro.</p>
     <div class="tabela-box"><table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhes</th></tr></thead><tbody>
     ${logs.length ? logs.map((l) => `<tr><td>${dataBR(l.quando)}</td><td>${esc(pessoas.find((p) => p.id === l.quem)?.nome || 'Sistema')}</td>
       <td>${esc(l.acao)} · ${TABELAS[l.tabela] || esc(l.tabela)}</td><td>${esc(resumo(l))}</td></tr>`).join('') : '<tr><td colspan="4" class="vazio">Nenhuma ação registrada ainda.</td></tr>'}

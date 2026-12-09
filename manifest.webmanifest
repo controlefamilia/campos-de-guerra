@@ -1,7 +1,7 @@
 {
   "name": "Airsoft Base Brasil",
   "short_name": "Airsoft Base Brasil",
-  "description": "Eventos de airsoft: ingressos, QR Code, resultados e carreira do operador.",
+  "description": "Jogos de airsoft: ingressos, QR Code, resultados e carreira do operador.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

@@ -32,7 +32,7 @@ function avisoConsentimento() {
   $('.cookies')?.remove();
   const barra = document.createElement('div');
   barra.className = 'cookies'; barra.setAttribute('role', 'region'); barra.setAttribute('aria-label', 'Escolha de cookies');
-  barra.innerHTML = `<p>Usamos armazenamento essencial para manter o seu login. Com a sua permissão, também usamos ferramentas de medição e anúncios (Meta, Google e TikTok) para entender o uso do site e mostrar eventos de airsoft para quem se interessa. <a href="#/privacidade">Saiba mais</a></p>
+  barra.innerHTML = `<p>Usamos armazenamento essencial para manter o seu login. Com a sua permissão, também usamos ferramentas de medição e anúncios (Meta, Google e TikTok) para entender o uso do site e mostrar jogos de airsoft para quem se interessa. <a href="#/privacidade">Saiba mais</a></p>
     <div class="acoes"><button class="btn sec mini" type="button" data-cons="essencial">Só os essenciais</button><button class="btn mini" type="button" data-cons="tudo">Aceitar todos</button></div>`;
   $$('[data-cons]', barra).forEach((b) => b.addEventListener('click', () => {
     salvarConsentimento(b.dataset.cons); barra.remove();
@@ -136,7 +136,7 @@ async function marketingAdmin() {
     <div class="caixa"><h2>O que é medido</h2>
       <div class="tabela-box"><table><thead><tr><th>No site</th><th>Google (GA4)</th><th>Meta</th><th>TikTok</th></tr></thead><tbody>
         <tr><td>Página aberta</td><td>page_view</td><td>PageView</td><td>page</td></tr>
-        <tr><td>Evento visto</td><td>view_item</td><td>ViewContent</td><td>ViewContent</td></tr>
+        <tr><td>Jogo visto</td><td>view_item</td><td>ViewContent</td><td>ViewContent</td></tr>
         <tr><td>Começou a reservar</td><td>begin_checkout</td><td>InitiateCheckout</td><td>InitiateCheckout</td></tr>
         <tr><td>Vaga reservada (valor do ingresso)</td><td>purchase</td><td>Purchase</td><td>CompletePayment</td></tr>
         <tr><td>Conta criada</td><td>sign_up</td><td>CompleteRegistration</td><td>CompleteRegistration</td></tr>

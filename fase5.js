@@ -56,7 +56,7 @@ async function carreiraBloco(seletor, nickname) {
     <div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso para a próxima patente"><i style="width:${pct}%"></i></div>
     <p class="vazio">${c.proxima ? `Faltam ${num(teto - c.xp)} XP para ${esc(c.proxima.nome)}.` : 'Patente máxima alcançada.'} Patente é simbólica: não dá autoridade nem vantagem em jogo.</p>
     <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}">${medalhaIcone(m.raridade, m.nome)}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
-    ${c.extrato ? `<details><summary>Extrato de XP</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Evento</th><th>Motivo</th><th>XP</th></tr></thead><tbody>
+    ${c.extrato ? `<details><summary>Extrato de XP</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Jogo</th><th>Motivo</th><th>XP</th></tr></thead><tbody>
       ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${l.motivo === 'ajuste' ? 'Ajuste por retificação ou nova regra' : 'Presença e resultado'} <span class="vazio">regra v${l.regra}</span></td><td>${sinal(l.xp * 100).replace(/R\$\s?/, '').replace(/,00/, '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
       <p class="vazio">XP só nasce de presença registrada na portaria e de súmula publicada. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
 }
@@ -64,7 +64,7 @@ async function carreiraBloco(seletor, nickname) {
 async function hallPage() {
   const [temporadas, camposHall] = await Promise.all([q(sb.from('temporadas').select('*').neq('status', 'planejada').order('inicio', { ascending: false })), q(sb.from('campos').select('id, nome').eq('ativo', true).order('nome'))]);
   const ano = new Date().getFullYear();
-  app.innerHTML = `${capaPagina('hall', 'Rankings oficiais', 'Hall dos Operadores', 'Rankings oficiais: só contam eventos com apuração e só aparecem operadores com perfil público.')}
+  app.innerHTML = `${capaPagina('hall', 'Rankings oficiais', 'Hall dos Operadores', 'Rankings oficiais: só contam jogos com apuração e só aparecem operadores com perfil público.')}
     <div class="caixa"><div class="campos-form">
       <label>Ranking<select id="hl-tipo">${Object.entries(TIPOS_HALL).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
       <label>Período<select id="hl-periodo"><option value="">Carreira</option><option value="ano:${ano}">${ano}</option><option value="ano:${ano - 1}">${ano - 1}</option>${temporadas.map((t) => `<option value="t:${t.id}">${esc(t.nome)}${t.status === 'encerrada' ? ' (encerrada)' : ''}</option>`).join('')}</select></label>
@@ -83,7 +83,7 @@ async function hallPage() {
       const l = await q(sb.rpc('hall_rapido', { p_tipo: 'equipes', p_temporada: t?.id || null, p_ano: anoSel, p_uf: null, p_campo: null, p_modalidade: null }));
       $('#hl-cab').innerHTML = '<tr><th>Pos.</th><th>Unidade</th><th>Média por participação</th><th>Pontos totais</th><th>Participações</th><th>Operadores</th></tr>';
       $('#hl-linhas').innerHTML = l.map((e) => `<tr><td>${e.pos}</td><td><a href="#/unidade/${e.id}">${brasaoHtml(e)} ${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></a></td><td><b>${num(e.media)}</b></td><td>${num(e.pontos)}</td><td>${e.participacoes}</td><td>${e.operadores}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhuma unidade com a amostra mínima.</td></tr>';
-      $('#hl-rodape').textContent = 'A ordem é pela média de pontos por participação, para o tamanho da unidade não decidir sozinho. Vale a escalação do dia de cada evento. Mínimo de 5 participações. Desempate: pontos totais e nome.';
+      $('#hl-rodape').textContent = 'A ordem é pela média de pontos por participação, para o tamanho da unidade não decidir sozinho. Vale a escalação do dia de cada jogo. Mínimo de 5 participações. Desempate: pontos totais e nome.';
       return;
     }
     const l = await q(sb.rpc('hall_rapido', { p_tipo: tipo, p_temporada: t?.id || null, p_ano: anoSel, p_uf: $('#hl-uf').value || null, p_campo: $('#hl-campo').value || null, p_modalidade: $('#hl-mod').value || null }));
@@ -111,9 +111,9 @@ async function gamificacao() {
       <p class="sub">Os valores do documento são propostas: ajuste como quiser. Salvar cria uma nova versão; a anterior fica guardada. XP nunca vem de compra ou de dinheiro.</p>
       <form id="gm-xp"><div class="campos-form">${PESOS_XP.map(([k, rot]) => `<label>${rot} (XP)<input type="number" min="0" max="9999" step="1" data-peso="${k}" value="${r.pesos[k] ?? 0}" required></label>`).join('')}
         ${LIMITES_XP.map(([k, rot]) => `<label>${rot}<input type="number" min="0" max="999" step="1" data-lim="${k}" value="${r.limites[k] ?? 0}" required></label>`).join('')}
-        <label>Teto de XP por evento<input type="number" min="1" max="100000" step="1" id="gm-teto" value="${r.limite_por_evento}" required></label></div>
+        <label>Teto de XP por jogo<input type="number" min="1" max="100000" step="1" id="gm-teto" value="${r.limite_por_evento}" required></label></div>
         <p class="vazio">Objetivo e ação de especialista são colunas separadas na súmula: oriente quem lança a não anotar o mesmo feito nas duas. Fair play não pontua para quem teve penalidade.</p>
-        <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os eventos com a regra em vigor</button></div></form></div>
+        <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os jogos com a regra em vigor</button></div></form></div>
     <div class="caixa"><h2>Patentes</h2><div class="tabela-box"><table><thead><tr><th>Ordem</th><th>Nome</th><th>XP mínimo</th><th></th></tr></thead><tbody>
       ${patentes.map((p) => `<tr><td>${p.ordem}</td><td><input data-pt-nome="${p.ordem}" value="${esc(p.nome)}" maxlength="40" aria-label="Nome da patente ${p.ordem}"></td><td><input type="number" min="0" step="1" data-pt-xp="${p.ordem}" value="${p.xp_minimo}" aria-label="XP mínimo da patente ${p.ordem}"></td><td><button class="btn sec mini" type="button" data-pt-salvar="${p.ordem}">Salvar</button></td></tr>`).join('')}</tbody></table></div></div>
     <div class="caixa"><h2>Temporadas</h2>${temporadas.length ? temporadas.map((t) => `<div class="item-linha"><div><b>${esc(t.nome)}</b> <span class="chip ${t.status === 'ativa' ? 'ok' : t.status === 'encerrada' ? 'cinza' : 'alerta'}">${t.status}</span>
@@ -129,7 +129,7 @@ async function gamificacao() {
         <label>Modalidades que valem (vazio = todas)<select id="tp-mods" multiple size="4">${opcoes(MODALIDADES)}</select></label>
         <label>Regulamento público (critérios, desempates, premiação)<textarea id="tp-reg" maxlength="4000"></textarea></label>
         <button class="btn" type="submit">Criar temporada</button></form>
-      <p class="vazio">Pontos de temporada usam só vitória, empate, objetivos e fair play de eventos com apuração. Eliminações ficam fora de propósito, para não premiar agressividade acima de objetivo e segurança. A pontuação reinicia a cada temporada; XP e patente não.</p></div>
+      <p class="vazio">Pontos de temporada usam só vitória, empate, objetivos e fair play de jogos com apuração. Eliminações ficam fora de propósito, para não premiar agressividade acima de objetivo e segurança. A pontuação reinicia a cada temporada; XP e patente não.</p></div>
     <div class="caixa"><h2>Resultados para revisar</h2><p class="sub">Sinais automáticos. Não são acusação: só apontam o que merece uma conferida.</p>
       ${anomalias.length ? anomalias.map((a) => `<div class="item-linha"><div><b>${esc(a.tipo)}</b><p class="vazio">${esc(a.evento)} · ${esc(a.detalhe || '')} · ${a.quando ? dataBR(a.quando) : ''}</p></div><div class="acoes"><a class="btn sec mini" href="#/painel/evento/${a.evento_id}/resultados">Abrir súmulas</a></div></div>`).join('') : '<p class="vazio">Nada para revisar.</p>'}</div>
     <div class="caixa"><h2>Revogar conquista</h2><form id="gm-rev" class="campos-form"><label>Nickname<input id="rv-nick" required maxlength="20"></label>

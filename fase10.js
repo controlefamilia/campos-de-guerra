@@ -51,7 +51,7 @@ async function dependentesPagina() {
           <label>Repita a senha<input type="password" id="dn-senha2" required minlength="8" autocomplete="new-password"></label>
         </div>
         ${camposDocumento('dn')}
-        <label class="inline"><input type="checkbox" id="dn-ok" required> <span>Sou pai, mãe ou responsável legal deste menor. Autorizo o cadastro, a participação dele nos eventos e o uso dos dados dele e das fotos do meu documento para conferência pela plataforma e pelos campos.</span></label>
+        <label class="inline"><input type="checkbox" id="dn-ok" required> <span>Sou pai, mãe ou responsável legal deste menor. Autorizo o cadastro, a participação dele nos jogos e o uso dos dados dele e das fotos do meu documento para conferência pela plataforma e pelos campos.</span></label>
         <button class="btn" type="submit">Cadastrar menor</button>
       </form>`}</div>`;
 

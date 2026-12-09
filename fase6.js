@@ -1,7 +1,7 @@
 /* Fase 6: patrocinadores e lojas parceiras, fidelidade com benefício garantido e avisos dentro do site. */
 
-const TIPOS_AVISO = { pagamento: 'Pagamento', ingresso: 'Ingresso', vaga: 'Lista de espera', convite: 'Convite', resultado: 'Resultado', patente: 'Patente', conquista: 'Conquista', beneficio: 'Benefício', evento: 'Novo evento', sistema: 'Aviso' };
-const AVISOS_OPCIONAIS = { evento: 'Novos eventos nos meus campos favoritos', conquista: 'Conquistas', patente: 'Mudança de patente', beneficio: 'Benefícios de fidelidade' };
+const TIPOS_AVISO = { pagamento: 'Pagamento', ingresso: 'Ingresso', vaga: 'Lista de espera', convite: 'Convite', resultado: 'Resultado', patente: 'Patente', conquista: 'Conquista', beneficio: 'Benefício', evento: 'Novo jogo', sistema: 'Aviso' };
+const AVISOS_OPCIONAIS = { evento: 'Novos jogos nos meus campos favoritos', conquista: 'Conquistas', patente: 'Mudança de patente', beneficio: 'Benefícios de fidelidade' };
 const hostDe = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 // Contagem agregada: quantas vezes o parceiro apareceu e quantos cliques recebeu, sem registrar quem foi
 const medirParceiros = (ids, local, clique = false) => { if (ids.length) sb.rpc('registrar_parceiro', { p_ids: ids, p_local: local, p_clique: clique }).then(() => {}, () => {}); };
@@ -38,7 +38,7 @@ const cartaoCampanha = (c) => { const pct = c.progresso == null ? 0 : Math.min(1
     <p><b>Meta:</b> ${c.meta} ${c.meta === 1 ? 'jogo' : 'jogos'} com presença registrada na portaria. <b>Benefício garantido:</b> ${esc(c.beneficio)}.</p>
     ${c.regras ? `<details><summary>Regras e condições</summary><p class="regras">${esc(c.regras)}</p></details>` : ''}
     ${c.progresso == null ? '<a class="btn sec mini" href="#/entrar">Entrar para acompanhar meu progresso</a>' : `<div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso na campanha"><i style="width:${pct}%"></i></div>
-      <p class="vazio">${c.progresso} de ${c.meta}. Conta um jogo por evento, com a sua presença; ingressos comprados para outras pessoas não somam.</p>
+      <p class="vazio">${c.progresso} de ${c.meta}. Conta uma vez por jogo, com a sua presença; ingressos comprados para outras pessoas não somam.</p>
       ${c.resgate ? `<p><span class="chip ${c.resgate.status === 'entregue' ? 'ok' : c.resgate.status === 'cancelado' ? 'vermelho' : 'alerta'}">${c.resgate.status === 'entregue' ? 'Benefício entregue' : c.resgate.status === 'cancelado' ? 'Pedido cancelado' : 'Benefício pedido'}</span> Código: <code>${esc(c.resgate.codigo)}</code>. Mostre este código na portaria do campo.</p>`
         : atingiu && c.status === 'ativa' ? `<button class="btn" type="button" data-resgatar="${c.id}">Pedir meu benefício</button>` : ''}`}</div>`; };
 

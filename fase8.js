@@ -15,7 +15,7 @@ async function jogoAoVivo(id) {
     return [ev, ev?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: ev.campo.id })) : []];
   });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
-  if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste evento.');
+  if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste jogo.');
   const regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
   let partidas = [], atual = null, registros = [], destaques = [], presentes = [];
   const TIPO_DESTAQUE = { jogo: 'Destaque do jogo', objetivo: 'Destaque em objetivos', fair_play: 'Destaque de fair play' };

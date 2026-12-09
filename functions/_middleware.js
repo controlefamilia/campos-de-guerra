@@ -39,7 +39,7 @@ async function dados(tipo, chave, origem) {
   if (tipo === 'campo' && ID.test(chave)) {
     const c = (await api(`campos?id=eq.${chave}&ativo=eq.true&select=id,nome,descricao,endereco,cidade,uf,modalidades,banner_path,latitude,longitude`))?.[0];
     if (!c) return null;
-    return { titulo: `${c.nome} · campo de airsoft${local(c.cidade, c.uf) ? ' em ' + local(c.cidade, c.uf) : ''}`, descricao: curto(c.descricao || `Eventos de airsoft no campo ${c.nome}.`),
+    return { titulo: `${c.nome} · campo de airsoft${local(c.cidade, c.uf) ? ' em ' + local(c.cidade, c.uf) : ''}`, descricao: curto(c.descricao || `Jogos de airsoft no campo ${c.nome}.`),
       imagem: c.banner_path ? midia(c.banner_path) : null,
       corpo: `<h1>${esc(c.nome)}</h1><p>${esc(local(c.cidade, c.uf))}</p><p>${esc(c.descricao || '')}</p>${c.modalidades ? `<p>Modalidades: ${esc(c.modalidades)}</p>` : ''}`,
       ld: { '@context': 'https://schema.org', '@type': 'SportsActivityLocation', name: c.nome, description: curto(c.descricao, 300) || undefined, url: `${origem}/campo/${c.id}`,

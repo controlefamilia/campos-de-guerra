@@ -48,7 +48,7 @@ async function calculadoraPagina(consulta) {
     <div class="caixa"><h2>Como a conta é feita</h2>
       <p>Energia (joules) = ½ × massa da BB (kg) × velocidade² (m/s). Um pé por segundo equivale a 0,3048 m/s.</p>
       <p>Os campos costumam medir com BB de 0,20 g. Por isso o resultado mostra também quanto a sua réplica daria com 0,20 g. Réplicas a gás e HPA podem ganhar energia com BB mais pesada: na dúvida, meça com a BB que você vai usar no jogo.</p>
-      <p>O limite que vale é o do jogo: cada evento usa o padrão do campo ou regras próprias. Confira na página do evento ou na portaria.</p></div>`;
+      <p>O limite que vale é o do jogo: cada jogo usa o padrão do campo ou regras próprias. Confira na página do jogo ou na portaria.</p></div>`;
 
   const peso = () => ($('#calc-peso').value === 'outro' ? Number(String($('#calc-outro').value).replace(',', '.')) : Number($('#calc-peso').value));
   const desenhar = () => {
@@ -137,7 +137,7 @@ function lerLimitesJogo() {
   const proprio = $('[name="e-lim-modo"]:checked')?.value === 'proprio', v = $('#e-iniciante')?.value;
   return { limites_fps: proprio ? lerGradeLimites('e') : null, aceita_iniciante: v === 'sim' ? true : v === 'nao' ? false : null };
 }
-function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', nota = 'Cada jogo pode ter regras próprias: confira na página do evento.', link = `#/calculadora?campo=${c.id}` } = {}) {
+function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', nota = 'Cada jogo pode ter regras próprias: confira na página do jogo.', link = `#/calculadora?campo=${c.id}` } = {}) {
   const lim = c.limites_fps || {};
   const tem = CLASSES_FPS.filter((k) => lim[k.k]);
   return `<div class="caixa"><div class="linha"><h2>${titulo}</h2><a class="btn sec mini" href="${link}">Testar minha réplica</a></div>${nota ? `<p class="vazio">${nota}</p>` : ''}
@@ -165,7 +165,7 @@ async function guiaPagina() {
     ${secao('o-que-e', 'O que é airsoft', `<p>Airsoft é um esporte de simulação em equipe. Os jogadores usam réplicas de armas que disparam bolinhas plásticas de 6 mm (as BBs) e cumprem objetivos: dominar uma área, resgatar uma carga, defender uma base.</p>
       <p>Não existe juiz olhando cada disparo. Quem é atingido levanta a mão, avisa em voz alta e sai para a área de retorno. A honestidade de cada jogador é o que faz o jogo funcionar.</p>`)}
     ${secao('primeiro-dia', 'O primeiro dia', `<p>Para estrear, você não precisa comprar nada. Escolha um campo que recebe iniciantes e aluga equipamento, compre o ingresso pelo site e chegue cedo.</p>
-      ${itens(['O preço do ingresso aparece na página de cada evento. O aluguel do equipamento é cobrado à parte pelo campo: confira na página do campo ou no WhatsApp dele.', 'Depois do pagamento confirmado, o seu ingresso com QR Code fica em Meus ingressos. É ele que você mostra na portaria.', 'Pergunte ao campo antes: se o aluguel inclui óculos ou máscara, quantas BBs vêm junto e se precisa reservar.'])}`)}
+      ${itens(['O preço do ingresso aparece na página de cada jogo. O aluguel do equipamento é cobrado à parte pelo campo: confira na página do campo ou no WhatsApp dele.', 'Depois do pagamento confirmado, o seu ingresso com QR Code fica em Meus ingressos. É ele que você mostra na portaria.', 'Pergunte ao campo antes: se o aluguel inclui óculos ou máscara, quantas BBs vêm junto e se precisa reservar.'])}`)}
     ${secao('onde-jogar', 'Onde jogar pela primeira vez', `${lista.length ? `<div class="campos-grade">${lista.map(cartaoCampoGuia).join('')}</div>` : '<p class="vazio">Nenhum campo marcou ainda que recebe iniciantes ou aluga equipamento. Veja todos os campos e pergunte direto ao campo.</p>'}
       <div class="acoes"><a class="btn sec" href="#/campos">Ver todos os campos</a></div>
       ${proximos.length ? `<h3>Próximos jogos em campos que recebem iniciantes</h3><div class="agenda-lista">${proximos.map(linhaEvento).join('')}</div>` : ''}`)}
@@ -178,13 +178,13 @@ async function guiaPagina() {
       <li><b>Cronógrafo</b>: o campo mede a velocidade de cada réplica para garantir que está dentro do limite.</li>
       <li><b>Briefing</b>: o organizador explica as regras do dia, a área segura, os objetivos e o mapa da missão.</li>
       <li><b>Partidas</b>: o jogo é dividido em rodadas, com pausa para água e recarga entre elas.</li>
-      <li><b>Encerramento</b>: o resultado e os destaques do dia aparecem depois no site, na página do evento.</li></ol>`)}
+      <li><b>Encerramento</b>: o resultado e os destaques do dia aparecem depois no site, na página do jogo.</li></ol>`)}
     ${secao('regras', 'Regras e segurança', `${itens(['Proteção dos olhos nunca sai do rosto fora da área segura.', 'Na área segura, a réplica fica descarregada, com o carregador fora e travada. Ninguém dispara ali.', 'Foi atingido? Levante a mão, grite "fora" (ou o que o campo combinar) e vá para a área de retorno.', 'Respeite a distância mínima de disparo que o campo definir e as ordens dos organizadores e árbitros.', 'Calor e esforço pedem água o tempo todo. Se passar mal, avise alguém da organização.', 'Transporte a réplica sempre em case ou bolsa fechada, nunca à mostra na rua.'])}`)}
     ${secao('menores', 'Menores de idade', `<p>Menores de 18 anos só jogam com a autorização de um responsável. No site, o pai, a mãe ou o responsável legal cadastra o menor na conta dele, envia a foto do documento e libera o login. A organização confere os documentos e a portaria confere de novo no dia.</p>
       ${user ? '<div class="acoes"><a class="btn sec" href="#/dependentes">Cadastrar um dependente</a></div>' : ''}`)}
     ${secao('equipe', 'Achar uma equipe', `<p>Jogar sempre no mesmo campo é o jeito mais fácil de conhecer gente. No site você pode procurar unidades (equipes) e operadores da sua cidade e pedir para entrar.</p>
       <div class="acoes"><a class="btn sec" href="#/unidades">Buscar unidades</a><a class="btn sec" href="#/operadores">Buscar operadores</a></div>`)}
-    <div class="caixa"><h2>Pronto para estrear?</h2><div class="acoes"><a class="btn" href="#/eventos">Ver próximos eventos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar meu cadastro</a>'}</div></div>`;
+    <div class="caixa"><h2>Pronto para estrear?</h2><div class="acoes"><a class="btn" href="#/eventos">Ver próximos jogos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar meu cadastro</a>'}</div></div>`;
   $$('[data-ir]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
 const cartaoCampoGuia = (c) => `<a class="cartao compacto" href="#/campo/${c.id}"><h3>${esc(c.nome)}</h3>
@@ -279,19 +279,19 @@ async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = 
   const { ev, partidas, editar } = dados;
   const comMapa = partidas.filter((p) => p.mapa_path);
   if (!ev.mapa_path && !comMapa.length && !editar) { box.innerHTML = ''; return; }
-  const mapas = [...(ev.mapa_path ? [{ k: 'ev', partida: null, path: ev.mapa_path, rot: 'Mapa do evento', marc: ev.mapa_marcacoes || [] }] : []),
+  const mapas = [...(ev.mapa_path ? [{ k: 'ev', partida: null, path: ev.mapa_path, rot: 'Mapa do jogo', marc: ev.mapa_marcacoes || [] }] : []),
     ...comMapa.map((p) => ({ k: p.id, partida: p.id, path: p.mapa_path, rot: 'Partida ' + (p.nome || p.ordem), marc: p.mapa_marcacoes || [] }))];
   const figura = (m) => `<figure class="mapa-missao" data-fig="${m.k}"><div class="mapa-quadro"><img data-mapa="${m.k}" alt="${esc(m.rot)}" draggable="false"><div class="mapa-marca-dagua" aria-hidden="true"></div><svg class="mapa-svg" data-svg="${m.k}" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg></div>
     <figcaption>${esc(m.rot)}</figcaption><div data-leg="${m.k}">${legendaMarcacoes(m.marc)}</div>
     <div class="acoes"><button class="btn sec mini" type="button" data-tela-cheia="${m.k}">Tela cheia</button>${editar ? `<button class="btn sec mini" type="button" data-marcar="${m.k}">Marcar no mapa</button>` : ''}</div>
     <div data-editor="${m.k}"></div></figure>`;
   box.innerHTML = `<div class="caixa"><h2>${titulo}</h2>
-    ${ev.mapa_path ? '' : '<p class="vazio">O mapa do evento ainda não foi enviado.</p>'}
+    ${ev.mapa_path ? '' : '<p class="vazio">O mapa do jogo ainda não foi enviado.</p>'}
     ${mapas.map((m, i) => (i === 0 && ev.mapa_path ? figura(m) + (ev.mapa_legenda ? `<p class="regras">${esc(ev.mapa_legenda)}</p>` : '') : figura(m))).join('')}
     <p class="vazio">O mapa fica guardado neste aparelho e abre mesmo sem internet no campo.</p>
     ${editar ? `<details class="mapa-editar"><summary>Enviar ou trocar mapa</summary>
       <form id="mapa-form" class="campos-form">
-        <label>Para<select id="mapa-alvo"><option value="">Evento (todas as partidas)</option>${partidas.map((p) => `<option value="${p.id}">Partida ${esc(p.nome || String(p.ordem))}</option>`).join('')}</select></label>
+        <label>Para<select id="mapa-alvo"><option value="">Jogo (todas as partidas)</option>${partidas.map((p) => `<option value="${p.id}">Partida ${esc(p.nome || String(p.ordem))}</option>`).join('')}</select></label>
         <label>Imagem do mapa (JPG, PNG ou WebP)<input type="file" id="mapa-arquivo" accept="image/*"></label>
         <label id="mapa-leg-cx">Legenda (opcional)<textarea id="mapa-legenda" maxlength="500" placeholder="Ex.: base Alfa ao norte, objetivo B no galpão, área segura no estacionamento">${esc(ev.mapa_legenda || '')}</textarea></label>
         <p class="vazio">Trocar a imagem apaga as marcações feitas na imagem anterior.</p>
@@ -312,7 +312,7 @@ async function blocoMapaMissao(alvo, eventoId, { titulo = 'Mapa da missão' } = 
   }
   // Marca d'água com o nome de quem está vendo: desestimula print e cópia do mapa
   const quem = [perfil?.nome || user?.user_metadata?.nome, user?.email].filter(Boolean).join(' · ') || 'Uso exclusivo';
-  const texto = escSvg(`${quem} · uso exclusivo do evento`);
+  const texto = escSvg(`${quem} · uso exclusivo do jogo`);
   const svgDagua = `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="230"><text x="0" y="140" transform="rotate(-24 230 115)" font-family="sans-serif" font-size="17" font-weight="700" fill="#fff" fill-opacity=".22" stroke="#000" stroke-opacity=".18" stroke-width=".6">${texto}</text></svg>`;
   $$('.mapa-marca-dagua', box).forEach((d) => { d.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDagua)}")`; });
   $$('.mapa-quadro', box).forEach((q2) => q2.addEventListener('contextmenu', (e) => e.preventDefault()));
