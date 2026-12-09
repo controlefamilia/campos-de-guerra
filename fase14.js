@@ -33,11 +33,15 @@ async function vitrineProdutos(alvo) {
         <div class="produto-preco">${precoProduto(p)}${p.disponivel ? '' : ' <span class="chip cinza">Indisponível</span>'}</div>
         <p class="produto-loja">Vendido por <b>${esc(p.loja_nome)}</b>${p.loja_cidade ? ` · ${esc(localTxt(p.loja_cidade, p.loja_uf))}` : ''}</p>
         ${p.cupom ? `<p class="produto-cupom">Cupom <b>${esc(p.cupom)}</b> ao comprar na loja</p>` : ''}
-        <a class="btn mini" href="${esc(UTM(p.link, p.loja_nome))}" target="_blank" rel="sponsored noopener" data-produto="${p.id}">Ver na loja</a></article>`).join('')
+        <a class="btn mini" href="${esc(UTM(p.link, p.loja_nome))}" target="_blank" rel="sponsored noopener" data-produto="${p.id}">Comprar na loja</a></article>`).join('')
       || '<p class="vazio">Nenhum produto encontrado.</p>';
     $$('.produto-img img', $('#vt-grade')).forEach((img) => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'produto-sem-img', textContent: 'Sem foto' })); }, { once: true }));
     $$('[data-produto]', $('#vt-grade')).forEach((a) => a.addEventListener('click', () => {
       const p = itens.find((x) => x.id === a.dataset.produto);
+      // Código único do clique: vai no link e volta no pedido da loja, para a venda ser atribuída sozinha
+      const clique = crypto.randomUUID();
+      try { const u = new URL(a.href); u.searchParams.set('abb_clique', clique); a.href = u.toString(); } catch { /* link sem URL válida */ }
+      sb.rpc('registrar_clique', { p_clique: clique, p_produto: p.id }).then(() => {}, () => {});
       sb.rpc('registrar_produto', { p_produtos: [p.id], p_tipo: 'clique' }).then(() => {}, () => {});
       rastrear('clique_loja', { id: p.id, nome: p.nome, centavos: p.preco_promo_centavos ?? p.preco_centavos });
     }));
@@ -89,11 +93,14 @@ async function minhaLoja(idEscolhido) {
   const ativos = produtosL.filter((p) => p.ativo).length, dest = produtosL.filter((p) => p.ativo && p.destaque).length;
   const vigente = l.plano && l.ativo && (!l.plano_ate || l.plano_ate >= new Date().toISOString().slice(0, 10));
   const rel = await relatorioLoja(l.id);
+  const aviso0 = new URLSearchParams((location.hash.split('?')[1] || ''));
+  if (aviso0.get('integracao')) { aviso(aviso0.get('msg') || '', aviso0.get('integracao') !== 'ok'); history.replaceState(null, '', location.pathname + '#/minha-loja' + (idEscolhido ? '/' + idEscolhido : '')); }
   app.innerHTML = `${lojasU.length > 1 ? `<div class="acoes">${lojasU.map((x) => `<a class="chip${x.id === l.id ? ' ok' : ''}" href="#/minha-loja/${x.id}">${esc(x.nome)}</a>`).join('')}</div>` : ''}
     <h1>${esc(l.nome)}</h1>
     <div class="caixa"><div class="linha"><h2>Pacote</h2>${vigente ? `<span class="chip ok">${esc(l.plano_nome)}</span>` : '<span class="chip vermelho">Sem pacote ativo</span>'}</div>
       ${vigente ? `<p><b>${ativos} de ${l.limite_produtos}</b> produtos na vitrine${l.destaques ? ` · <b>${dest} de ${l.destaques}</b> em destaque (aparecem primeiro)` : ''}${l.plano_ate ? ` · válido até ${diaBR(l.plano_ate)}` : ''}.</p>` : '<p>Os seus produtos não aparecem na vitrine. Fale com a plataforma para ativar ou renovar o pacote.</p>'}
       ${l.cupom ? `<p>Cupom da plataforma: <b>${esc(l.cupom)}</b>. Ele aparece embaixo dos seus produtos; informe abaixo as vendas feitas com ele.</p>` : ''}</div>
+    <div class="caixa" id="integracoes-loja"><h2>Integração automática com a sua loja</h2><p class="vazio">Carregando…</p></div>
     <div class="caixa"><h2>Catálogo automático</h2>
       <p>Cole o endereço do catálogo de produtos da sua loja (o mesmo usado no Google Shopping, em XML). A Nuvemshop, a Tray, a Loja Integrada, a Shopify e o WooCommerce geram esse endereço. O site lê o catálogo todo dia de manhã e atualiza preço e estoque.</p>
       <form id="cat-form" class="campos-form"><label>Endereço do catálogo<input type="url" id="cat-url" value="${esc(l.catalogo_url || '')}" placeholder="https://sualoja.com.br/feed/google.xml"></label>
@@ -169,6 +176,7 @@ async function minhaLoja(idEscolhido) {
   $$('[data-dest]').forEach((c) => c.addEventListener('change', async () => {
     try { await q(sb.from('produtos').update({ destaque: c.checked }).eq('id', c.dataset.dest)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
   }));
+  blocoIntegracoes(l.id).catch(() => {});
   $('#cat-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await q(sb.rpc('loja_definir_catalogo', { p_parceiro: l.id, p_url: $('#cat-url').value })); aviso('Endereço do catálogo salvo.'); minhaLoja(l.id); } catch (err) { falha(err); }
@@ -196,13 +204,15 @@ async function minhaLoja(idEscolhido) {
 
 async function vitrineAdmin() {
   if (!ehAdmin()) return negado('Só o Admin Master gerencia a vitrine.');
-  const [planos, lojasA, vinc, prods, mets, vendas] = await Promise.all([
+  const [planos, lojasA, vinc, prods, mets, vendas, rastreadas, integs] = await Promise.all([
     q(sb.from('loja_planos').select('*').order('ordem')),
     q(sb.from('parceiros').select('id, nome, ativo, plano, plano_ate, cupom, catalogo_url, catalogo_status').eq('tipo', 'loja').order('nome')),
     q(sb.from('parceiro_usuarios').select('parceiro_id, user_id, user:profiles!parceiro_usuarios_user_id_fkey(nome, email)')),
     q(sb.from('produtos').select('id, parceiro_id, ativo')),
     q(sb.from('produto_metricas').select('produto_id, vistas, cliques').gte('dia', new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10))),
     q(sb.from('loja_vendas_cupom').select('parceiro_id, valor_centavos, pedidos, comissao_pct')),
+    q(sb.from('vendas_rastreadas_mes').select('*')).catch(() => []),
+    q(sb.from('lojas_integracoes').select('parceiro_id, plataforma, status')).catch(() => []),
   ]);
   const dono = new Map(prods.map((p) => [p.id, p.parceiro_id]));
   const soma = (pid, k) => mets.filter((m) => dono.get(m.produto_id) === pid).reduce((s, m) => s + m[k], 0);
@@ -225,7 +235,10 @@ async function vitrineAdmin() {
         <p class="vazio">Catálogo: ${l.catalogo_url ? esc(l.catalogo_status || 'endereço cadastrado') : 'não cadastrado'}.</p>
         <div class="stats"><div class="stat"><b>${soma(l.id, 'vistas')}</b><span>Vistas (30 dias)</span></div><div class="stat"><b>${soma(l.id, 'cliques')}</b><span>Cliques (30 dias)</span></div>
           <div class="stat"><b>${brl(vd.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com cupom (informadas)</span></div>
-          <div class="stat"><b>${brl(comissaoDe(vd))}</b><span>Comissão sobre as vendas</span></div></div>
+          <div class="stat"><b>${brl(comissaoDe(vd))}</b><span>Comissão sobre as vendas</span></div>
+          <div class="stat"><b>${brl(rastreadas.filter((m) => m.parceiro_id === l.id).reduce((a, m) => a + Number(m.valor_centavos), 0))}</b><span>Vendas rastreadas automaticamente</span></div>
+          <div class="stat"><b>${brl(rastreadas.filter((m) => m.parceiro_id === l.id).reduce((a, m) => a + Number(m.comissao_centavos), 0))}</b><span>Comissão das vendas rastreadas</span></div></div>
+        <p class="vazio">Integração: ${integs.filter((i) => i.parceiro_id === l.id).map((i) => `${esc(i.plataforma)} (${esc(i.status)})`).join(', ') || 'nenhuma conectada'}.</p>
         <h3>Logins da loja</h3>${us.length ? `<ul class="lista-guia">${us.map((u) => `<li>${esc(u.user?.nome || '')} · ${esc(u.user?.email || '')} <button class="btn sec mini" type="button" data-desvincular="${l.id}|${u.user_id}">Remover acesso</button></li>`).join('')}</ul>` : '<p class="vazio">Nenhum login ligado a esta loja.</p>'}
         <form class="campos-form" data-vincular="${l.id}"><label>E-mail de uma conta já cadastrada no site<input type="email" name="email" required></label><button class="btn sec" type="submit">Dar acesso à loja</button></form>
       </details>`;
@@ -275,4 +288,56 @@ async function lojasEmBreve() {
       <h3>Tem uma loja de airsoft?</h3>
       <p>As lojas vão poder colocar os produtos na vitrine em pacotes (Básico, Premium, Pro e Master), cadastrando à mão ou ligando o catálogo da própria loja. ${ORG.contato ? 'Para entrar na lista de espera, fale com ' + esc(ORG.contato) + '.' : 'O contato para as lojas será divulgado aqui no lançamento.'}</p>
       <div class="acoes"><a class="btn sec" href="#/eventos">Ver próximos eventos</a><a class="btn sec" href="#/guia">Guia do iniciante</a></div></div>`;
+}
+
+/* ---------------- Integração automática (Nuvemshop, Shopify, …) ---------------- */
+const PLATAFORMAS_LOJA = [
+  { k: 'nuvemshop', rot: 'Nuvemshop', pronta: true },
+  { k: 'shopify', rot: 'Shopify', pronta: true, pedeLoja: true },
+  { k: 'mercadolivre', rot: 'Mercado Livre', pronta: false },
+  { k: 'shopee', rot: 'Shopee', pronta: false },
+];
+async function chamarIntegracoes(corpo) {
+  const { data: s } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/integracoes`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Não foi possível falar com o servidor.');
+  return j;
+}
+async function blocoIntegracoes(parceiroId) {
+  const box = $('#integracoes-loja'); if (!box) return;
+  const [ints, meses] = await Promise.all([
+    q(sb.from('lojas_integracoes').select('*').eq('parceiro_id', parceiroId)).catch(() => []),
+    q(sb.from('vendas_rastreadas_mes').select('*').eq('parceiro_id', parceiroId).order('mes', { ascending: false }).limit(12)).catch(() => []),
+  ]);
+  const de = (k) => ints.find((i) => i.plataforma === k);
+  const st = { ativa: '<span class="chip ok">Conectada</span>', pendente: '<span class="chip alerta">Aguardando autorização</span>', erro: '<span class="chip vermelho">Com erro</span>', desligada: '<span class="chip cinza">Desligada</span>' };
+  box.innerHTML = `<h2>Integração automática com a sua loja</h2>
+    <p>Conecte a sua loja uma vez: os produtos entram na vitrine sozinhos e ficam com preço e estoque atualizados. Quem compra paga direto para você, na sua loja. As vendas que saíram da Airsoft Base Brasil são reconhecidas automaticamente.</p>
+    <div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Plataforma</th><th>Situação</th><th>Produtos</th><th>Última atualização</th><th></th></tr></thead><tbody>
+    ${PLATAFORMAS_LOJA.map((p) => { const i = de(p.k); return `<tr><td data-rot="Plataforma"><b>${p.rot}</b></td>
+      <td data-rot="Situação">${p.pronta ? (i ? st[i.status] : '<span class="chip cinza">Não conectada</span>') : '<span class="chip alerta">EM BREVE</span>'}${i?.ultimo_erro ? `<br><small class="vazio">${esc(i.ultimo_erro)}</small>` : ''}</td>
+      <td data-rot="Produtos">${i?.produtos_importados ?? '—'}</td><td data-rot="Atualização">${i?.ultima_sinc ? dataBR(i.ultima_sinc) : '—'}</td>
+      <td>${!p.pronta ? '' : i?.status === 'ativa' ? `<button class="btn sec mini" type="button" data-sinc="${p.k}">Atualizar agora</button> <button class="btn sec mini" type="button" data-desligar="${p.k}">Desligar</button>`
+        : `${p.pedeLoja ? `<input class="mini" data-loja-de="${p.k}" placeholder="sualoja.myshopify.com" autocapitalize="none">` : ''}<button class="btn mini" type="button" data-conectar="${p.k}">Conectar</button>`}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <h3>Vendas reconhecidas automaticamente</h3>
+    ${meses.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th><th>Comissão</th><th>Cancelados</th></tr></thead><tbody>
+      ${meses.map((m) => `<tr><td>${mesLoja(m.mes)}</td><td>${m.pedidos}</td><td>${brl(m.valor_centavos)}</td><td>${brl(m.comissao_centavos)}</td><td>${m.cancelados}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="vazio">Ainda não há vendas reconhecidas. Elas aparecem aqui assim que um pedido vindo da vitrine for pago na sua loja.</p>'}`;
+  $$('[data-conectar]', box).forEach((b) => b.addEventListener('click', async () => {
+    const k = b.dataset.conectar, loja = $(`[data-loja-de="${k}"]`, box)?.value.trim().toLowerCase();
+    b.disabled = true;
+    try { const r = await chamarIntegracoes({ acao: 'conectar', parceiro: parceiroId, plataforma: k, loja }); location.href = r.url; }
+    catch (e) { b.disabled = false; falha(e); }
+  }));
+  $$('[data-sinc]', box).forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true; b.textContent = 'Atualizando…';
+    try { const r = await chamarIntegracoes({ acao: 'sincronizar', parceiro: parceiroId, plataforma: b.dataset.sinc }); aviso(`${r.produtos} produtos atualizados.`); rotear(); }
+    catch (e) { b.disabled = false; b.textContent = 'Atualizar agora'; falha(e); }
+  }));
+  $$('[data-desligar]', box).forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desligar'; return; }
+    try { await q(sb.rpc('desligar_integracao', { p_parceiro: parceiroId, p_plataforma: b.dataset.desligar })); aviso('Integração desligada.'); rotear(); } catch (e) { falha(e); }
+  }));
 }
