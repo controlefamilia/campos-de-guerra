@@ -1,4 +1,5 @@
-// Páginas indexáveis: /evento/<id>, /campo/<id>, /operador/<nickname> e /sitemap.xml.
+// Cloudflare Pages Function. Páginas indexáveis: /evento/<id>, /campo/<id>, /operador/<nickname>, /unidade/<id>, /sitemap.xml e /robots.txt.
+// As rotas em que ela roda estão em _routes.json; o resto do site é servido direto, sem passar por aqui.
 // Entrega o mesmo site, mas já com título, descrição, dados estruturados e um resumo em HTML para buscadores e pré-visualizações de link.
 const SB = 'https://cfofwpyaeotdecbractt.supabase.co';
 const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
@@ -62,15 +63,17 @@ async function sitemap(origem) {
     { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
 }
 
-export default async (request) => {
-  const url = new URL(request.url);
+export async function onRequest(context) {
+  const url = new URL(context.request.url);
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
+  if (url.pathname === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (!['evento', 'campo', 'operador', 'unidade'].includes(url.pathname.split('/')[1])) return context.next();
   const [, tipo, bruto, resto] = url.pathname.split('/');
-  if (resto !== undefined && resto !== '') return;
+  if (!bruto || (resto !== undefined && resto !== '')) return context.next();
   let chave = bruto || '';
   try { chave = decodeURIComponent(chave); } catch { /* mantém */ }
-  const base = await fetch(new URL('/index.html', url.origin));
-  if (!base.ok) return;
+  const base = await context.env.ASSETS.fetch(new URL('/', url.origin));
+  if (!base.ok) return context.next();
   let html = await base.text();
   const d = await dados(tipo, chave, url.origin);
   const rota = `/${tipo}/${encodeURIComponent(chave)}`;
@@ -86,6 +89,4 @@ ${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</
   html = html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta name="description"[^>]*>/i, '').replace(/<head>/i, `<head>\n${cabeca}`);
   if (d) html = html.replace(/(<main[^>]*id="app"[^>]*>)/i, `$1<div class="caixa">${d.corpo}</div>`);
   return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
-};
-
-export const config = { path: ['/evento/*', '/campo/*', '/operador/*', '/unidade/*', '/sitemap.xml'] };
+}
