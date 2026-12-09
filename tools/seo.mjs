@@ -1,5 +1,5 @@
-// Páginas indexáveis: /evento/<id>, /campo/<id>, /operador/<nickname> e /sitemap.xml.
-// Entrega o mesmo site, mas já com título, descrição, dados estruturados e um resumo em HTML para buscadores e pré-visualizações de link.
+// Dados das páginas indexáveis (evento, campo, operador, unidade): título, descrição, dados estruturados e resumo em HTML
+// para buscadores e pré-visualizações de link. Usado por tools/gerar-site.mjs na publicação.
 const SB = 'https://cfofwpyaeotdecbractt.supabase.co';
 const KEY = 'sb_publishable_7olMdbsGSBSAIsUQtuCh0A_gulMQ6H1';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +23,7 @@ async function dados(tipo, chave, origem) {
     const onde = [e.campo_nome, local(e.campo_cidade, e.campo_uf)].filter(Boolean).join(', ');
     return { titulo: `${e.titulo} · ${e.campo_nome}`, descricao: curto(`${e.modalidade} em ${onde}, ${quando(e.data_inicio)}. ${e.descricao || ''}`),
       imagem: e.banner_path || e.campo_banner_path ? midia(e.banner_path || e.campo_banner_path) : null,
-      corpo: `<h1>${esc(e.titulo)}</h1><p>${esc(e.modalidade)} · ${esc(onde)}</p><p>${esc(quando(e.data_inicio))}</p><p>${esc(e.descricao || '')}</p><p><a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a></p>`,
+      corpo: `<h1>${esc(e.titulo)}</h1><p>${esc(e.modalidade)} · ${esc(onde)}</p><p>${esc(quando(e.data_inicio))}</p><p>${esc(e.descricao || '')}</p><p><a href="campo/${e.campo_id}/">${esc(e.campo_nome)}</a></p>`,
       ld: { '@context': 'https://schema.org', '@type': 'SportsEvent', name: e.titulo, startDate: e.data_inicio, ...(e.data_fim ? { endDate: e.data_fim } : {}),
         eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', description: curto(e.descricao, 300) || undefined,
         location: { '@type': 'Place', name: e.campo_nome, address: { '@type': 'PostalAddress', streetAddress: e.campo_endereco || undefined, addressLocality: e.campo_cidade || undefined, addressRegion: e.campo_uf || undefined, addressCountry: 'BR' } },
@@ -55,37 +55,5 @@ async function dados(tipo, chave, origem) {
   return null;
 }
 
-async function sitemap(origem) {
-  const [campos, eventos, nicks, unidades] = await Promise.all([api('campos?ativo=eq.true&select=id'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id'), api('rpc/nicknames_publicos', {}), api('rpc/equipes_publicas', {})]);
-  const urls = [`${origem}/`, ...(campos || []).map((c) => `${origem}/campo/${c.id}`), ...(eventos || []).map((e) => `${origem}/evento/${e.id}`), ...(nicks || []).map((n) => `${origem}/operador/${encodeURIComponent(n)}`), ...(unidades || []).map((u) => `${origem}/unidade/${u}`)];
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(u)}</loc></url>`).join('\n')}\n</urlset>\n`,
-    { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
-}
 
-export default async (request) => {
-  const url = new URL(request.url);
-  if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
-  const [, tipo, bruto, resto] = url.pathname.split('/');
-  if (resto !== undefined && resto !== '') return;
-  let chave = bruto || '';
-  try { chave = decodeURIComponent(chave); } catch { /* mantém */ }
-  const base = await fetch(new URL('/index.html', url.origin));
-  if (!base.ok) return;
-  let html = await base.text();
-  const d = await dados(tipo, chave, url.origin);
-  const rota = `/${tipo}/${encodeURIComponent(chave)}`;
-  const canonica = `${url.origin}${rota}`;
-  const titulo = d ? d.titulo : 'Página não encontrada · Campo de Batalha';
-  const descricao = d ? d.descricao : 'Esta página não existe ou não é pública.';
-  const imagem = d?.imagem || `${url.origin}/assets/logo.png`;
-  const cabeca = `<base href="/">\n<title>${esc(titulo)}</title>\n<meta name="description" content="${esc(descricao)}">\n${d ? `<link rel="canonical" href="${esc(canonica)}">` : '<meta name="robots" content="noindex">'}
-<meta property="og:type" content="website"><meta property="og:site_name" content="Campo de Batalha"><meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(descricao)}">
-<meta property="og:url" content="${esc(canonica)}"><meta property="og:image" content="${esc(imagem)}"><meta name="twitter:card" content="${d?.imagem ? 'summary_large_image' : 'summary'}">
-${d?.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</g, '\\u003c')}</script>` : ''}
-<script>window.ROTA_INICIAL=${JSON.stringify(rota).replace(/</g, '\\u003c')};</script>`;
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta name="description"[^>]*>/i, '').replace(/<head>/i, `<head>\n${cabeca}`);
-  if (d) html = html.replace(/(<main[^>]*id="app"[^>]*>)/i, `$1<div class="caixa">${d.corpo}</div>`);
-  return new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
-};
-
-export const config = { path: ['/evento/*', '/campo/*', '/operador/*', '/unidade/*', '/sitemap.xml'] };
+export { dados, api, esc };

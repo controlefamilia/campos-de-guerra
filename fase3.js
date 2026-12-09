@@ -304,7 +304,7 @@ async function unidade(id) {
       ${e.squads.length ? `<select data-m-squad="${m.id}" aria-label="Squad de ${esc(m.nickname || '')}"><option value="">Sem squad</option>${e.squads.map((s) => `<option value="${s.id}"${s.id === m.squad_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
       ${meu === 'comandante' ? `<button class="btn sec mini" type="button" data-m-transferir="${m.id}">Passar o comando</button>` : ''}
       <button class="btn sec mini" type="button" data-m-remover="${m.id}">Remover</button></div>` : ''}</div>`;
-  const linkConvite = (t) => `${location.origin}/#/convite/${t}`;
+  const linkConvite = (t) => `${SITE}#/convite/${t}`;
   app.innerHTML = `<a class="voltar" href="#/unidades">← Unidades</a>
     <div class="caixa identidade">${e.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(e.banner_path))}" alt="">` : ''}
       <div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>

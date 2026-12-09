@@ -20,6 +20,8 @@ const app = document.getElementById('app');
 // Três áreas: 'site' (clientes), 'equipe' (gerentes e colaboradores) e 'admin' (Admin Master)
 const AREA = document.body.dataset.area || 'site';
 const RAIZ = AREA === 'site' ? '' : '../';
+// Endereço da raiz do site (funciona em subpasta do GitHub Pages e em domínio próprio)
+const SITE = new URL(RAIZ || '.', document.baseURI).href;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -242,7 +244,7 @@ async function campo(id) {
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Eventos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
-  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/campo/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${SITE}campo/${id}/`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const desenharCal = (diaSel) => {
     const ano = ref.getFullYear(), mes = ref.getMonth(), dias = new Date(ano, mes + 1, 0).getDate(), vazios = new Date(ano, mes, 1).getDay();

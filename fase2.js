@@ -79,7 +79,7 @@ async function evento(id) {
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   blocoResultado(id).catch(() => {});
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
-  $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${SITE}evento/${id}/`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try { await q(sb.rpc('entrar_lista_espera', { p_evento: id, p_quantidade: parseInt($('#esp-qtd').value, 10) })); aviso('Você entrou na lista de espera.'); rotear(); } catch (err) { falha(err); }
