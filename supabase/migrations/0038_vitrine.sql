@@ -299,7 +299,7 @@ begin
         if v_img is not null and v_img !~ '^https://' then v_img := null; end if;
         if v_promo is not null and v_preco is not null and v_promo >= v_preco then v_promo := null; end if;
         insert into public.produtos (parceiro_id, origem, externo_id, nome, descricao, categoria, preco_centavos, preco_promo_centavos, imagem_url, link, disponivel, ativo, ordem)
-        values (p_parceiro, 'catalogo', left(v_ext, 200), left(v_nome, 160), v_desc, nullif(split_part(v_cat, '>', 1), ''), v_preco, v_promo, left(v_img, 800), left(v_link, 800),
+        values (p_parceiro, 'catalogo', left(v_ext, 200), left(v_nome, 160), v_desc, nullif(btrim(split_part(v_cat, '>', 1)), ''), v_preco, v_promo, left(v_img, 800), left(v_link, 800),
                 v_disp not in ('out of stock', 'out_of_stock', 'fora de estoque'), v_ativos < v_vagas, v_total)
         on conflict (parceiro_id, origem, externo_id) do update set nome = excluded.nome, descricao = excluded.descricao, categoria = excluded.categoria,
           preco_centavos = excluded.preco_centavos, preco_promo_centavos = excluded.preco_promo_centavos, imagem_url = excluded.imagem_url, link = excluded.link,

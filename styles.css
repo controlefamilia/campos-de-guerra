@@ -620,6 +620,7 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
   .tab-ingressos td:nth-child(3)::before { content: 'Pagamento'; } .tab-ingressos td:nth-child(4)::before { content: 'Status'; }
   .tab-reservas td:nth-child(1)::before { content: 'Reserva'; } .tab-reservas td:nth-child(2)::before { content: 'Evento'; }
   .tab-reservas td:nth-child(3)::before { content: 'Quem reservou'; } .tab-reservas td:nth-child(4)::before { content: 'Valor'; }
+  table.cartoes-celular td[data-rot]::before { content: attr(data-rot); }
   table.cartoes-celular td:last-child .acoes { margin-top: .3rem; }
   table.cartoes-celular td:last-child .btn { flex: 1 1 auto; }
 }
@@ -674,3 +675,21 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 .mapa-missao figcaption { font-size: 13px; color: var(--texto-2, #b9b6a6); margin-top: .3rem; }
 .mapa-editar { margin-top: .6rem; }
 .mapa-editar summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
+
+/* Etapa 4: vitrine de produtos */
+.grade.produtos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.cartao.produto { display: flex; flex-direction: column; gap: .35rem; padding: .7rem; }
+.cartao.produto.destaque { border-color: var(--caqui); box-shadow: 0 0 0 1px var(--caqui) inset; }
+.produto-img { position: relative; aspect-ratio: 1 / 1; background: #0d0f0b; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.produto-img img { width: 100%; height: 100%; object-fit: contain; }
+.produto-img .chip { position: absolute; top: 8px; left: 8px; }
+.produto-sem-img { color: var(--texto-2); font-size: 13px; }
+.cartao.produto h3 { font-size: 15px; line-height: 1.3; margin: .2rem 0 0; }
+.produto-preco .preco { font-size: 17px; color: var(--caqui-claro); }
+.preco-de { text-decoration: line-through; color: var(--texto-2); font-size: 13px; }
+.produto-loja { font-size: 13px; color: var(--texto-2); margin: 0; }
+.produto-cupom { font-size: 12.5px; margin: 0; color: var(--verde-claro, #9fbf7a); }
+.cartao.produto .btn { margin-top: auto; }
+.loja-admin { border: 1px solid var(--borda); border-radius: 10px; padding: .6rem .8rem; margin: .5rem 0; }
+.loja-admin summary { cursor: pointer; }
+@media (max-width: 520px) { .grade.produtos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .cartao.produto h3 { font-size: 14px; } }

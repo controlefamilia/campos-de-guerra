@@ -27,6 +27,8 @@ async function lojas() {
   const ufs = [...new Set(lista.map((l) => l.uf).filter(Boolean))].sort(), cats = [...new Set(lista.map((l) => l.categoria).filter(Boolean))].sort();
   app.innerHTML = `${capaPagina('lojas', 'Parceiros', 'Lojas parceiras', 'Lojas e marcas de airsoft que apoiam o Airsoft Base Brasil. Este é um espaço de divulgação: a compra é feita direto no site de cada loja.')}
     ${lista.length > 3 ? `<div class="caixa"><div class="campos-form"><label>Estado<select id="lj-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label><label>Categoria<select id="lj-cat"><option value="">Todas</option>${opcoes(cats)}</select></label></div></div>` : ''}
+    <div id="vitrine"></div>
+    <div><p class="rotulo">// Parceiros</p><h2>Lojas parceiras</h2></div>
     <div id="lj-lista" class="grade lojas"></div>
     <div class="caixa"><h2>Quer divulgar sua loja aqui?</h2><p>O espaço de divulgação é contratado com a plataforma.${ORG.contato ? ' Fale com ' + esc(ORG.contato) + '.' : ' O contato comercial será publicado aqui em breve.'}</p></div>`;
   const desenhar = () => {
@@ -43,6 +45,7 @@ async function lojas() {
   desenhar();
   $('#lj-uf')?.addEventListener('change', desenhar); $('#lj-cat')?.addEventListener('change', desenhar);
   medirParceiros(lista.map((l) => l.id), 'lojas');
+  vitrineProdutos('#vitrine').catch(() => {});
 }
 
 /* ---------------- Fidelidade ---------------- */
