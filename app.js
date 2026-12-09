@@ -91,7 +91,7 @@ function renderNav() {
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
     html = `<span class="chip">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
-    if (user) html += link('#/', 'Painel') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button><a class="btn mini" href="../">Ver como jogador</a>';
+    if (user) html += link('#/', 'Painel') + link('#/painel/seguranca', 'Segurança') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button><a class="btn mini" href="../">Ver como jogador</a>';
     else html += '<a href="../">Ver site</a>';
   }
   $('#nav').innerHTML = html;
@@ -152,6 +152,8 @@ async function home() {
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
     q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
   ]);
+  const favs = user ? (await q(sb.from('favoritos').select('campo_id').eq('user_id', user.id))).map((f) => f.campo_id) : [];
+  const favoritos = listaCampos.filter((c) => favs.includes(c.id));
   const modalidades = [...new Set(eventos.map((e) => e.modalidade))].sort();
   const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
@@ -175,6 +177,7 @@ async function home() {
     </div>
     <div class="linha"><h2>Próximos eventos</h2><span class="vazio" id="b-total"></span></div>
     <div id="b-resultado"></div>
+    ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="grade">${favoritos.map(cartaoCampo).join('')}</div>` : ''}
     <div class="linha"><h2>Campos</h2><a class="btn sec mini" href="#/campos">Ver todos</a></div>
     ${listaCampos.length ? `<div class="grade">${listaCampos.slice(0, 6).map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo cadastrado ainda.</p>'}`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -219,7 +222,7 @@ async function campo(id) {
   app.innerHTML = `<a class="voltar" href="#/campos">← Todos os campos</a>
     ${c.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(c.banner_path))}" alt="Foto do campo ${esc(c.nome)}">` : ''}
     <div class="linha"><div class="titulo-campo">${c.logo_path ? `<img src="${esc(urlMidia(c.logo_path))}" alt="">` : ''}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc(localTxt(c.cidade, c.uf))}</p></div></div>
-      <button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button></div>
+      <div class="acoes"><button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button></div></div>
     ${c.modalidades ? `<div class="acoes">${c.modalidades.split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
     <div class="duas">
       <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
@@ -234,6 +237,7 @@ async function campo(id) {
       <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
     <h2>Próximos eventos</h2>
     ${futuros.length ? `<div class="grade">${futuros.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum evento aberto neste campo.</p>'}
+    <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Eventos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há eventos realizados neste campo.</p>'}</div>`;
   $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
@@ -254,6 +258,7 @@ async function campo(id) {
   $('#cal-ant').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); desenharCal(); });
   $('#cal-prox').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() + 1, 1); desenharCal(); });
   desenharCal();
+  socialDoCampo(c).catch(() => {});
 }
 
 function baixarIcs(e) {
@@ -436,6 +441,10 @@ async function ingressos() {
 async function painel() {
   if (!exigirLogin()) return;
   let html = `<h1>${AREA === 'admin' ? 'Admin Master' : 'Painel da equipe'}</h1>`;
+  if (ehAdmin()) {
+    const fat = await sb.auth.mfa.listFactors();
+    if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
+  }
   const meus = ehAdmin()
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
@@ -514,6 +523,7 @@ async function painelCampo(id) {
         <label>Longitude da entrada<input type="number" id="c-lng" step="0.000001" min="-180" max="180" value="${c.longitude ?? ''}" placeholder="Ex.: -48.275432"></label>
         <label>Modalidades (separe por vírgula)<input id="c-mods" value="${esc(c.modalidades || '')}" placeholder="CQB, MilSim, SAR"></label>
         <label>Contato oficial<input id="c-contato" value="${esc(c.contato || '')}"></label>
+        <label>Vídeo do campo (link, opcional)<input type="url" id="c-video" value="${esc(c.video_url || '')}" placeholder="https://..."></label>
         <label>Chave Pix para receber<input id="c-pix" value="${esc(c.pix_chave || '')}"></label>
         <label>Nome do favorecido do Pix<input id="c-fav" value="${esc(c.pix_favorecido || '')}"></label>
       </div>
@@ -543,7 +553,7 @@ async function painelCampo(id) {
   $('#editar-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
+      await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, video_url: $('#c-video').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
         pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
       aviso('Dados do campo salvos.'); rotear();
     } catch (e) { falha(e); }
@@ -796,7 +806,11 @@ async function usuarios() {
       <td>${esc(u.nome)}</td><td>${esc(u.email || '')}<br>${esc(u.telefone || '')}</td>
       <td><select aria-label="Papel de ${esc(u.nome)}" data-papel="${u.id}"${u.id === user.id ? ' disabled' : ''}>
       ${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${k === u.papel ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td><div class="acoes"><a class="btn mini" href="#/painel/usuario/${u.id}">Permissões</a>${u.id === user.id ? '' : `<button class="btn sec mini" type="button" data-nova-senha="${u.id}">Gerar senha provisória</button>`}</div></td></tr>`).join('');
+      <td><div class="acoes"><a class="btn mini" href="#/painel/usuario/${u.id}">Permissões</a>${u.id === user.id ? '' : `<button class="btn sec mini" type="button" data-nova-senha="${u.id}">Gerar senha provisória</button><button class="btn sec mini" type="button" data-encerrar="${u.id}">Encerrar sessões</button>`}</div></td></tr>`).join('');
+    $$('[data-encerrar]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: encerrar'; return; }
+      try { await q(sb.rpc('encerrar_sessoes', { p_user: b.dataset.encerrar })); aviso('Sessões encerradas. Os aparelhos dessa pessoa perdem o acesso em até uma hora.'); b.textContent = 'Sessões encerradas'; b.disabled = true; } catch (e) { falha(e); }
+    }));
     $$('[data-nova-senha]').forEach((b) => b.addEventListener('click', () => gerarSenha(lista.find((x) => x.id === b.dataset.novaSenha), b)));
     $$('[data-papel]').forEach((s) => s.addEventListener('change', async () => {
       const u = lista.find((x) => x.id === s.dataset.papel);
@@ -1121,6 +1135,98 @@ async function organizacoes() {
   }));
 }
 
+/* ---------------- Verificação em duas etapas ---------------- */
+
+// Tela pedida quando a conta tem a verificação ativada e ainda não informou o código nesta sessão
+async function pedirCodigo() {
+  const { data } = await sb.auth.mfa.listFactors();
+  const fator = (data?.totp || []).find((f) => f.status === 'verified');
+  if (!fator) return false;
+  app.innerHTML = `<div class="caixa estreita"><h1>Verificação em duas etapas</h1>
+    <p>Abra o aplicativo autenticador no seu celular e digite o código de 6 números.</p>
+    <form id="f"><label>Código<input id="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+    <button class="btn" type="submit">Confirmar</button></form>
+    <p class="vazio">Perdeu o aparelho? Peça a outro Admin Master ou ao suporte técnico para remover a verificação da sua conta.</p></div>`;
+  $('#f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fator.id, code: $('#codigo').value.trim() });
+    if (error) return aviso('Código incorreto ou vencido. Tente o código atual do aplicativo.', true);
+    await carregarSessao(); rotear();
+  });
+  return true;
+}
+
+async function seguranca() {
+  if (!exigirLogin()) return;
+  const { data } = await sb.auth.mfa.listFactors();
+  const ativo = (data?.totp || []).find((f) => f.status === 'verified');
+  app.innerHTML = `<a class="voltar" href="#/">← Painel</a><h1>Segurança da conta</h1>
+    <div class="caixa"><h2>Verificação em duas etapas</h2>
+      <p>${ativo ? '<span class="chip ok">Ativada</span> Além da senha, o sistema pede um código do aplicativo autenticador a cada login.' : '<span class="chip alerta">Desativada</span> Com ela ativada, mesmo que alguém descubra a sua senha, não consegue entrar sem o seu celular.'}</p>
+      <div id="mfa-area">${ativo ? '<button class="btn sec" type="button" id="mfa-remover">Desativar verificação</button>' : '<button class="btn" type="button" id="mfa-ativar">Ativar verificação em duas etapas</button>'}</div></div>
+    <div class="caixa"><h2>Sessões</h2><p>Encerra o acesso em todos os aparelhos em que a sua conta está aberta. Vale em até uma hora, quando o acesso atual de cada aparelho vence.</p>
+      <button class="btn sec" type="button" id="sair-todos">Sair de todos os aparelhos</button></div>`;
+  $('#mfa-ativar')?.addEventListener('click', async () => {
+    // Remove tentativas anteriores que não foram concluídas
+    for (const f of (data?.all || []).filter((x) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
+    const { data: novo, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Campo de Batalha ' + Date.now() });
+    if (error) return falha(error);
+    $('#mfa-area').innerHTML = `<p>1. Instale um aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou Authy).<br>2. No aplicativo, leia este QR Code.<br>3. Digite abaixo o código de 6 números que aparecer.</p>
+      <div class="qr"><img src="${esc(novo.totp.qr_code)}" alt="QR Code para o aplicativo autenticador" style="width:100%;height:100%"></div>
+      <p class="vazio">Sem câmera? Digite esta chave no aplicativo: <code>${esc(novo.totp.secret)}</code></p>
+      <form id="mfa-f"><label>Código do aplicativo<input id="mfa-codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button class="btn" type="submit">Confirmar e ativar</button></form>`;
+    $('#mfa-f').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const r = await sb.auth.mfa.challengeAndVerify({ factorId: novo.id, code: $('#mfa-codigo').value.trim() });
+      if (r.error) return aviso('Código incorreto. Confira o código atual do aplicativo.', true);
+      aviso('Verificação em duas etapas ativada.'); await carregarSessao(); rotear();
+    });
+  });
+  $('#mfa-remover')?.addEventListener('click', async (ev) => {
+    const b = ev.target;
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desativar'; return; }
+    const { error } = await sb.auth.mfa.unenroll({ factorId: ativo.id });
+    if (error) return falha(error);
+    await sb.auth.refreshSession(); aviso('Verificação em duas etapas desativada.'); await carregarSessao(); rotear();
+  });
+  $('#sair-todos').addEventListener('click', async (ev) => {
+    const b = ev.target;
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: sair de todos'; return; }
+    try { await q(sb.rpc('encerrar_sessoes', { p_user: user.id })); await sb.auth.signOut(); await carregarSessao(); ir('#/'); } catch (e) { falha(e); }
+  });
+}
+
+// Página pública do campo: favorito e avaliações de quem esteve lá
+async function socialDoCampo(c) {
+  const alvo = $('#social-campo');
+  const [avs, fav, pode, minha] = await Promise.all([
+    q(sb.rpc('avaliacoes_do_campo', { p_campo: c.id })),
+    user ? q(sb.from('favoritos').select('campo_id').eq('campo_id', c.id).eq('user_id', user.id)) : [],
+    user ? q(sb.rpc('pode_avaliar', { p_campo: c.id })) : false,
+    user ? q(sb.from('avaliacoes').select('*').eq('campo_id', c.id).eq('user_id', user.id).maybeSingle()) : null,
+  ]);
+  const estrelas = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const btnFav = $('#favoritar');
+  if (btnFav && user) {
+    btnFav.hidden = false; btnFav.textContent = fav.length ? '★ Campo favorito' : '☆ Favoritar campo';
+    btnFav.addEventListener('click', async () => {
+      try { if (fav.length) await q(sb.from('favoritos').delete().eq('campo_id', c.id).eq('user_id', user.id)); else await q(sb.from('favoritos').insert({ campo_id: c.id, user_id: user.id })); rotear(); } catch (e) { falha(e); }
+    });
+  }
+  alvo.innerHTML = `<h2>Avaliações</h2>
+    ${avs.length ? `<p><b class="preco">${String(avs[0].media).replace('.', ',')}</b> de 5 · ${avs[0].total} avaliaç${avs[0].total === 1 ? 'ão' : 'ões'} de jogadores com presença confirmada</p>
+      ${avs.map((a) => `<div class="avaliacao"><span class="estrelas" aria-label="${a.nota} de 5">${estrelas(a.nota)}</span> <b>${esc(a.autor)}</b> <span class="vazio">${diaBR(a.dia)}</span>${a.comentario ? `<p>${esc(a.comentario)}</p>` : ''}</div>`).join('')}`
+      : '<p class="vazio">Este campo ainda não tem avaliações. Só avalia quem teve a entrada registrada na portaria.</p>'}
+    ${pode ? `<form id="av-form"><h3>${minha ? 'Sua avaliação' : 'Avalie este campo'}</h3><div class="campos-form">
+      <label>Nota<select id="av-nota">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}"${minha?.nota === n ? ' selected' : ''}>${n} · ${estrelas(n)}</option>`).join('')}</select></label>
+      <label>Comentário (opcional)<input id="av-texto" maxlength="600" value="${esc(minha?.comentario || '')}"></label></div>
+      <button class="btn sec" type="submit">${minha ? 'Atualizar avaliação' : 'Enviar avaliação'}</button></form>` : ''}`;
+  $('#av-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try { await q(sb.from('avaliacoes').upsert({ campo_id: c.id, user_id: user.id, nota: +$('#av-nota').value, comentario: $('#av-texto').value.trim() || null }, { onConflict: 'campo_id,user_id' })); aviso('Avaliação salva.'); rotear(); } catch (e) { falha(e); }
+  });
+}
+
 /* ---------------- Central de permissões ---------------- */
 
 // Caixas de seleção do catálogo para uma pessoa em um campo. `permitidas` limita o que quem está editando pode conceder.
@@ -1211,7 +1317,7 @@ const rotas = AREA === 'site' ? [
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
-  [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
+  [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico]] : []),
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
@@ -1226,6 +1332,9 @@ async function rotear() {
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
     if (!user) { recuperar(); return; }
+    // Conta com verificação em duas etapas: pede o código antes de abrir o painel
+    const nivel = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (nivel.data && nivel.data.currentLevel === 'aal1' && nivel.data.nextLevel === 'aal2' && await pedirCodigo()) return;
     if (!autorizado() && caminho !== '/senha') { negadoArea(); return; }
   }
   for (const [re, fn] of rotas) {
