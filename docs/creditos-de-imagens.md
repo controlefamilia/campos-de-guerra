@@ -11,3 +11,6 @@ O crédito não aparece na interface; fica registrado aqui.
 | Login do site | Taiwangun | https://unsplash.com/photos/aGdo12F7b8w | photo-1716191751554-5f1d628b0fac |
 | Login do Admin Master | HIZIR KAYA | https://unsplash.com/photos/ExxuYNsViC4 | flagged/photo-1560177776-55a762c5c000 |
 | Login da equipe e gerentes | Michał Franczak | https://unsplash.com/photos/1ZElf0bUFWc | photo-1615133878310-b053dda98b04 |
+| Capa de Operadores | Taiwangun | https://unsplash.com/photos/TpdkDzs6sTU | photo-1687349150004-9aceffe89a42 |
+| Capa de Unidades | Taiwangun | https://unsplash.com/photos/MXTw6o0vGxQ | photo-1661339050715-007ee06d4dc7 |
+| Capa do Hall | Taiwangun | https://unsplash.com/photos/jszqhiizUrA | photo-1695812230481-219d762e7eb8 |

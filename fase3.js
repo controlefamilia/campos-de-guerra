@@ -135,7 +135,7 @@ async function operador() {
 
 async function operadores() {
   const classes = await q(sb.from('classes_jogo').select('*').eq('ativo', true).order('ordem'));
-  app.innerHTML = `<h1>Operadores</h1><p class="sub">Só aparecem aqui os jogadores que escolheram ter perfil público.</p>
+  app.innerHTML = `${capaPagina('operadores', 'Comunidade', 'Operadores', 'Só aparecem aqui os jogadores que escolheram ter perfil público.')}
     <form id="bo" class="caixa"><div class="campos-form">
       <label>Nickname<input id="bo-termo" autocomplete="off" maxlength="20"></label>
       <label>Estado<select id="bo-uf"><option value="">Todos</option>${opcoes(UFS)}</select></label>
@@ -251,7 +251,7 @@ const cartaoEquipe = (e) => `<a class="cartao operador" href="#/unidade/${e.id}"
 
 async function unidades() {
   const [minha, convites] = user ? await Promise.all([q(sb.rpc('minha_equipe')), q(sb.rpc('meus_convites'))]) : [null, []];
-  app.innerHTML = `<h1>Unidades</h1><p class="sub">Equipes permanentes e squads independentes. Cargo na unidade é só organização do time: não dá nenhum acesso administrativo no site.</p>
+  app.innerHTML = `${capaPagina('unidades', 'Equipes e squads', 'Unidades', 'Equipes permanentes e squads independentes. Cargo na unidade é só organização do time: não dá nenhum acesso administrativo no site.')}
     ${convites.map((c) => `<div class="caixa destaque"><span class="chip ok">Convite</span><p>${c.de ? esc(c.de) + ' convidou você para' : 'Você foi convidado para'} <b>${esc(c.equipe.nome)}</b> [${esc(c.equipe.sigla)}]. Vale até ${dataBR(c.expira_em)}.</p>
       <div class="acoes"><button class="btn mini" type="button" data-cv="${c.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-cv="${c.id}" data-ok="0">Recusar</button><a class="btn sec mini" href="#/unidade/${c.equipe.id}">Ver unidade</a></div></div>`).join('')}
     <div class="acoes">${minha ? `<a class="btn" href="#/unidade/${minha}">Abrir minha unidade</a>` : user ? '<a class="btn" href="#/unidade/nova">Criar unidade</a>' : '<a class="btn" href="#/entrar">Entrar para criar ou participar</a>'}</div>

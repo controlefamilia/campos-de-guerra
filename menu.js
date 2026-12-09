@@ -126,6 +126,9 @@ const fotoBanco = (base, w) => `${base}?auto=format&fit=crop&q=70&w=${w}`;
 const fotoHero = (w) => fotoBanco(FOTO_HERO.base, w);
 const FOTOS_CAPA = {
   eventos: { base: 'https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', autor: 'Taiwangun', pagina: 'https://unsplash.com/photos/y_9LlasV5K0', pos: '50% 30%' },
+  operadores: { base: 'https://images.unsplash.com/photo-1687349150004-9aceffe89a42', pos: '50% 24%' },
+  unidades: { base: 'https://images.unsplash.com/photo-1661339050715-007ee06d4dc7', pos: '80% 35%' },
+  hall: { base: 'https://images.unsplash.com/photo-1695812230481-219d762e7eb8', pos: '70% 35%' },
   campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%', espelhar: true },
 };
 // Telas de acesso: foto de fundo por área (site, admin, equipe) com o formulário por cima

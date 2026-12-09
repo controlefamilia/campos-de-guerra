@@ -38,7 +38,7 @@ async function carreiraBloco(seletor, nickname) {
 async function hallPage() {
   const [temporadas, camposHall] = await Promise.all([q(sb.from('temporadas').select('*').neq('status', 'planejada').order('inicio', { ascending: false })), q(sb.from('campos').select('id, nome').eq('ativo', true).order('nome'))]);
   const ano = new Date().getFullYear();
-  app.innerHTML = `<h1>Hall dos Operadores</h1><p class="sub">Rankings oficiais: só contam eventos com apuração e só aparecem operadores com perfil público.</p>
+  app.innerHTML = `${capaPagina('hall', 'Rankings oficiais', 'Hall dos Operadores', 'Rankings oficiais: só contam eventos com apuração e só aparecem operadores com perfil público.')}
     <div class="caixa"><div class="campos-form">
       <label>Ranking<select id="hl-tipo">${Object.entries(TIPOS_HALL).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
       <label>Período<select id="hl-periodo"><option value="">Carreira</option><option value="ano:${ano}">${ano}</option><option value="ano:${ano - 1}">${ano - 1}</option>${temporadas.map((t) => `<option value="t:${t.id}">${esc(t.nome)}${t.status === 'encerrada' ? ' (encerrada)' : ''}</option>`).join('')}</select></label>
