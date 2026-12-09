@@ -65,12 +65,21 @@ function menusLaterais() {
 
 function renderLateral() {
   if (!$('#lateral')) {
-    document.body.insertAdjacentHTML('afterbegin', '<aside id="lateral" aria-label="Menu"></aside><div id="lateral-fundo"></div>');
+    document.body.insertAdjacentHTML('afterbegin', '<aside id="lateral" aria-label="Menu"></aside><div id="lateral-fundo"></div><div id="lateral-borda" aria-hidden="true"></div>');
     $('.topo').insertAdjacentHTML('afterbegin', `<button type="button" id="abrir-menu" aria-label="Abrir ou fechar o menu" aria-controls="lateral">${ic('menu')}</button>`);
     const largo = () => window.matchMedia('(min-width: 960px)').matches;
-    $('#abrir-menu').addEventListener('click', () => document.body.classList.toggle(largo() ? 'menu-fechado' : 'menu-aberto'));
-    $('#lateral-fundo').addEventListener('click', () => document.body.classList.remove('menu-aberto'));
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') document.body.classList.remove('menu-aberto'); });
+    // Regra do menu: nasce fechado em toda página. Clique no botão fixa aberto; passar o mouse na borda esquerda só espia
+    // (fecha ao tirar o mouse); trocar de página sempre fecha.
+    const b = document.body.classList;
+    const fechar = () => { b.remove('menu-fixo', 'menu-aberto', 'menu-espiar'); $('#abrir-menu').setAttribute('aria-expanded', 'false'); };
+    const espia = () => largo() && window.matchMedia('(hover: hover)').matches;
+    $('#abrir-menu').setAttribute('aria-expanded', 'false');
+    $('#abrir-menu').addEventListener('click', () => { b.remove('menu-espiar'); const aberto = b.toggle(largo() ? 'menu-fixo' : 'menu-aberto'); $('#abrir-menu').setAttribute('aria-expanded', String(aberto)); });
+    $('#lateral-fundo').addEventListener('click', fechar);
+    $('#lateral-borda').addEventListener('mouseenter', () => { if (espia() && !b.contains('menu-fixo')) b.add('menu-espiar'); });
+    $('#lateral').addEventListener('mouseleave', () => b.remove('menu-espiar'));
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
+    window.addEventListener('hashchange', fechar);
   }
   const menus = menusLaterais();
   if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = menus.some((m) => m.id === AREA) ? AREA : 'site';
@@ -88,7 +97,7 @@ function renderLateral() {
     ${user ? `<p class="lt-quem">${esc((perfil?.nome || user.email || '').trim())}</p>` : '<a class="btn" href="' + elo('site', '#/cadastro') + '">Criar perfil</a>'}`;
   $$('[data-aba]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { abaLateral = b.dataset.aba; renderLateral(); }));
   $$('[data-grupo]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { if (abertosLateral.has(b.dataset.grupo)) abertosLateral.delete(b.dataset.grupo); else abertosLateral.add(b.dataset.grupo); const sub = b.nextElementSibling; const abrir = sub.hidden; sub.hidden = !abrir; b.classList.toggle('aberto', abrir); b.setAttribute('aria-expanded', abrir); }));
-  $$('#lateral a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('menu-aberto')));
+  $$('#lateral a').forEach((a) => a.addEventListener('click', () => document.body.classList.remove('menu-fixo', 'menu-aberto', 'menu-espiar')));
 }
 
 // Barra superior: só o essencial. O resto fica no menu lateral.
@@ -96,8 +105,8 @@ function renderNav() {
   const h = location.hash || '#/';
   const link = (href, txt) => `<a href="${href}"${AREA === 'site' && h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
-  if (!user) html = AREA === 'site' ? link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn mini" href="#/entrar">Login</a>' : `<a href="../">Ver site</a>`;
-  else html = link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
+  if (!user) html = AREA === 'site' ? link('#/', 'Início') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn mini" href="#/entrar">Login</a>' : `<a href="../">Ver site</a>`;
+  else html = link(elo('site', '#/'), 'Início') + link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
   if (user && AREA === 'site') contarAvisos().catch(() => {});
