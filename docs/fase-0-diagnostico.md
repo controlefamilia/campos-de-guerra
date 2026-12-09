@@ -97,3 +97,14 @@ exportação dos próprios dados e pedido de exclusão.
 
 Falta na Fase 3: equipes, squads, convites, pedidos de ingresso, cargos internos, avisos e calendário da equipe (seção 11).
 Pendências técnicas: copiar o SQL integral da migração 0016 para o repositório; a exclusão de conta pedida pela LGPD ainda é manual.
+
+### Fase 3 — parte 2 entregue (migração 0017): Minha Unidade
+Equipe permanente ou squad independente, squads internos, cargos (comandante, subcomandante, líder de squad, líder de grupo, membro),
+convite por nickname e por link/QR com validade, limite de usos e revogação, pedidos de ingresso, avisos, calendário da unidade,
+transferência de comando, saída, brasão e banner, busca pública e página indexável (/unidade/<id>).
+O snapshot de equipe, squad, cargo e classe é gravado quando a entrada é registrada na portaria.
+
+Limites atuais: um operador participa de uma unidade por vez; a escolha de squad e função por evento na inscrição fica para a Fase 4,
+junto com as súmulas; seguir unidades e o export LGPD com dados de unidade ainda não entraram.
+Testado só no banco: a tela da unidade com integrantes precisa de contas com nickname para ser percorrida.
+Pendência técnica: copiar para o repositório o SQL integral das migrações 0016 e 0017 (hoje só no histórico do Supabase).
