@@ -127,7 +127,7 @@ function cartaoEvento(e) {
     <span class="chip">${esc(e.modalidade)}</span>
     <h3>${esc(e.titulo)}</h3>
     <div class="meta"><span>${esc(e.campo_nome)}${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span><span>${dataBR(e.data_inicio)}</span></div>
-    <div class="linha"><span class="preco">${brl(e.preco_centavos)}</span>
+    <div class="linha"><span class="preco">${brl(precoDe(e))}</span>
     <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
   </a>`;
 }
@@ -148,6 +148,7 @@ function blocoMapa(c) {
 }
 
 async function home() {
+  await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
     q(sb.from('campos').select('*').eq('ativo', true).order('nome')),
@@ -184,7 +185,7 @@ async function home() {
   const filtrar = () => {
     const t = sem($('#b-texto').value.trim()), uf = $('#b-uf').value, mod = $('#b-mod').value, data = $('#b-data').value, preco = parseFloat($('#b-preco').value), vagas = $('#b-vagas').checked;
     const r = eventos.filter((e) => (!t || sem([e.titulo, e.campo_nome, e.campo_cidade, e.modalidade].join(' ')).includes(t)) && (!uf || e.campo_uf === uf) && (!mod || e.modalidade === mod)
-      && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || e.preco_centavos <= preco * 100) && (!vagas || e.vagas_restantes > 0));
+      && (!data || paraInput(e.data_inicio).slice(0, 10) >= data) && (!(preco >= 0) || precoDe(e) <= preco * 100) && (!vagas || e.vagas_restantes > 0));
     $('#b-total').textContent = `${r.length} de ${eventos.length} evento${eventos.length === 1 ? '' : 's'}`;
     $('#b-resultado').innerHTML = r.length ? `<div class="grade">${r.map(cartaoEvento).join('')}</div>`
       : `<p class="vazio">${eventos.length ? 'Nenhum evento com estes filtros. Tente limpar a busca.' : 'Nenhum evento aberto no momento.'}</p>`;
@@ -211,6 +212,7 @@ async function campos() {
 }
 
 async function campo(id) {
+  await carregarPrecos();
   const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
   if (!c) return negado('Campo não encontrado.');
   const todos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
@@ -252,7 +254,7 @@ async function campo(id) {
     $('#cal').innerHTML = h + '</div>';
     const lista = diaSel ? porDia(diaSel) : doMes;
     $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="#/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
-      <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(e.preco_centavos)}</span></div></a>`).join('') : '<p class="vazio">Nenhum evento neste mês.</p>';
+      <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(precoDe(e))}</span></div></a>`).join('') : '<p class="vazio">Nenhum evento neste mês.</p>';
     $$('#cal [data-dia]').forEach((b) => b.addEventListener('click', () => desenharCal(+b.dataset.dia === diaSel ? null : +b.dataset.dia)));
   };
   $('#cal-ant').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() - 1, 1); desenharCal(); });
@@ -269,48 +271,6 @@ function baixarIcs(e) {
     `SUMMARY:${limpa(e.titulo)}`, `LOCATION:${limpa([e.campo_nome, e.campo_endereco, localTxt(e.campo_cidade, e.campo_uf)].filter(Boolean).join(' - '))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'evento-campo-de-batalha.ics';
   document.body.appendChild(a); a.click(); a.remove();
-}
-
-async function evento(id) {
-  const e = await q(sb.from('vitrine_eventos').select('*').eq('id', id).maybeSingle());
-  if (!e) return negado('Evento não encontrado.');
-  const passou = new Date(e.data_inicio) <= new Date();
-  const aberto = e.status === 'publicado' && !passou && e.vagas_restantes > 0;
-  let compra;
-  if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Evento encerrado</span> Este evento já aconteceu e fica aqui como histórico.</p>';
-  else if (!aberto) compra = `<p><span class="chip vermelho">${e.vagas_restantes <= 0 ? 'Vagas esgotadas' : 'Vendas encerradas'}</span></p>`;
-  else if (!user) compra = '<p>Entre na sua conta para garantir a vaga.</p><button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>';
-  else compra = `<form id="comprar">
-      <label class="inline"><input type="radio" name="forma" value="pix" id="forma-pix" checked> Pix (pague agora, o organizador confirma)</label>
-      <label class="inline"><input type="radio" name="forma" value="dinheiro" id="forma-dinheiro"> Dinheiro (pague na portaria)</label>
-      <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
-      <button class="btn grande" type="submit">Garantir minha vaga</button>
-    </form>`;
-  const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
-  app.innerHTML = `<a class="voltar" href="#/campo/${e.campo_id}">← ${esc(e.campo_nome)}</a>
-    ${e.banner_path || e.campo_banner_path ? `<img class="capa-campo" src="${esc(urlMidia(e.banner_path || e.campo_banner_path))}" alt="">` : ''}
-    <span class="chip">${esc(e.modalidade)}</span>
-    <h1>${esc(e.titulo)}</h1>
-    <div class="meta"><span><a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}</span>
-      <span>Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}</span></div>
-    <div class="duas">
-      <div class="caixa"><div class="linha"><span class="preco">${brl(e.preco_centavos)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
-      <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
-        ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
-        ${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}</div>
-    </div>
-    ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
-  $('#ics')?.addEventListener('click', () => baixarIcs(e));
-  $('#entrar-comprar')?.addEventListener('click', exigirLogin);
-  $('#comprar')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const botao = $('button', ev.target); botao.disabled = true;
-    try {
-      await q(sb.rpc('comprar_ingresso', { p_evento: id, p_forma: $('input[name=forma]:checked').value }));
-      aviso('Vaga reservada. Veja o pagamento e o QR Code em Meus ingressos.');
-      ir('#/ingressos');
-    } catch (err) { falha(err); botao.disabled = false; }
-  });
 }
 
 /* ---------------- Conta ---------------- */
@@ -378,62 +338,6 @@ async function senha() {
     await carregarSessao();
     aviso('Senha alterada.'); ir('#/');
   });
-}
-
-async function ingressos() {
-  if (!exigirLogin()) return;
-  const lista = await q(sb.from('ingressos').select('*, evento:eventos(titulo, data_inicio, modalidade, campo:campos(nome, endereco, pix_chave, pix_favorecido))').eq('cliente_id', user.id).order('created_at', { ascending: false }));
-  app.innerHTML = `<h1>Meus ingressos</h1>
-    ${lista.length ? lista.map((i) => {
-      const c = i.evento.campo;
-      const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < new Date();
-      const mostraQr = i.status === 'pago' || i.status === 'aguardando_pagamento' || i.status === 'utilizado';
-      let pagamento = '';
-      if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
-        pagamento = c.pix_chave
-          ? `<div class="pix"><b>Pague ${brl(i.valor_centavos)} via Pix</b><span>Chave: <code>${esc(c.pix_chave)}</code></span>
-             ${c.pix_favorecido ? `<span>Favorecido: ${esc(c.pix_favorecido)}</span>` : ''}
-             <button class="btn sec mini" type="button" data-copiar="${esc(c.pix_chave)}">Copiar chave Pix</button>
-             <span>${expirada ? 'O prazo desta reserva venceu e a vaga pode ter sido liberada. Fale com o organizador ou faça uma nova reserva.' : i.expira_em ? 'Pague até ' + dataBR(i.expira_em) + ' para manter a vaga.' : ''}</span>
-             <label>${i.comprovante_path ? 'Comprovante enviado. Para trocar, envie outro:' : 'Envie o comprovante do Pix (foto ou PDF, até 5 MB)'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-comprovante="${i.id}"></label>
-             <span>O ingresso é liberado quando o organizador confirmar o pagamento.</span></div>`
-          : '<div class="pix">O organizador ainda não cadastrou a chave Pix deste campo. Fale com ele para combinar o pagamento.</div>';
-      } else if (i.status === 'aguardando_pagamento') {
-        pagamento = `<div class="pix">Leve ${brl(i.valor_centavos)} em dinheiro e pague na portaria, mostrando este QR Code.</div>`;
-      }
-      return `<div class="caixa ingresso">
-        ${mostraQr ? `<div class="qr" data-qr="${i.codigo}" role="img" aria-label="QR Code do ingresso"></div>` : ''}
-        <div class="ingresso-info">
-          ${expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(i.status)}
-          <h3>${esc(i.evento.titulo)}</h3>
-          <div class="meta"><span>${esc(c.nome)}${c.endereco ? ' · ' + esc(c.endereco) : ''}</span><span>${dataBR(i.evento.data_inicio)}</span>
-          <span>${brl(i.valor_centavos)} · ${i.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'}</span></div>
-          ${i.status === 'cancelado' && i.cancelado_motivo ? `<p class="vazio">Motivo: ${esc(i.cancelado_motivo)}</p>` : ''}
-          ${pagamento}
-          ${i.status === 'aguardando_pagamento' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar reserva</button>` : ''}
-        </div></div>`;
-    }).join('') : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/">Ver eventos</a>'}`;
-  $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
-  $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Chave Pix copiada.'); } catch { aviso('Não foi possível copiar. Selecione a chave e copie manualmente.', true); }
-  }));
-  $$('[data-comprovante]').forEach((inp) => inp.addEventListener('change', async () => {
-    const f = inp.files[0];
-    if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return aviso('Arquivo maior que 5 MB. Envie uma foto menor.', true);
-    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const caminho = `${user.id}/${inp.dataset.comprovante}-${Date.now()}.${ext}`;
-    try {
-      const { error } = await sb.storage.from('comprovantes').upload(caminho, f, { contentType: f.type });
-      if (error) throw error;
-      await q(sb.rpc('anexar_comprovante', { p_ingresso: inp.dataset.comprovante, p_path: caminho }));
-      aviso('Comprovante enviado.'); rotear();
-    } catch (e) { falha(e); }
-  }));
-  $$('[data-cancelar]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Toque de novo para cancelar'; return; }
-    try { await q(sb.rpc('cancelar_ingresso', { p_ingresso: b.dataset.cancelar })); aviso('Reserva cancelada.'); rotear(); } catch (e) { falha(e); }
-  }));
 }
 
 /* ---------------- Painel ---------------- */
@@ -539,6 +443,7 @@ async function painelCampo(id) {
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (perms.includes('equipe.gerenciar')) equipeDoCampo(id, perms);
   if (perms.includes('campo.editar')) imagensDoCampo(c);
+  app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -584,17 +489,19 @@ async function painelEvento(id) {
   let html = `<a class="voltar" href="${gerencia ? '#/painel/campo/' + e.campo.id : '#/painel'}">← ${esc(e.campo.nome)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
     <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
-    ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Leitura de QR Code</a>` : '<p class="vazio">A leitura de QR Code não está liberada para o seu login neste evento.</p>'}`;
+    ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste evento.</p>'}`;
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
-      q(sb.from('ingressos').select('*, cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at')),
+      q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at')),
       q(sb.from('evento_colaboradores').select('*, user:profiles!evento_colaboradores_user_id_fkey(nome, email)').eq('evento_id', id).order('created_at')),
       q(sb.from('lancamentos').select('*').eq('evento_id', id)),
     ]);
     const validos = ings.filter((i) => i.status !== 'cancelado');
     const pagos = ings.filter((i) => i.status === 'pago' || i.status === 'utilizado');
     const verFin = await q(sb.rpc('pode_ver_financeiro', { p_campo: e.campo.id }));
-    const fin = resumoFinanceiro(lancs, pagos);
+    const retidos = ings.filter((i) => i.status === 'cancelado' && i.estorno_centavos != null && i.pago_em).map((i) => ({ ...i, valor_centavos: i.valor_centavos - i.estorno_centavos }));
+    const fin = resumoFinanceiro(lancs, pagos.concat(retidos));
+    const extrasFase2 = await blocosFase2(e, perms);
     const emDinheiro = pagos.filter((i) => i.forma_pagamento === 'dinheiro' && i.confirmado_por);
     const idsCaixa = [...new Set(emDinheiro.map((i) => i.confirmado_por))];
     const nomesCaixa = idsCaixa.length ? await q(sb.from('profiles').select('id, nome').in('id', idsCaixa)) : [];
@@ -619,19 +526,12 @@ async function painelEvento(id) {
         <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
       </div>
       ${verFin ? blocoFinanceiro : ''}
-      <div class="caixa" data-perm="ingressos.ver"><h2>Ingressos</h2>
-      ${ings.length ? `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>
-        ${ings.map((i) => `<tr><td>${esc(i.cliente?.nome || '')}</td><td>${esc(i.cliente?.telefone || '')}<br>${esc(i.cliente?.email || '')}</td>
-          <td>${i.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'} · ${brl(i.valor_centavos)}</td><td>${chipStatus(i.status)}${i.cancelado_motivo ? '<br>' + esc(i.cancelado_motivo) : ''}</td>
-          <td><div class="acoes">${i.status === 'aguardando_pagamento' ? `<button class="btn mini" type="button" data-perm="ingressos.confirmar_pagamento" data-pagar="${i.id}">Confirmar pagamento</button>` : ''}
-          ${i.comprovante_path ? `<button class="btn sec mini" type="button" data-ver-comp="${esc(i.comprovante_path)}">Ver comprovante</button>` : ''}
-          ${i.status === 'aguardando_pagamento' || i.status === 'pago' ? `<button class="btn sec mini" type="button" data-perm="ingressos.cancelar" data-cancelar="${i.id}" data-status="${i.status}">Cancelar</button>` : ''}</div></td></tr>`).join('')}
-        </tbody></table></div>` : '<p class="vazio">Nenhum ingresso vendido ainda.</p>'}</div>
+      ${tabelaIngressos(ings)}${extrasFase2}
       <div class="caixa" data-perm="equipe.gerenciar"><h2>Colaboradores do evento</h2>
       ${cols.length ? `<div class="tabela-box"><table><thead><tr><th>Nome</th><th>Função</th><th>Ler QR Code</th><th>Receber dinheiro</th><th></th></tr></thead><tbody>
         ${cols.map((c) => `<tr><td>${esc(c.user?.nome || '')}<br>${esc(c.user?.email || '')}</td><td>${esc(c.funcao)}</td>
-          <td><input type="checkbox" aria-label="Liberar leitura de QR Code" data-perm="pode_ler_qr" data-user="${c.user_id}"${c.pode_ler_qr ? ' checked' : ''}></td>
-          <td><input type="checkbox" aria-label="Liberar recebimento em dinheiro" data-perm="pode_receber_dinheiro" data-user="${c.user_id}"${c.pode_receber_dinheiro ? ' checked' : ''}></td>
+          <td><input type="checkbox" aria-label="Liberar leitura de QR Code" data-colab="pode_ler_qr" data-user="${c.user_id}"${c.pode_ler_qr ? ' checked' : ''}></td>
+          <td><input type="checkbox" aria-label="Liberar recebimento em dinheiro" data-colab="pode_receber_dinheiro" data-user="${c.user_id}"${c.pode_receber_dinheiro ? ' checked' : ''}></td>
           <td><button class="btn sec mini" type="button" data-rm-colab="${c.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum colaborador neste evento.</p>'}
       <form id="add-colab"><div class="campos-form">
         <label>E-mail do colaborador (já cadastrado no site)<input type="email" id="ac-email" required></label>
@@ -646,6 +546,7 @@ async function painelEvento(id) {
         <label>Término (opcional)<input type="datetime-local" id="e-fim" value="${e.data_fim ? paraInput(e.data_fim) : ''}"></label>
         <label>Preço (R$)<input type="number" id="e-preco" min="0" step="0.01" required value="${(e.preco_centavos / 100).toFixed(2)}"></label>
         <label>Limite de vagas<input type="number" id="e-vagas" min="1" step="1" required value="${e.vagas}"></label>
+        <label>Máximo de ingressos por pessoa<input type="number" id="e-limite" min="1" max="20" step="1" required value="${e.limite_por_pessoa}"></label>
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <label>Banner do evento (opcional; sem ele, o site usa a foto do campo)<input type="file" id="e-banner" accept="image/jpeg,image/png,image/webp"></label>
@@ -659,25 +560,9 @@ async function painelEvento(id) {
   app.innerHTML = html;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (!gerencia) return;
-  $$('[data-pagar]').forEach((b) => b.addEventListener('click', async () => {
-    try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.pagar })); aviso('Pagamento confirmado.'); rotear(); } catch (err) { falha(err); }
-  }));
-  $$('[data-cancelar]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirma !== '1') {
-      b.dataset.confirma = '1'; b.textContent = 'Confirmar cancelamento';
-      b.insertAdjacentHTML('beforebegin', `<input data-motivo aria-label="Motivo do cancelamento" placeholder="Motivo${b.dataset.status === 'pago' ? ' (obrigatório)' : ''}">`);
-      return;
-    }
-    const motivo = b.parentElement.querySelector('[data-motivo]')?.value || null;
-    try { await q(sb.rpc('cancelar_ingresso', { p_ingresso: b.dataset.cancelar, p_motivo: motivo })); aviso('Ingresso cancelado.'); rotear(); } catch (err) { falha(err); }
-  }));
-  $$('[data-ver-comp]').forEach((b) => b.addEventListener('click', async () => {
-    const { data, error } = await sb.storage.from('comprovantes').createSignedUrl(b.dataset.verComp, 300);
-    if (error) return falha(error);
-    b.outerHTML = `<a class="btn sec mini" href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Abrir comprovante</a>`;
-  }));
-  $$('[data-perm]').forEach((c) => c.addEventListener('change', async () => {
-    try { await q(sb.from('evento_colaboradores').update({ [c.dataset.perm]: c.checked }).eq('evento_id', id).eq('user_id', c.dataset.user)); aviso('Permissão atualizada.'); }
+  ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at'))));
+  $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
+    try { await q(sb.from('evento_colaboradores').update({ [c.dataset.colab]: c.checked }).eq('evento_id', id).eq('user_id', c.dataset.user)); aviso('Permissão atualizada.'); }
     catch (err) { c.checked = !c.checked; falha(err); }
   }));
   $$('[data-rm-colab]').forEach((b) => b.addEventListener('click', async () => {
@@ -701,7 +586,7 @@ async function painelEvento(id) {
     ev.preventDefault();
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
-        preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), status: $('#e-status').value,
+        preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), status: $('#e-status').value,
         descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null }).eq('id', id));
       aviso('Evento salvo.'); rotear();
     } catch (err) { falha(err); }
@@ -713,52 +598,6 @@ async function painelEvento(id) {
 async function pararLeitor() {
   const l = leitorAtivo; leitorAtivo = null;
   if (l) { try { await l.stop(); } catch { /* já parado */ } try { l.clear(); } catch { /* sem elemento */ } }
-}
-
-async function leitor(id) {
-  if (!exigirLogin()) return;
-  const [lerQr, receber] = await Promise.all([q(sb.rpc('pode_ler_qr', { p_evento: id })), q(sb.rpc('pode_receber', { p_evento: id }))]);
-  if (!lerQr) return negado('A leitura de QR Code não está liberada para o seu login neste evento.');
-  const e = await q(sb.from('eventos').select('titulo, campo:campos(nome)').eq('id', id).maybeSingle());
-  app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e?.titulo || 'Evento')}</a>
-    <h1>Leitura de QR Code</h1><p class="sub">${esc(e?.campo?.nome || '')} · aponte a câmera para o QR Code do ingresso.</p>
-    <div id="leitor"></div>
-    <div id="resultado" class="resultado" aria-live="assertive"><p class="vazio">Aguardando leitura…</p></div>
-    <form id="manual" class="campos-form"><label>Sem câmera? Digite o código do ingresso<input id="codigo-manual" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label><button class="btn sec" type="submit">Validar código</button></form>`;
-  const painelRes = $('#resultado');
-  let ocupado = false, ultimo = '', ultimoEm = 0;
-  const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.map((l) => `<p>${l}</p>`).join('')}${extra}`; };
-  async function validar(codigo) {
-    codigo = codigo.trim();
-    if (ocupado) return;
-    if (codigo === ultimo && Date.now() - ultimoEm < 4000) return;
-    ocupado = true; ultimo = codigo; ultimoEm = Date.now();
-    try {
-      if (!UUID.test(codigo)) return mostrar('negado', 'QR inválido', ['Este código não é um ingresso do Campo de Batalha.']);
-      const r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo }));
-      const quem = r.cliente ? `<b>${esc(r.cliente)}</b>` : '';
-      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem]);
-      else if (r.resultado === 'ja_utilizado') mostrar('negado', 'Já utilizado', [quem, 'Este ingresso entrou em ' + dataBR(r.checkin_em) + '.']);
-      else if (r.resultado === 'aguardando_pagamento') {
-        mostrar('pendente', 'Pagamento pendente', [quem, `${r.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'} · ${brl(r.valor_centavos)}`],
-          receber ? `<button class="btn" type="button" id="receber">Recebi ${brl(r.valor_centavos)} e liberar entrada</button>` : '<p>Encaminhe ao gerente para confirmar o pagamento.</p>');
-        $('#receber')?.addEventListener('click', async () => {
-          try { await q(sb.rpc('confirmar_pagamento', { p_ingresso: r.ingresso_id })); ultimo = ''; await validar(codigo); } catch (err) { falha(err); }
-        });
-      } else if (r.resultado === 'outro_evento') mostrar('negado', 'Outro evento', ['Este ingresso é de outro evento.']);
-      else if (r.resultado === 'cancelado') mostrar('negado', 'Ingresso cancelado', [quem]);
-      else mostrar('negado', 'Não encontrado', ['Nenhum ingresso com este código.']);
-    } catch (err) { mostrar('negado', 'Erro', [esc(err.message || 'Falha na validação.')]); }
-    finally { ocupado = false; ultimoEm = Date.now(); }
-  }
-  $('#manual').addEventListener('submit', (ev) => { ev.preventDefault(); ultimo = ''; validar($('#codigo-manual').value); });
-  try {
-    const l = new Html5Qrcode('leitor');
-    await l.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (texto) => validar(texto), () => {});
-    leitorAtivo = l;
-  } catch (err) {
-    $('#leitor').innerHTML = '<p class="vazio" style="padding:16px">Não foi possível abrir a câmera. Libere o acesso à câmera no navegador ou digite o código abaixo.</p>';
-  }
 }
 
 /* ---------------- Admin Master: usuários ---------------- */

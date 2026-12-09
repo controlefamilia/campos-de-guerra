@@ -166,3 +166,14 @@ button.cal-dia.tem:hover, button.cal-dia.sel { background: var(--caqui); color: 
 .avaliacao { border-top: 1px solid var(--borda); padding-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .avaliacao p { flex-basis: 100%; }
 .estrelas { color: var(--caqui); letter-spacing: 1px; }
+
+/* Fase 2: venda, portaria e fechamento */
+.grupo-radio { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: var(--r-m); background: var(--painel-2); }
+.total-compra { font-size: 15px; }
+.total-compra b { color: var(--caqui-claro); font-size: 18px; }
+.item-linha { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--borda); }
+.item-linha:first-of-type { border-top: 0; }
+.item-linha > div:first-child { flex: 1 1 220px; min-width: 0; }
+.caixa.destaque { border-color: var(--caqui); }
+form.estorno { width: 100%; }
+#participantes { display: flex; flex-direction: column; gap: 8px; }

@@ -12,9 +12,16 @@ const ORIGENS = { automatico: 'Automático', recorrente: 'Recorrente', manual: '
 // Junta ingressos (agregados) e lançamentos em uma lista única de movimentações
 function movimentos(lancs, ings) {
   const hoje = hojeISO();
-  const m = ings.map((i) => ({
+  const forma = (i) => (i.forma === 'pix' ? 'Pix' : 'Dinheiro');
+  const m = ings.map((i) => (i.situacao === 'estornado' ? {
+    origem: 'automatico', tipo: 'despesa', categoria: 'Estornos', valor: Number(i.total), data: i.dia, situacao: 'recebido', qtd: 0,
+    descricao: `Estornos de ingressos · ${forma(i)} (${i.qtd})`, campo_id: i.campo_id, evento_id: i.evento_id,
+  } : i.situacao === 'aluguel' ? {
+    origem: 'automatico', tipo: 'receita', categoria: 'Aluguel de equipamentos', valor: Number(i.total), data: i.dia, situacao: 'recebido', qtd: 0,
+    descricao: `Aluguel de equipamentos na portaria · ${forma(i)} (${i.qtd})`, campo_id: i.campo_id, evento_id: i.evento_id,
+  } : {
     origem: 'automatico', tipo: 'receita', categoria: 'Ingressos', valor: Number(i.total), data: i.dia, situacao: i.situacao, qtd: i.qtd,
-    descricao: `Inscrições ${i.situacao === 'recebido' ? 'pagas' : 'aguardando pagamento'} · ${i.forma === 'pix' ? 'Pix' : 'Dinheiro'} (${i.qtd})`,
+    descricao: `Inscrições ${i.situacao === 'recebido' ? 'pagas' : 'aguardando pagamento'} · ${forma(i)} (${i.qtd})`,
     campo_id: i.campo_id, evento_id: i.evento_id,
   }));
   lancs.forEach((l) => m.push({
@@ -113,6 +120,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     q(doCampo(sb.from('eventos').select('id, titulo, campo_id, data_inicio')).order('data_inicio', { ascending: false })),
     q(sb.from('categorias_financeiras').select('*').order('nome')),
   ]);
+  (await q(sb.rpc('financeiro_alugueis', { p_campo: escopo === 'geral' ? null : campoId }))).forEach((a) => ingsTodos.push({ ...a, situacao: 'aluguel' }));
   const lancs = escopo === 'evento' ? lancsTodos.filter((l) => l.evento_id === eventoId) : lancsTodos;
   const ings = escopo === 'evento' ? ingsTodos.filter((i) => i.evento_id === eventoId) : ingsTodos;
   const cats = catsTodas.filter((c) => !c.campo_id || escopo === 'geral' || c.campo_id === campoId);
@@ -139,7 +147,8 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
       <label>Situação<select id="f-sit"><option value="">Todas</option><option value="recebido">Recebido ou pago</option><option value="pendente">Pendente</option><option value="previsto">Previsto</option></select></label>
     </div><div class="acoes"><button class="btn sec mini" type="button" id="f-limpar">Limpar filtros</button>
       <button class="btn sec mini" type="button" id="f-csv">Exportar movimentações (CSV)</button>
-      <button class="btn sec mini" type="button" id="f-csv-fluxo">Exportar fluxo de caixa (CSV)</button></div></div>
+      <button class="btn sec mini" type="button" id="f-csv-fluxo">Exportar fluxo de caixa (CSV)</button>
+      <button class="btn sec mini" type="button" id="f-pdf">Exportar relatório (PDF)</button></div></div>
     <div class="stats" id="f-stats"></div>
     <div class="caixa"><h2>Receitas, despesas e lucro por mês</h2><div id="f-grafico"></div></div>
     <div class="caixa"><h2>Fluxo de caixa</h2><div class="tabela-box"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Saldo do mês</th><th>Acumulado</th></tr></thead><tbody id="f-fluxo"></tbody></table></div>
@@ -236,6 +245,12 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
   const sufixo = (escopo === 'geral' ? 'geral' : (escopo === 'campo' ? campoAtual?.nome : evento.titulo) || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-');
   $('#f-csv').addEventListener('click', () => baixarCsv(`movimentacoes-${sufixo}.csv`, csvMov));
   $('#f-csv-fluxo').addEventListener('click', () => baixarCsv(`fluxo-de-caixa-${sufixo}.csv`, csvFluxo));
+  $('#f-pdf').addEventListener('click', async () => {
+    const texto = (sel) => [...document.querySelectorAll(sel)].map((el) => el.innerText.trim());
+    const cartoes = [...document.querySelectorAll('#app .stats .stat')].slice(0, 8).map((el) => [el.querySelector('span')?.innerText || '', el.querySelector('b')?.innerText || '']);
+    const periodo = ($('#f-de').value || $('#f-ate').value) ? `Período: ${$('#f-de').value ? diaBR($('#f-de').value) : 'início'} a ${$('#f-ate').value ? diaBR($('#f-ate').value) : 'hoje'}` : 'Todo o período';
+    try { await exportarPdf(`financeiro-${sufixo}.pdf`, texto('#app h1')[0] || 'Financeiro', periodo, cartoes, csvMov[0], csvMov.slice(1)); } catch (e) { falha(e); }
+  });
   $('#f-arquivo').addEventListener('change', async (ev) => {
     const arq = ev.target.files[0], l = lancs.find((y) => y.id === ev.target.dataset.alvo);
     if (!arq || !l) return;
@@ -261,6 +276,8 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     });
   }
   desenhar();
+  app.insertAdjacentHTML('beforeend', '<div id="f-fase2"></div>');
+  financeiroFase2({ escopo, campoId, eventoId, podeEditar, lancs, evs }).catch(falha);
   if (escopo !== 'evento') await extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat, souGerente, compartilhado: !!campoAtual?.financeiro_visivel_plataforma });
 }
 
