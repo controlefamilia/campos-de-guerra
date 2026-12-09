@@ -8,9 +8,10 @@ const avatarHtml = (o, classe = '') => (o?.avatar_path
   : `<span class="avatar ${classe}" aria-hidden="true">${esc(((o?.nickname || '?')[0] || '?').toUpperCase())}</span>`);
 const cartaoOperador = (o) => `<a class="cartao operador" href="#/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)}
   <div><h3>${esc(o.nickname)}</h3><div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}</div></div></a>`;
-const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Campos diferentes', s ? s.campos : null],
-  ['Modalidades', s ? (s.modalidades.length ? s.modalidades.join(', ') : '—') : null], ['Primeiro jogo', s ? (s.primeiro_jogo ? dataBR(s.primeiro_jogo) : '—') : null],
-  ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null], ['K/D, eliminações e objetivos', null], ['Patente e XP', null]];
+const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Partidas com súmula publicada', s ? s.partidas : null],
+  ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null], ['Eliminações verificadas', s ? s.eliminacoes : null],
+  ['K/D', typeof kdTexto === 'function' ? kdTexto(s) : null], ['Objetivos', s ? s.objetivos : null], ['Campos diferentes', s ? s.campos : null],
+  ['Modalidades', s ? (s.modalidades.length ? s.modalidades.join(', ') : '—') : null], ['Último jogo', s ? (s.ultimo_jogo ? dataBR(s.ultimo_jogo) : '—') : null], ['Patente e XP', null]];
 
 // Recorta (quadrado para a skin, 3:1 para o banner), reduz e regrava a imagem: o arquivo novo sai sem EXIF nem localização
 async function imagemPerfil(arquivo, largura, altura, pasta) {
@@ -70,6 +71,7 @@ async function operador() {
       <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/unidades">Minha Unidade e convites</a></div></div>
       <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="#/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
     </div>
+    <div id="op-missoes"></div>
     <div class="caixa"><h2>Identidade e skin</h2>
       <form id="pf"><div class="campos-form">
         <label>Nickname (único, de 3 a 20: letras sem acento, números, ponto, traço ou sublinhado)<input id="pf-nick" maxlength="20" pattern="[A-Za-z0-9_.\\-]{3,20}" value="${esc(p.nickname || '')}"></label>
@@ -99,6 +101,7 @@ async function operador() {
         : `<form id="pf-excluir" class="campos-form"><label>Pedir exclusão da conta (motivo opcional)<input id="pf-motivo" maxlength="300"></label><button class="btn sec" type="submit">Pedir exclusão da conta</button></form>
         <p class="vazio">O pedido é analisado pela plataforma. Registros de ingressos e pagamentos podem ser mantidos pelo prazo exigido por lei. Ao pedir, seu perfil público é desligado na hora.</p>`}
       ${pedidos.filter((x) => x.status !== 'aberta').map((x) => `<p class="vazio">Pedido de ${dataBR(x.created_at)}: ${x.status}${x.resposta ? ' · ' + esc(x.resposta) : ''}</p>`).join('')}</div>`;
+  missoesDoOperador().catch(() => {});
   const dados = (extra = {}) => ({ nickname: $('#pf-nick').value.trim(), classe_preferida: $('#pf-classe').value, cidade: $('#pf-cidade').value, uf: $('#pf-uf').value, bio: $('#pf-bio').value,
     perfil_publico: $('#pf-publico').checked, mostrar_foto: $('#pf-foto').checked, mostrar_cidade: $('#pf-cidade-vis').checked, mostrar_estatisticas: $('#pf-stats').checked, mostrar_equipe: $('#pf-equipe').checked, ...extra });
   const salvar = async (extra, msg) => { await q(sb.rpc('salvar_perfil', { p: dados(extra) })); await carregarSessao(); aviso(msg); rotear(); };
@@ -172,7 +175,7 @@ async function perfilOperador(nick) {
             : '<a class="btn mini" href="#/entrar">Entrar para seguir</a>'}</div></div></div></div>
     <div class="caixa"><h2>Estatísticas oficiais</h2>
       ${s ? `<div class="tabela-box"><table><tbody>${linhasEstat(s).map(([r, v]) => `<tr><td>${r}</td><td>${v == null ? ND : esc(String(v))}</td></tr>`).join('')}</tbody></table></div>
-        <p class="vazio">Contam só presenças registradas na portaria. K/D, objetivos, patente e XP aparecem quando houver resultados oficiais publicados.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
+        <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos. K/D usa apenas partidas com eliminações efetuadas e sofridas apuradas. Patente e XP entram com as temporadas.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
     <div id="po-unidade"></div><div id="po-form"></div>`;
   q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="#/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});
   $('#po-seguir')?.addEventListener('click', async () => { try { await q(sb.rpc('seguir_operador', { p_alvo: o.id, p_seguir: !o.sigo })); rotear(); } catch (err) { falha(err); } });

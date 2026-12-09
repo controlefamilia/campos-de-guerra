@@ -490,6 +490,7 @@ async function painelEvento(id) {
     <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
     <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
     ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste evento.</p>'}`;
+  if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
       q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email)').eq('evento_id', id).order('created_at')),
@@ -1156,13 +1157,14 @@ const rotas = AREA === 'site' ? [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operador], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
+  [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
   [/^\/unidades$/, unidades], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao]] : []),
-  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor],
+  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento],
 ];
 let navegacao = 0;
 async function rotear() {

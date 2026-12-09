@@ -77,6 +77,7 @@ async function evento(id) {
     </div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
+  blocoResultado(id).catch(() => {});
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
   $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {

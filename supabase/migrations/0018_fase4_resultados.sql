@@ -1,0 +1,15 @@
+-- Fase 4: súmulas, validação, publicação versionada, contestação, K/D e relatório pós-operação.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com o nome "fase4_resultados". Falta copiar o texto integral para cá.
+--
+-- permissões novas: resultados.lancar, resultados.publicar
+-- eventos:  resultado_status (nao_iniciado, rascunho, em_validacao, publicado, retificado), apuracao, cobertura, regras_apuracao,
+--           prazo_contestacao_dias, resultado_versao, resultado_hash, resultado_publicado_em, resultado_enviado_por
+--           (gatilho proteger_resultado: o estado só muda pelo fluxo de súmula, validação e publicação)
+-- tabelas:  sumulas, sumula_linhas (rascunho), resultados_publicados (versões; só a vigente conta), contestacoes
+-- funções:  pode_resultado, estado_resultado, abrir_sumula, excluir_sumula, salvar_sumula, sumulas_do_evento, enviar_resultado,
+--           publicar_resultado (republicar sem mudança não cria versão), estatisticas_periodo, estatisticas_operador,
+--           estatisticas_publicas, resultado_do_evento, meu_aar, minhas_missoes, contestar_resultado, contestacoes_do_evento,
+--           responder_contestacao
+-- regra do K/D: soma das eliminações efetuadas / soma das sofridas, só nas partidas com os dois números; sem sofridas, razão N/D

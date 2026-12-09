@@ -108,3 +108,13 @@ Limites atuais: um operador participa de uma unidade por vez; a escolha de squad
 junto com as súmulas; seguir unidades e o export LGPD com dados de unidade ainda não entraram.
 Testado só no banco: a tela da unidade com integrantes precisa de contas com nickname para ser percorrida.
 Pendência técnica: copiar para o repositório o SQL integral das migrações 0016 e 0017 (hoje só no histórico do Supabase).
+
+### Fase 4 — entregue (migração 0018, arquivo fase4.js)
+Súmula por evento ou por rodada (nunca as duas), só com quem teve presença na portaria; importação de CSV com prévia e relatório de erros;
+envio para validação, publicação versionada e retificação; contestação com prazo; página pública do resultado; relatório pós-operação;
+K/D agregado com cobertura; comparação por período e modalidade; regras de apuração visíveis na página do evento.
+Conferido no banco: 12/4 + 6/3 = 18/7 = 2,57; rascunho não conta; republicar sem mudança não cria versão; retificar não duplica; N/D não vira zero.
+
+Ficou para depois: XP, pontuação competitiva, conquistas e patente (Fase 5); aviso ao jogador quando o resultado sai (Fase 6, notificações);
+álbum de fotos do evento e card de compartilhamento do relatório; relatório agregado por squad e por equipe;
+escolha de squad e função na inscrição.

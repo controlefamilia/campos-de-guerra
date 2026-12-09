@@ -187,3 +187,9 @@ form.estorno { width: 100%; }
 .identidade-linha { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .identidade-linha > div { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .qr.pequeno { width: 120px; height: 120px; padding: 6px; margin-top: 6px; }
+
+/* Fase 4: súmulas */
+table.sumula input[type=number] { width: 64px; }
+table.sumula input, table.sumula select { min-width: 0; padding: 6px 8px; }
+tr.eu-linha td { background: rgba(181, 161, 129, .10); }
+details summary { cursor: pointer; color: var(--caqui-claro); }
