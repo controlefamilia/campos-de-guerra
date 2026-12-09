@@ -334,12 +334,22 @@ async function senha() {
   });
 }
 
+// WhatsApp só com números, com o 55 do Brasil na frente quando faltar
+function whatsCampo(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  if (!d) return null;
+  const n = d.length === 10 || d.length === 11 ? '55' + d : d;
+  if (!/^\d{12,13}$/.test(n)) throw new Error('WhatsApp inválido: use DDD e número, por exemplo 34 99999-0000.');
+  return n;
+}
+
 /* ---------------- Painel ---------------- */
 
 async function painel() {
   if (!exigirLogin()) return;
   let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Eventos, portaria, resultados e financeiro do seu campo.');
   if (!ehAdmin()) html += '<div class="acoes"><a class="btn sec" href="#/painel/chamados">Solicitar suporte</a></div>';
+  html += '<div id="reservas-pendentes"></div>';
   if (ehAdmin()) {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
@@ -383,6 +393,7 @@ async function painel() {
   }
   app.innerHTML = html;
   atalhosDeJogo().catch(() => {});
+  reservasPendentes().catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -440,6 +451,7 @@ async function painelCampo(id) {
         <label>Vídeo do campo (link, opcional)<input type="url" id="c-video" value="${esc(c.video_url || '')}" placeholder="https://..."></label>
         <label>Chave Pix para receber<input id="c-pix" value="${esc(c.pix_chave || '')}"></label>
         <label>Nome do favorecido do Pix<input id="c-fav" value="${esc(c.pix_favorecido || '')}"></label>
+        <label>WhatsApp que recebe os comprovantes (com DDD)<input id="c-whats" inputmode="tel" value="${esc(c.whatsapp || '')}" placeholder="34 99999-0000"></label>
       </div>
       <label>Descrição<textarea id="c-desc">${esc(c.descricao || '')}</textarea></label>
       <label>Estrutura (estacionamento, banheiros, alimentação, aluguel, área segura)<textarea id="c-estrutura">${esc(c.estrutura || '')}</textarea></label>
@@ -470,7 +482,7 @@ async function painelCampo(id) {
     ev.preventDefault();
     try {
       await q(sb.from('campos').update({ nome: $('#c-nome').value.trim(), endereco: $('#c-endereco').value.trim() || null, cidade: $('#c-cidade').value.trim() || null, uf: $('#c-uf').value || null, cep: $('#c-cep').value.trim() || null, latitude: $('#c-lat').value === '' ? null : Number($('#c-lat').value), longitude: $('#c-lng').value === '' ? null : Number($('#c-lng').value), modalidades: $('#c-mods').value.trim() || null, contato: $('#c-contato').value.trim() || null, video_url: $('#c-video').value.trim() || null, estrutura: $('#c-estrutura').value.trim() || null, como_chegar: $('#c-chegar').value.trim() || null,
-        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
+        pix_chave: $('#c-pix').value.trim() || null, pix_favorecido: $('#c-fav').value.trim() || null, whatsapp: whatsCampo($('#c-whats').value), descricao: $('#c-desc').value.trim() || null, ativo: $('#c-ativo').checked, ...(ehAdmin() ? { aprovado: $('#c-aprovado').checked, organizacao_id: $('#c-org').value || null } : {}) }).eq('id', id));
       aviso('Dados do campo salvos.'); rotear();
     } catch (e) { falha(e); }
   });
@@ -816,7 +828,7 @@ function privacidade() {
   paginaLegal('Privacidade e cookies', 'Como tratamos seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).', [
     secao('Dados que coletamos', [
       'Cadastro: nome, telefone, e-mail e senha (guardada de forma criptografada, sem acesso da equipe).',
-      'Uso: ingressos reservados e comprados, forma de pagamento escolhida, comprovantes de Pix que você enviar, data e hora da entrada no evento e registro do aceite dos termos.',
+      'Uso: ingressos reservados e comprados, forma de pagamento escolhida, data e hora da entrada no evento e registro do aceite dos termos.',
       'Não coletamos dados de cartão nem dados bancários.',
       'Perfil de operador (opcional): nickname, foto ou avatar (skin), banner, cidade, estado, classe preferida e texto de apresentação. O perfil nasce privado e só fica público se você ligar essa opção na Central do Operador. Nome completo, e-mail, telefone e data de nascimento nunca aparecem no perfil público. Você pode desligar o perfil, remover a foto, baixar seus dados e pedir a exclusão da conta a qualquer momento.',
     ]),
@@ -827,7 +839,7 @@ function privacidade() {
     ]),
     secao('Quem tem acesso', [
       'Você, a administração da plataforma e os organizadores e colaboradores dos eventos em que você tem ingresso, cada um apenas no que precisa para o seu trabalho.',
-      'Comprovantes de pagamento ficam visíveis só para você e para quem confirma pagamentos daquele evento.',
+      'Os dados de pagamento ficam visíveis só para você e para quem confirma pagamentos daquele evento.',
       'Usamos fornecedores de hospedagem e banco de dados para manter o serviço no ar. Eles podem armazenar dados fora do Brasil, com garantias contratuais de proteção.',
     ]),
     secao('Por quanto tempo', [
@@ -848,7 +860,7 @@ function cancelamento() {
   paginaLegal('Cancelamento e reembolso', 'Regras gerais da plataforma. O organizador de cada campo pode oferecer condições mais favoráveis.', [
     secao('Antes de pagar', [
       'Você pode cancelar a reserva a qualquer momento em Meus ingressos, sem custo.',
-      'Reservas via Pix não pagas no prazo indicado são canceladas automaticamente.',
+      'Reservas não pagas podem ser canceladas pela organização do campo e deixam de valer quando o evento começa.',
     ]),
     secao('Depois de pagar', [
       'Desistência: você pode desistir em até 7 dias após a compra, desde que o pedido seja feito antes do início do evento, com devolução integral do valor pago.',

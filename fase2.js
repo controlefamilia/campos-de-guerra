@@ -117,12 +117,46 @@ async function evento(id) {
   });
 }
 
+/* ---------------- Pix copia e cola e WhatsApp ---------------- */
+
+function crc16Pix(s) {
+  let c = 0xFFFF;
+  for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+function cpfValido(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += +d[i] * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === +d[9] && dv(10) === +d[10];
+}
+// Chave como o banco espera: e-mail e chave aleatória como estão; CPF/CNPJ só números; telefone com +55
+function chavePixPadrao(chave) {
+  const k = String(chave || '').trim();
+  if (k.includes('@') || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)) return k;
+  const d = k.replace(/\D/g, '');
+  if (k.startsWith('+')) return '+' + d;
+  if (d.length === 14 || cpfValido(d)) return d;
+  if (d.length === 10 || d.length === 11) return '+55' + d;
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) return '+' + d;
+  return k;
+}
+function pixBrCode({ chave, nome, cidade, centavos, txid }) {
+  const campo = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const limpo = (s, max) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').trim().toUpperCase().slice(0, max);
+  const corpo = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', chavePixPadrao(chave)))
+    + campo('52', '0000') + campo('53', '986') + (centavos > 0 ? campo('54', (centavos / 100).toFixed(2)) : '')
+    + campo('58', 'BR') + campo('59', limpo(nome, 25) || 'CAMPO') + campo('60', limpo(String(cidade || '').split(' - ')[0], 15) || 'BRASIL')
+    + campo('62', campo('05', limpo(txid, 25).replace(/ /g, '') || '***')) + '6304';
+  return corpo + crc16Pix(corpo);
+}
+const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+
 /* ---------------- Meus ingressos ---------------- */
 
 async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas] = await Promise.all([
-    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, pix_chave, pix_favorecido))').eq('cliente_id', user.id).order('created_at', { ascending: false })),
+    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp))').eq('cliente_id', user.id).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
   ]);
   const classesJogo = await q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem'));
@@ -148,14 +182,23 @@ async function ingressos() {
       if (eventoCancelado && (i.status === 'pago' || i.status === 'utilizado')) {
         pagamento = `<div class="pix"><b>Evento cancelado pelo organizador</b><span>O valor pago (${brl(i.valor_centavos)}) será devolvido por ${esc(c.nome)}. Você recebe um aviso quando a devolução for registrada.</span></div>`;
       } else if (i.status === 'aguardando_pagamento' && i.forma_pagamento === 'pix') {
-        pagamento = c.pix_chave
-          ? `<div class="pix"><b>Pague ${brl(i.valor_centavos)} via Pix</b>${grupo}<span>Chave: <code>${esc(c.pix_chave)}</code></span>
-             ${c.pix_favorecido ? `<span>Favorecido: ${esc(c.pix_favorecido)}</span>` : ''}
-             <button class="btn sec mini" type="button" data-copiar="${esc(c.pix_chave)}">Copiar chave Pix</button>
-             <span>${expirada ? 'O prazo desta reserva venceu e a vaga pode ter sido liberada. Fale com o organizador ou faça uma nova reserva.' : i.expira_em ? 'Pague até ' + dataBR(i.expira_em) + ' para manter a vaga.' : ''}</span>
-             <label>${i.comprovante_path ? 'Comprovante enviado. Para trocar, envie outro:' : 'Envie o comprovante do Pix (foto ou PDF, até 5 MB)'}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-comprovante="${i.id}"></label>
-             <span>O ingresso é liberado quando o organizador confirmar o pagamento.</span></div>`
-          : '<div class="pix">O organizador ainda não cadastrou a chave Pix deste campo. Fale com ele para combinar o pagamento.</div>';
+        const compra = irmaos.length > 1 ? irmaos : [i];
+        const total = compra.reduce((s, x) => s + x.valor_centavos, 0);
+        const codigoCompra = 'CDB' + String(i.compra_id || i.id).replace(/-/g, '').slice(0, 10).toUpperCase();
+        const nomes = compra.map((x) => x.participante_nome).filter(Boolean).join(', ');
+        const msg = `Olá! Paguei o Pix da reserva ${codigoCompra}: ${i.evento.titulo} (${dataBR(i.evento.data_inicio)}). ${compra.length > 1 ? 'Participantes' : 'Participante'}: ${nomes}. Valor: ${brl(total)}. Segue o comprovante.`;
+        const whats = c.whatsapp ? `<a class="btn" href="${esc(linkWhats(c.whatsapp, msg))}" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>` : '<span>Envie o comprovante ao organizador do campo.</span>';
+        if (compra[0].id !== i.id) pagamento = `<div class="pix"><span>Pagamento feito junto com a reserva ${codigoCompra}, no total de ${brl(total)}.</span></div>`;
+        else if (c.pix_chave) {
+          const copia = pixBrCode({ chave: c.pix_chave, nome: c.pix_favorecido || c.nome, cidade: c.cidade, centavos: total, txid: codigoCompra });
+          pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
+             <span>Pix copia e cola:</span><code class="pix-copia">${esc(copia)}</code>
+             <button class="btn sec mini" type="button" data-copiar="${esc(copia)}">Copiar código Pix</button>
+             <details><summary>Mostrar QR Code do Pix</summary><div class="qr pix-qr" data-pix-qr="${esc(copia)}" role="img" aria-label="QR Code para pagar o Pix"></div></details>
+             <span>Chave: ${esc(c.pix_chave)}${c.pix_favorecido ? ' · ' + esc(c.pix_favorecido) : ''} · Reserva ${codigoCompra}</span>
+             ${whats}
+             <span>O ingresso é liberado quando a equipe do campo confirmar o pagamento.</span></div>`;
+        } else pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b><span>O campo ainda não cadastrou a chave Pix. Fale com a organização para combinar o pagamento.</span>${whats}</div>`;
       } else if (i.status === 'aguardando_pagamento') {
         pagamento = `<div class="pix">Leve ${brl(i.valor_centavos)} em dinheiro e pague na portaria, mostrando este QR Code.${grupo}</div>`;
       }
@@ -176,21 +219,9 @@ async function ingressos() {
         </div></div>`;
     }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver eventos</a>')}`;
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
+  $$('[data-pix-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.pixQr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
   $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Chave Pix copiada.'); } catch { aviso('Não foi possível copiar. Selecione a chave e copie manualmente.', true); }
-  }));
-  $$('[data-comprovante]').forEach((inp) => inp.addEventListener('change', async () => {
-    const f = inp.files[0];
-    if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return aviso('Arquivo maior que 5 MB. Envie uma foto menor.', true);
-    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const caminho = `${user.id}/${inp.dataset.comprovante}-${Date.now()}.${ext}`;
-    try {
-      const { error } = await sb.storage.from('comprovantes').upload(caminho, f, { contentType: f.type });
-      if (error) throw error;
-      await q(sb.rpc('anexar_comprovante', { p_ingresso: inp.dataset.comprovante, p_path: caminho }));
-      aviso('Comprovante enviado.'); rotear();
-    } catch (e) { falha(e); }
+    try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Código Pix copiado. Cole no app do seu banco, na opção Pix copia e cola.'); } catch { aviso('Não foi possível copiar. Selecione o código e copie manualmente.', true); }
   }));
   $$('[data-cancelar]').forEach((b) => b.addEventListener('click', async () => {
     if (!doisToques(b, 'Toque de novo para cancelar')) return;
@@ -653,4 +684,37 @@ async function financeiroFase2({ escopo, campoId, eventoId, podeEditar, lancs, e
         ['Data', 'Descrição', 'Forma', 'Valor', 'Conferido'], itens.map((x) => [x.data ? (String(x.data).length > 10 ? dataBR(x.data) : diaBR(x.data)) : '', x.desc + (x.nota ? ' (' + x.nota + ')' : ''), x.forma, txt(x.valor), x.ok ? 'Sim' : 'Não']));
     } catch (err) { falha(err); }
   });
+}
+
+/* ---------------- Reservas aguardando pagamento (painel do Comando) ---------------- */
+
+async function reservasPendentes() {
+  const caixa = $('#reservas-pendentes');
+  if (!caixa) return;
+  const lista = await q(sb.from('ingressos').select('id, compra_id, participante_nome, valor_centavos, forma_pagamento, created_at, evento:eventos(id, titulo, data_inicio, status), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone)').eq('status', 'aguardando_pagamento').order('created_at'));
+  const grupos = [...lista.reduce((m, i) => m.set(i.compra_id || i.id, [...(m.get(i.compra_id || i.id) || []), i]), new Map()).values()];
+  if (!grupos.length) { caixa.innerHTML = ''; return; }
+  const dias = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 86400000); return n <= 0 ? 'hoje' : n === 1 ? 'há 1 dia' : `há ${n} dias`; };
+  caixa.innerHTML = `<div class="caixa"><h2>Reservas aguardando pagamento</h2>
+    <p class="sub">${grupos.length} ${grupos.length > 1 ? 'reservas' : 'reserva'}, ${brl(soma(lista))}. Confira os comprovantes no WhatsApp e os Pix no banco.</p>
+    <div class="tabela-box"><table><thead><tr><th>Reserva</th><th>Evento</th><th>Quem reservou</th><th>Valor</th><th></th></tr></thead><tbody>
+    ${grupos.map((g) => { const i = g[0], cod = 'CDB' + String(i.compra_id || i.id).replace(/-/g, '').slice(0, 10).toUpperCase(); const tel = i.cliente?.telefone ? String(i.cliente.telefone).replace(/\D/g, '') : '';
+      return `<tr><td><b>${cod}</b><br><span class="vazio">${dias(i.created_at)}</span></td>
+      <td><a href="#/painel/evento/${i.evento.id}">${esc(i.evento.titulo)}</a><br><span class="vazio">${dataBR(i.evento.data_inicio)}</span></td>
+      <td>${esc(i.cliente?.nome || '')}${tel ? `<br><a href="${esc(linkWhats(tel.length <= 11 ? '55' + tel : tel, `Olá! Sobre a sua reserva ${cod} em ${i.evento.titulo}:`))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<br><span class="vazio">${g.map((x) => esc(x.participante_nome || '')).join(', ')}</span></td>
+      <td>${brl(soma(g))}<br><span class="vazio">${pagto(i.forma_pagamento)} · ${g.length} ${g.length > 1 ? 'ingressos' : 'ingresso'}</span></td>
+      <td><div class="acoes"><button class="btn mini" type="button" data-rp-ok="${i.compra_id || ''}" data-rp-id="${i.id}">Confirmar pagamento</button>
+        <button class="btn sec mini" type="button" data-rp-cancelar="${g.map((x) => x.id).join(',')}">Cancelar reserva</button></div></td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+  $$('[data-rp-ok]', caixa).forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { if (b.dataset.rpOk) await q(sb.rpc('confirmar_compra', { p_compra: b.dataset.rpOk })); else await q(sb.rpc('confirmar_pagamento', { p_ingresso: b.dataset.rpId })); aviso('Pagamento confirmado. O jogador recebe o aviso e o QR Code fica liberado.'); reservasPendentes(); }
+    catch (e) { falha(e); b.disabled = false; }
+  }));
+  $$('[data-rp-cancelar]', caixa).forEach((b) => b.addEventListener('click', async () => {
+    if (!doisToques(b, 'Toque de novo para cancelar')) return;
+    b.disabled = true;
+    try { for (const id of b.dataset.rpCancelar.split(',')) await q(sb.rpc('cancelar_ingresso', { p_ingresso: id, p_motivo: 'Pagamento não identificado' })); aviso('Reserva cancelada. O jogador recebe o aviso e a vaga volta para a venda.'); reservasPendentes(); }
+    catch (e) { falha(e); b.disabled = false; }
+  }));
 }

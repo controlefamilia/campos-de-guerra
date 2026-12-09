@@ -605,3 +605,6 @@ body { background-image: url('assets/textura.png'); background-size: 1024px 1024
 @media (max-width: 350px) { #nav a:not(.nav-login):not(.btn) { display: none; } }
 @media (max-width: 760px) { #app .btn.mini { min-height: 40px; padding: 6px 14px; } }
 .caixa.alerta-caixa { border-left: 3px solid var(--alerta); }
+.pix-copia { display: block; word-break: break-all; font-size: .78rem; padding: .5rem .6rem; background: rgba(0,0,0,.25); border: 1px solid var(--borda); border-radius: var(--r-p); user-select: all; }
+.pix .pix-qr { max-width: 220px; margin: .5rem 0; background: #fff; padding: 8px; border-radius: var(--r-p); }
+.pix details summary { cursor: pointer; color: var(--caqui-claro); }
