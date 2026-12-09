@@ -104,3 +104,7 @@ td .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 #nav a.btn:hover { background: #A51616; border-color: #A51616; }
 #nav .chip { align-self: center; }
 .rodape a { color: var(--texto-2); }
+.acoes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.valor-pos { color: #7FD197; font-weight: 600; }
+.valor-neg { color: #FF8A8A; font-weight: 600; }
+td input[data-motivo] { min-width: 160px; }
