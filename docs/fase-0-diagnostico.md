@@ -62,3 +62,26 @@ Cada fase só é dada como concluída com os testes de aceite do item 19 do Prom
 - O cadastro não verifica e-mail (decisão tomada para funcionar sem serviço de envio).
 - A recuperação de senha por e-mail, telefone e data de nascimento é mais fraca que um código enviado ao usuário.
 - Repositório público: o código é visível; não há segredos nele.
+
+## Andamento (atualizado em 08/12/2026)
+
+### Fase 1 — concluída, com uma pendência
+Feito: descoberta pública com busca e filtros, página de campo e de evento, organizações, mídia, central de permissões,
+financeiro em três níveis pertencente ao campo, verificação em duas etapas, proteção do último Admin Master, encerrar sessões,
+vídeo do campo, favoritos e avaliações.
+Pendente: páginas indexáveis (SEO) de campo e evento. Exige mudar a forma de servir o site e fica como bloco próprio antes da Fase 3.
+
+### Fase 2 — entregue (migrações 0014 e 0015, arquivo fase2.js)
+- Lotes e tipos de ingresso, com preço, quantidade, período e ordem.
+- Compra em grupo com ingressos nominativos, um QR Code por participante, troca de participante e limite por pessoa configurável.
+- Lista de espera com fila automática e vaga reservada por 24 horas. O aviso é só dentro do site (não há serviço de e-mail).
+- Estorno total, parcial ou sem devolução, com reflexo no financeiro. O sistema registra; a devolução do dinheiro é manual.
+- Portaria: QR Code, busca por nome ou telefone, entrada, saída e retorno, venda na hora, contadores ao vivo.
+- Equipamentos de aluguel com estoque, retirada e devolução; receita de aluguel entra sozinha no financeiro.
+- Ocorrências com tipo, gravidade e resolução.
+- Fechamento financeiro do evento com conferência de caixa e trava; conciliação com o extrato; exportação em PDF.
+
+Não entrou na Fase 2: pagamento automático (depende de escolher o provedor) e avisos por e-mail ou WhatsApp (depende do serviço de envio).
+
+Testado só no banco, não nas telas: lista de espera, venda na hora, empréstimo de equipamento, ocorrências, fechamento e conciliação
+(o Admin Master não enxerga o financeiro dos campos, então essas telas precisam de um login de gerente).
