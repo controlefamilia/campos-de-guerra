@@ -53,7 +53,7 @@ async function operador() {
     <div class="caixa identidade">${p.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(p.banner_path))}" alt="">` : ''}
       <div class="identidade-linha">${avatarHtml(p, 'grande')}
         <div><h2>${esc(p.nickname || 'Escolha seu nickname')}</h2>
-          <div class="meta"><span>${esc(p.nome || '')}</span>${p.classe_preferida ? `<span>${esc(classes.find((c) => c.chave === p.classe_preferida)?.nome || '')}</span>` : ''}</div>
+          <div class="meta"><span>${esc(p.nome || '')}</span>${p.classe_preferida ? `<span class="com-ic">${typeof icJogo === 'function' ? icJogo(classes.find((c) => c.chave === p.classe_preferida)?.nome || p.classe_preferida) : ''}${esc(classes.find((c) => c.chave === p.classe_preferida)?.nome || '')}</span>` : ''}</div>
           <span class="chip ${p.perfil_suspenso ? 'vermelho' : p.perfil_publico ? 'ok' : 'cinza'}">${p.perfil_suspenso ? 'Perfil suspenso pela moderação' : p.perfil_publico ? 'Perfil público' : 'Perfil privado'}</span>
           ${p.nickname && p.perfil_publico ? `<a class="btn sec mini" href="#/operador/${encodeURIComponent(p.nickname)}">Ver meu perfil público</a>` : ''}</div></div>
       <div class="stats"><div class="stat"><b>${historico.length}</b><span>Jogos com presença</span></div>

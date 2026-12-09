@@ -119,6 +119,21 @@ function renderNav() {
 
 /* ---------------- Página inicial: o que é o Campo de Batalha ---------------- */
 
+// Ícones de modalidade e de classe (kit oficial, traço 2 na grade 24). A cor vem do texto ao redor.
+const ICONES_JOGO = {
+  assalto: 'M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z M8 13l4-4 4 4m-7 3 3-3 3 3', cqb: 'M4 4h16v16h-7m-9 0h5V9h7v6h4 M4 20v-7',
+  engenheiro: 'M14 6a4 4 0 0 0-5 5l-5 5a2 2 0 0 0 3 3l5-5a4 4 0 0 0 5-5l-3 3-2-2z M17 4h3v3', mata: 'M12 3 7 10h3l-4 5h4v5h4v-5h4l-4-5h3z',
+  medico: 'M12 21S4 16 4 10a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11Z M12 10v6m-3-3h6', milsim: 'M5 18V5m0 1 7-2 7 2v9l-7-2-7 2m3 5h10 M12 4v9',
+  sar: 'M12 20s-5-5-5-9a5 5 0 0 1 10 0c0 4-5 9-5 9Z M3 8V4h4m10 0h4v4m-9 2v3m-1.5-1.5h3', sniper: 'M3 8V4h4m10 0h4v4m0 8v4h-4m-10 0H3v-4 M12 8v8m-4-4h8',
+  suporte: 'M4 9h16v10H4z M8 9V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3 M4 13h16m-9 0v2h2v-2',
+};
+const APELIDOS_JOGO = { 'pre-sar': 'sar', atirador: 'sniper', 'atirador-designado': 'sniper', fuzileiro: 'assalto', socorrista: 'medico', paramedico: 'medico', apoio: 'suporte' };
+function icJogo(nome) {
+  const k = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const d = ICONES_JOGO[APELIDOS_JOGO[k] || k];
+  return d ? `<svg class="ic-jogo" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` : '';
+}
+
 // Linha de evento: bloco de data, modalidade, campo e cidade, vagas e preço (peça única da agenda)
 function linhaEvento(e) {
   const d = new Date(e.data_inicio), esgotado = e.vagas_restantes <= 0;
@@ -127,7 +142,7 @@ function linhaEvento(e) {
   return `<a class="linha-evento" href="#/evento/${e.id}">
     <span class="data-bloco"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>
     <span class="linha-evento-info"><b>${esc(e.titulo)}</b>
-      <span>${esc(e.modalidade)} · ${esc(e.campo_nome)}${local ? ' · ' + esc(local) : ''}</span>
+      <span class="com-ic">${icJogo(e.modalidade)}${esc(e.modalidade)} · ${esc(e.campo_nome)}${local ? ' · ' + esc(local) : ''}</span>
       <span class="${esgotado ? 'esgotado' : ''}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></span>
     <span class="preco">${brl(precoDe(e))}</span></a>`;
 }
@@ -178,7 +193,7 @@ function cabecaDetalhe({ foto, voltar, etiqueta, titulo, linhas = [], data, acoe
       ${voltar ? `<a class="voltar" href="${voltar.href}">← ${esc(voltar.texto)}</a>` : ''}
       <div class="cabeca-detalhe-linha">
         ${d ? `<span class="data-bloco grande"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>` : ''}
-        <div>${etiqueta ? `<p class="rotulo">// ${esc(etiqueta)}</p>` : ''}<h1>${esc(titulo)}</h1>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>
+        <div>${etiqueta ? `<p class="rotulo com-ic">${icJogo(etiqueta) || '// '}${esc(etiqueta)}</p>` : ''}<h1>${esc(titulo)}</h1>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>
       </div>
       ${acoes ? `<div class="acoes">${acoes}</div>` : ''}
     </div></section>`;

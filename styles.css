@@ -587,3 +587,12 @@ label.btn { flex-direction: row; color: var(--texto); cursor: pointer; }
 }
 
 .acesso-cadastro > img { object-position: 62% 22%; }
+
+/* Kit oficial: insígnias, medalhas, ícones de jogo e textura */
+img.insignia.arte { width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .55)); color: inherit; }
+td img.insignia.arte, .cartao.operador img.insignia.arte { width: 36px; height: 36px; }
+img.medalha-icone.arte { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .5)); }
+.ic-jogo { width: 16px; height: 16px; flex: none; color: var(--caqui); }
+.com-ic { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rotulo.com-ic .ic-jogo { width: 18px; height: 18px; }
+body { background-image: url('assets/textura.png'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
