@@ -107,41 +107,71 @@ function renderNav() {
 
 /* ---------------- Página inicial: o que é o Campo de Batalha ---------------- */
 
+// Linha de evento: bloco de data, modalidade, campo e cidade, vagas e preço (peça única da agenda)
+function linhaEvento(e) {
+  const d = new Date(e.data_inicio), esgotado = e.vagas_restantes <= 0;
+  const mes = d.toLocaleDateString(LOCAL.idioma, { month: 'short' }).replace('.', '');
+  const local = localTxt(e.campo_cidade, e.campo_uf);
+  return `<a class="linha-evento" href="#/evento/${e.id}">
+    <span class="data-bloco"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>
+    <span class="linha-evento-info"><b>${esc(e.titulo)}</b>
+      <span>${esc(e.modalidade)} · ${esc(e.campo_nome)}${local ? ' · ' + esc(local) : ''}</span>
+      <span class="${esgotado ? 'esgotado' : ''}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></span>
+    <span class="preco">${brl(precoDe(e))}</span></a>`;
+}
+
 async function inicio() {
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
-    q(sb.from('campos').select('id, nome, banner_path').eq('ativo', true).order('nome')),
+    q(sb.from('campos').select('id, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
   ]);
-  const fotoCampo = listaCampos.find((c) => c.banner_path)?.banner_path, fotoEvento = eventos.find((e) => e.banner_path || e.campo_banner_path);
-  const capa = (p) => (p ? ` style="background-image:linear-gradient(180deg, rgba(16,18,15,.25), rgba(16,18,15,.92)), url('${esc(urlMidia(p))}')"` : '');
-  const recurso = (icone, titulo, texto) => `<div class="recurso">${ic(icone)}<h3>${titulo}</h3><p>${texto}</p></div>`;
-  app.innerHTML = `
-    <section class="hero">
-      <img src="${RAIZ}assets/logo.png?v=2" alt="Campo de Batalha" width="512" height="520">
-      <div class="hero-texto">
-        <h1>A plataforma do <em>airsoft</em> brasileiro</h1>
-        <p class="sub">Um lugar só para achar campos, garantir a vaga nos eventos, entrar com QR Code e acompanhar a sua carreira de operador.</p>
-        <div class="acoes"><a class="btn" href="#/eventos">Ver eventos</a><a class="btn sec" href="#/campos">Conhecer campos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar perfil</a>'}</div>
+  // Foto do hero: usa a capa de um campo cadastrado; sem foto, o hero fica só com o fundo desenhado
+  const foto = listaCampos.find((c) => c.banner_path)?.banner_path;
+  const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
+  const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
+  const recurso = (titulo, texto) => `<div class="recurso"><h3>${titulo}</h3><p>${texto}</p></div>`;
+  const campoCartao = (c) => `<a class="campo-cartao" href="#/campo/${c.id}">
+    ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
+    <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
+  app.innerHTML = `<div class="inicio">
+    <section class="hero-cine${foto ? ' com-foto' : ''}">
+      ${foto ? `<img class="hero-foto" src="${esc(urlMidia(foto))}" alt="" fetchpriority="high">` : ''}
+      <div class="hero-cine-texto">
+        ${rotulo('Airsoft esportivo · Brasil')}
+        <h1>Sua próxima missão <em>começa aqui.</em></h1>
+        <p>Encontre campos de airsoft, descubra os próximos jogos e garanta sua vaga.</p>
+        <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos eventos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
       </div>
     </section>
-    <div class="duas">
-      <a class="banner-acao" href="#/campos"${capa(fotoCampo)}><h2>Campos</h2><p>${listaCampos.length} ${listaCampos.length === 1 ? 'campo cadastrado' : 'campos cadastrados'}. Veja estrutura, como chegar, calendário e avaliações de quem jogou.</p><span class="btn">Explorar campos</span></a>
-      <a class="banner-acao" href="#/eventos"${capa(fotoEvento ? (fotoEvento.banner_path || fotoEvento.campo_banner_path) : null)}><h2>Eventos</h2><p>Busque por cidade, modalidade, data e preço, e reserve a sua vaga em poucos toques.</p><span class="btn">Ver agenda de eventos</span></a>
-    </div>
-    <h2>O que o jogador encontra aqui</h2>
-    <div class="grade recursos">
-      ${recurso('ingresso', 'Ingresso no celular', 'Reserve sozinho ou com o grupo, pague por Pix ou em dinheiro e entre com o QR Code na portaria. Se lotar, a lista de espera chama você quando abrir vaga.')}
-      ${recurso('operador', 'Central do Operador', 'Seu nickname, sua skin e seu histórico de jogos. O perfil nasce privado e só fica público se você quiser.')}
-      ${recurso('unidade', 'Unidades e squads', 'Monte a sua equipe, organize os squads, convide por nickname ou link e acompanhe os eventos do time.')}
-      ${recurso('evento', 'Resultados oficiais', 'Depois do jogo, o campo publica a súmula e você recebe o relatório pós-operação com o seu desempenho.')}
-      ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas. O Hall dos Operadores mostra os rankings por temporada.')}
-      ${recurso('beneficio', 'Benefícios', 'Campanhas de fidelidade com benefício garantido para quem cumpre a meta de presenças. Sem sorteio.')}
-    </div>
-    ${eventos.length ? `<div class="linha"><h2>Próximos eventos</h2><a class="btn sec mini" href="#/eventos">Ver todos</a></div><div class="grade">${eventos.map(cartaoEvento).join('')}</div>` : ''}
-    <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Campo de Batalha também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
-      <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>`;
-  faixaParceiros('home').catch(() => {});
+    <section class="faixa agenda-hero" aria-labelledby="t-agenda">
+      <div class="agenda-caixa">
+        <div class="linha"><div>${rotulo('Agenda')}<h2 id="t-agenda">Próximos jogos</h2></div>${eventos.length ? '<a class="seta" href="#/eventos">Ver agenda completa →</a>' : ''}</div>
+        ${eventos.length ? `<div class="agenda-grade">${eventos.map(linhaEvento).join('')}</div>`
+          : `<p class="vazio">Nenhum jogo aberto na agenda agora. Conheça os campos e acompanhe o calendário de cada um.</p><div class="acoes"><a class="btn acao" href="#/campos">Explorar campos</a></div>`}
+      </div>
+    </section>
+    ${destaque.length ? `<section class="faixa" aria-labelledby="t-campos">
+      <div class="linha"><div>${rotulo('Onde jogar')}<h2 id="t-campos">Campos em destaque</h2></div><a class="seta" href="#/campos">Ver todos os campos →</a></div>
+      <div class="campos-grade">${destaque.map(campoCartao).join('')}</div>
+    </section>` : ''}
+    <section class="faixa" aria-labelledby="t-jogador">
+      <div>${rotulo('Para o jogador')}<h2 id="t-jogador">Do ingresso à carreira</h2></div>
+      <div class="recursos-grade">
+        ${recurso('Ingresso no celular', 'Reserve sozinho ou com o grupo e entre com o QR Code na portaria.')}
+        ${recurso('Central do Operador', 'Nickname, skin, patente e histórico. O perfil nasce privado.')}
+        ${recurso('Unidades e squads', 'Monte a equipe, organize os squads e convide por nickname ou link.')}
+        ${recurso('Resultados oficiais', 'Súmula publicada pelo campo e relatório pós-operação.')}
+        ${recurso('XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
+        ${recurso('Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
+      </div>
+    </section>
+    <section class="faixa">
+      <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Campo de Batalha também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
+      <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>
+      <div id="patrocinio-home"></div>
+    </section></div>`;
+  faixaParceiros('home', null, '#patrocinio-home').catch(() => {});
 }
 
 // Atalho do menu: abre a unidade do jogador; se ele não tem uma, mostra como entrar ou criar
