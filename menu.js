@@ -126,13 +126,29 @@ const fotoBanco = (base, w) => `${base}?auto=format&fit=crop&q=70&w=${w}`;
 const fotoHero = (w) => fotoBanco(FOTO_HERO.base, w);
 const FOTOS_CAPA = {
   eventos: { base: 'https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', autor: 'Taiwangun', pagina: 'https://unsplash.com/photos/y_9LlasV5K0', pos: '50% 30%' },
-  campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%' },
+  campos: { base: 'https://images.unsplash.com/photo-1569242840838-2a6bdd402fe4', autor: 'Specna Arms', pagina: 'https://unsplash.com/photos/we11d4bX-UE', pos: '30% 45%', espelhar: true },
 };
+// Telas de acesso: foto de fundo por área (site, admin, equipe) com o formulário por cima
+const FOTOS_ACESSO = {
+  site: { base: 'https://images.unsplash.com/photo-1716191751554-5f1d628b0fac', rotulo: 'Área do operador' },
+  admin: { base: 'https://images.unsplash.com/photo-1560177776-55a762c5c000', rotulo: 'Comando' },
+  equipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', rotulo: 'Gerentes e equipe' },
+};
+function vestirAcesso() {
+  const caixa = app.querySelector('.caixa.estreita'), f = FOTOS_ACESSO[AREA];
+  if (!caixa || !f || app.querySelector('.acesso')) return;
+  const tela = document.createElement('div');
+  tela.className = `acesso acesso-${AREA}`;
+  tela.innerHTML = `<img src="${fotoBanco(f.base, 1600)}" srcset="${fotoBanco(f.base, 800)} 800w, ${fotoBanco(f.base, 1600)} 1600w" sizes="100vw" alt=""><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
+  caixa.replaceWith(tela);
+  tela.querySelector('.acesso-form').appendChild(caixa);
+}
+
 // Faixa de abertura das páginas de descoberta: foto, rótulo, título e apoio
 function capaPagina(chave, rotulo, titulo, apoio) {
   const f = FOTOS_CAPA[chave];
   return `<section class="capa-pagina">
-    <img src="${fotoBanco(f.base, 1400)}" srcset="${fotoBanco(f.base, 700)} 700w, ${fotoBanco(f.base, 1400)} 1400w" sizes="(min-width: 1160px) 1120px, 100vw" alt="" style="object-position:${f.pos}">
+    <img src="${fotoBanco(f.base, 1400)}" srcset="${fotoBanco(f.base, 700)} 700w, ${fotoBanco(f.base, 1400)} 1400w" sizes="(min-width: 1160px) 1120px, 100vw" alt="" ${f.espelhar ? 'class="espelhada" ' : ''}style="object-position:${f.pos}">
     <div class="capa-pagina-texto"><p class="rotulo">// ${rotulo}</p><h1>${titulo}</h1><p>${apoio}</p></div></section>`;
 }
 

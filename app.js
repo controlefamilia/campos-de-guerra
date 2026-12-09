@@ -277,6 +277,7 @@ function entrar() {
     <button class="btn" type="submit">Entrar</button></form>
     <p><a href="#/recuperar">Esqueci minha senha</a></p>
     ${AREA === 'site' ? '<p>Ainda não tem conta? <a href="#/cadastro">Cadastre-se</a></p>' : '<p class="vazio">Acesso só para logins liberados pelo organizador.</p>'}</div>`;
+  vestirAcesso();
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#senha').value });
@@ -298,6 +299,7 @@ function cadastro() {
     <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a>, os <a href="#/uso" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>
     <button class="btn" type="submit">Criar conta</button></form>
     <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
+  vestirAcesso();
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const nasc = $('#nascimento').value;
@@ -682,6 +684,7 @@ function recuperar() {
     <button class="btn" type="submit">Trocar senha</button></form>
     <div id="rec-extra"></div>
     <p><a href="#/entrar">Voltar ao login</a></p></div>`;
+  vestirAcesso();
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if ($('#nova').value !== $('#nova2').value) return aviso('As duas senhas não são iguais.', true);
