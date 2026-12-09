@@ -108,7 +108,7 @@ function renderNav() {
   const h = location.hash || '#/';
   const link = (href, txt) => `<a href="${href}"${AREA === 'site' && h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
-  if (!user) html = AREA === 'site' ? link('#/', 'Início') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn mini" href="#/entrar">Login</a>' : `<a href="../">Ver site</a>`;
+  if (!user) html = AREA === 'site' ? link('#/', 'Início') + link('#/campos', 'Campos') + link('#/eventos', 'Eventos') + link('#/lojas', 'Lojas') + '<a class="btn sec mini" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
   else html = link(elo('site', '#/'), 'Início') + link(elo('site', '#/lojas'), 'Lojas') + link(elo('site', '#/avisos'), 'Avisos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
@@ -207,6 +207,7 @@ async function inicio() {
         <h1>Sua próxima missão <em>começa aqui.</em></h1>
         <p>Encontre campos de airsoft, descubra os próximos jogos e garanta sua vaga.</p>
         <div class="acoes"><a class="btn acao" href="#/eventos">Ver próximos eventos</a><a class="btn acao sec" href="#/campos">Explorar campos</a></div>
+        ${user ? '' : '<a class="hero-cadastro" href="#/cadastro">É operador e ainda não tem conta? <b>Cadastre-se grátis →</b></a>'}
       </div>
     </section>
     <section class="faixa agenda-hero" aria-labelledby="t-agenda">
@@ -216,6 +217,11 @@ async function inicio() {
           : `<p class="vazio">Nenhum jogo aberto na agenda agora. Conheça os campos e acompanhe o calendário de cada um.</p><div class="acoes"><a class="btn acao" href="#/campos">Explorar campos</a></div>`}
       </div>
     </section>
+    ${user ? '' : `<section class="faixa" aria-labelledby="t-cadastro"><div class="caixa chamada-cadastro">
+      <div><p class="rotulo">// Para operadores</p><h2 id="t-cadastro">Crie sua conta em 1 minuto</h2>
+        <ol class="passos-cadastro"><li><b>1</b> Toque em Cadastre-se</li><li><b>2</b> Informe nome, telefone, e-mail e uma senha</li><li><b>3</b> Pronto: garanta sua vaga e comece a juntar pontos</li></ol></div>
+      <a class="btn acao grande-cadastro" href="#/cadastro">Cadastre-se</a></div></section>
+    <a class="cadastro-fixo" href="#/cadastro">Cadastre-se <span>é grátis</span></a>`}
     ${destaque.length ? `<section class="faixa" aria-labelledby="t-campos">
       <div class="linha"><div>${rotulo('Onde jogar')}<h2 id="t-campos">Campos em destaque</h2></div><a class="seta" href="#/campos">Ver todos os campos →</a></div>
       <div class="campos-grade">${destaque.map(cartaoCampo).join('')}</div>
