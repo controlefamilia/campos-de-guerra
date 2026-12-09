@@ -108,3 +108,8 @@ td .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .valor-pos { color: #7FD197; font-weight: 600; }
 .valor-neg { color: #FF8A8A; font-weight: 600; }
 td input[data-motivo] { min-width: 160px; }
+.rodape { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.rodape nav { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; }
+ol.legal { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 75ch; }
+.cookies { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #1D1D1D; border-top: 2px solid var(--vermelho); padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: center; font-size: 14px; }
+.cookies p { max-width: 70ch; }

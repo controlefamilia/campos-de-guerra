@@ -169,6 +169,7 @@ async function evento(id) {
   else compra = `<form id="comprar">
       <label class="inline"><input type="radio" name="forma" value="pix" id="forma-pix" checked> Pix (pague agora, o organizador confirma)</label>
       <label class="inline"><input type="radio" name="forma" value="dinheiro" id="forma-dinheiro"> Dinheiro (pague na portaria)</label>
+      <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
       <button class="btn grande" type="submit">Garantir minha vaga</button>
     </form>`;
   app.innerHTML = `<a class="voltar" href="#/">← Todos os eventos</a>
@@ -220,8 +221,8 @@ function cadastro() {
     <label>Telefone (WhatsApp)<input type="tel" id="telefone" required autocomplete="tel" placeholder="(34) 90000-0000"></label>
     <label>E-mail<input type="email" id="email" required autocomplete="email"></label>
     <label>Senha (mínimo 8 caracteres)<input type="password" id="senha" required minlength="8" autocomplete="new-password"></label>
-    <label class="inline"><input type="checkbox" id="maior" required> Declaro ter 18 anos ou mais</label>
-    <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade e a política de privacidade</a></span></label>
+    <label class="inline"><input type="checkbox" id="maior" required> <span>Tenho 18 anos ou mais (ingresso de menor é comprado pelo responsável legal)</span></label>
+    <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a>, os <a href="#/uso" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>
     <button class="btn" type="submit">Criar conta</button></form>
     <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
   $('#f').addEventListener('submit', async (ev) => {
@@ -604,8 +605,29 @@ async function leitor(id) {
 async function usuarios() {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Apenas o Admin Master acessa esta área.');
-  const lista = await q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(500));
+  const [lista, pedidos] = await Promise.all([
+    q(sb.from('profiles').select('*').order('created_at', { ascending: false }).limit(500)),
+    q(sb.from('pedidos_senha').select('*').eq('atendido', false).order('created_at')),
+  ]);
+  const gerarSenha = async (u, botao) => {
+    if (botao.dataset.confirma !== '1') { botao.dataset.confirma = '1'; botao.textContent = 'Confirmar: trocar a senha'; return; }
+    botao.disabled = true;
+    const { data, error } = await sb.functions.invoke('redefinir-senha', { body: { user_id: u.id } });
+    if (error || data?.erro) { botao.disabled = false; return aviso(data?.erro || error.message, true); }
+    $('#senha-gerada').innerHTML = `<div class="caixa"><h3>Senha provisória de ${esc(u.nome || u.email)}</h3>
+      <div class="pix"><code>${esc(data.senha)}</code></div>
+      <p>Passe esta senha para a pessoa${u.telefone ? ' pelo WhatsApp ' + esc(u.telefone) : ''}. No próximo login o site pede uma senha nova. Ela não aparece de novo depois que você sair desta tela.</p>
+      <button class="btn sec mini" type="button" id="copiar-senha">Copiar senha</button></div>`;
+    $('#copiar-senha').addEventListener('click', async () => { try { await navigator.clipboard.writeText(data.senha); aviso('Senha copiada.'); } catch { aviso('Não foi possível copiar. Selecione e copie manualmente.', true); } });
+    $('#senha-gerada').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    botao.textContent = 'Senha gerada';
+  };
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Usuários e papéis</h1>
+    ${pedidos.length ? `<div class="caixa"><h2>Pedidos de nova senha</h2><div class="tabela-box"><table><tbody>
+      ${pedidos.map((p) => { const u = lista.find((x) => (x.email || '').toLowerCase() === p.email); return `<tr><td>${esc(u?.nome || '')}<br>${esc(p.email)}</td><td>${esc(u?.telefone || '')}</td><td>${dataBR(p.created_at)}</td>
+        <td>${u ? `<button class="btn mini" type="button" data-pedido-senha="${u.id}">Gerar senha provisória</button>` : 'Cadastro não encontrado'}</td></tr>`; }).join('')}
+      </tbody></table></div></div>` : ''}
+    <div id="senha-gerada"></div>
     <div class="caixa"><h2>Cadastrar usuário</h2>
       <form id="novo-usuario"><div class="campos-form">
         <label>Nome completo<input id="nu-nome" required></label>
@@ -616,13 +638,15 @@ async function usuarios() {
       </div><p class="vazio">A pessoa entra com esta senha e o site pede uma senha nova no primeiro acesso.</p>
       <button class="btn" type="submit">Cadastrar usuário</button></form></div>
     <label>Buscar por nome ou e-mail<input id="busca" type="search"></label>
-    <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Papel</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
+    <div class="tabela-box"><table><thead><tr><th>Nome</th><th>Contato</th><th>Papel</th><th>Senha</th></tr></thead><tbody id="linhas"></tbody></table></div>`;
   const desenhar = () => {
     const termo = $('#busca').value.trim().toLowerCase();
     $('#linhas').innerHTML = lista.filter((u) => !termo || (u.nome + ' ' + u.email).toLowerCase().includes(termo)).map((u) => `<tr>
       <td>${esc(u.nome)}</td><td>${esc(u.email || '')}<br>${esc(u.telefone || '')}</td>
       <td><select aria-label="Papel de ${esc(u.nome)}" data-papel="${u.id}"${u.id === user.id ? ' disabled' : ''}>
-      ${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${k === u.papel ? ' selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join('');
+      ${Object.entries(PAPEIS).map(([k, v]) => `<option value="${k}"${k === u.papel ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td>${u.id === user.id ? '' : `<button class="btn sec mini" type="button" data-nova-senha="${u.id}">Gerar senha provisória</button>`}</td></tr>`).join('');
+    $$('[data-nova-senha]').forEach((b) => b.addEventListener('click', () => gerarSenha(lista.find((x) => x.id === b.dataset.novaSenha), b)));
     $$('[data-papel]').forEach((s) => s.addEventListener('change', async () => {
       const u = lista.find((x) => x.id === s.dataset.papel);
       try { await q(sb.rpc('definir_papel', { p_user: u.id, p_papel: s.value })); u.papel = s.value; aviso('Papel de ' + u.nome + ' atualizado.'); }
@@ -631,6 +655,7 @@ async function usuarios() {
   };
   $('#busca').addEventListener('input', desenhar);
   desenhar();
+  $$('[data-pedido-senha]').forEach((b) => b.addEventListener('click', () => gerarSenha(lista.find((x) => x.id === b.dataset.pedidoSenha), b)));
   $('#novo-usuario').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const botao = $('button', ev.target); botao.disabled = true;
@@ -648,34 +673,169 @@ async function usuarios() {
 
 function recuperar() {
   app.innerHTML = `<div class="caixa estreita"><h1>Esqueci minha senha</h1>
-    <p>Informe o e-mail do seu cadastro. Enviamos um link para você criar uma senha nova.</p>
+    <p>Informe o e-mail do seu cadastro. A administração gera uma senha provisória e envia para o WhatsApp cadastrado na sua conta.</p>
     <form id="f"><label>E-mail<input type="email" id="email" required autocomplete="email"></label>
-    <button class="btn" type="submit">Enviar link</button></form>
+    <button class="btn" type="submit">Pedir nova senha</button></form>
     <p><a href="#/entrar">Voltar ao login</a></p></div>`;
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const { error } = await sb.auth.resetPasswordForEmail($('#email').value.trim(), { redirectTo: location.origin + location.pathname });
-    if (error) return falha(error);
-    app.innerHTML = '<div class="caixa estreita"><h1>Confira seu e-mail</h1><p>Se este e-mail tiver cadastro, o link para criar uma senha nova chega em alguns minutos. Veja também a caixa de spam.</p><a class="btn sec" href="#/entrar">Voltar ao login</a></div>';
+    try { await q(sb.rpc('pedir_nova_senha', { p_email: $('#email').value })); } catch (e) { return falha(e); }
+    app.innerHTML = '<div class="caixa estreita"><h1>Pedido registrado</h1><p>Se este e-mail tiver cadastro, a administração vai enviar uma senha provisória para o WhatsApp da conta. No primeiro acesso com ela, o site pede que você crie uma senha nova.</p><a class="btn sec" href="#/entrar">Voltar ao login</a></div>';
   });
 }
 
+/* ---------------- Páginas legais ---------------- */
+
+// Preencha para aparecer nas páginas legais (razão social, CNPJ e canal de contato do responsável pela plataforma)
+const ORG = { nome: 'Campo de Batalha', documento: '', contato: '' };
+const ATUALIZADO = '08/12/2026';
+const LEGAIS = [['#/termos', 'Termo de responsabilidade'], ['#/uso', 'Termos de uso'], ['#/privacidade', 'Privacidade e cookies'], ['#/cancelamento', 'Cancelamento e reembolso']];
+const secao = (titulo, itens) => `<div class="caixa"><h2>${titulo}</h2><ol class="legal">${itens.map((i) => `<li>${i}</li>`).join('')}</ol></div>`;
+function paginaLegal(titulo, intro, secoes) {
+  app.innerHTML = `<h1>${titulo}</h1>
+    <p class="sub">${intro}</p>
+    <p class="vazio">Última atualização: ${ATUALIZADO}${ORG.documento ? ' · ' + esc(ORG.nome) + ' · ' + esc(ORG.documento) : ''}</p>
+    ${secoes.join('')}
+    ${ORG.contato ? `<p>Contato: ${esc(ORG.contato)}</p>` : ''}
+    <div class="acoes">${LEGAIS.map(([h, t]) => `<a class="btn sec mini" href="${h}">${t}</a>`).join('')}</div>`;
+}
+
 function termos() {
-  app.innerHTML = `<h1>Termo de responsabilidade e privacidade</h1>
-    <p><span class="chip alerta">Modelo</span> Texto-base para revisão do organizador e de um advogado antes da divulgação.</p>
-    <div class="caixa"><h2>Termo de responsabilidade do jogador</h2>
-      <p class="regras">1. O airsoft é uma atividade com risco de lesões. Participo por vontade própria e assumo os riscos da prática.
-2. Uso de óculos de proteção com vedação é obrigatório durante todo o jogo. Sigo as regras de segurança, os limites de FPS da modalidade e as orientações da organização e dos árbitros.
-3. Declaro estar em condições de saúde para atividade física e não estar sob efeito de álcool ou drogas.
-4. Sou responsável pelos meus equipamentos e pelos danos que eu causar a pessoas, ao campo ou a equipamentos de terceiros.
-5. A organização pode retirar do jogo, sem reembolso, quem descumprir as regras de segurança.
-6. A política de cancelamento e reembolso de cada evento é definida pelo organizador do campo.</p></div>
-    <div class="caixa"><h2>Política de privacidade</h2>
-      <p class="regras">Coletamos nome, telefone e e-mail para criar sua conta, emitir ingressos e permitir o contato do organizador do evento que você comprou.
-Seus dados ficam visíveis apenas para você, para a administração da plataforma e para os organizadores dos eventos em que você tem ingresso.
-Comprovantes de pagamento enviados ficam acessíveis somente a você e a quem confirma pagamentos do evento.
-Você pode pedir a correção ou a exclusão dos seus dados pelo contato da organização.</p></div>
-    <a class="btn sec" href="#/">Voltar ao início</a>`;
+  paginaLegal('Termo de responsabilidade do jogador',
+    'Ao criar a conta e a cada compra de ingresso, você declara que leu e aceita este termo. Ele vale para todos os eventos divulgados na plataforma.', [
+    secao('Ciência dos riscos', [
+      'O airsoft e o paintball são atividades físicas de combate simulado, com disparo de projéteis, corrida, terreno irregular, obstáculos e contato com o ambiente. Há risco de hematomas, cortes, torções, quedas e lesões nos olhos, dentes e face.',
+      'Participo por vontade própria, conheço esses riscos e assumo os que são próprios da prática, comprometendo-me a reduzi-los seguindo as regras de segurança.',
+      'Este termo não afasta os deveres legais de segurança do organizador nem os direitos garantidos ao consumidor pela legislação brasileira.',
+    ]),
+    secao('Equipamentos de proteção', [
+      'O uso de óculos de proteção com vedação completa (ou máscara, no paintball) é obrigatório durante todo o tempo dentro da área de jogo. Retirar a proteção só é permitido na área segura.',
+      'Recomenda-se proteção de face e dentes, luvas, calçado fechado com boa aderência, calça e manga longa.',
+      'Na área segura, o equipamento fica sem magazine, travado e com protetor de cano. Disparos fora da área de jogo e do local de teste são proibidos.',
+    ]),
+    secao('Regras de jogo e conduta', [
+      'Sigo o briefing, as regras da modalidade (SAR, pré-SAR, MilSim, CQB e outras), os limites de energia e FPS medidos no cronógrafo e a distância mínima de engajamento definida para cada tipo de equipamento.',
+      'Acuso honestamente quando for atingido. Disparo às cegas, disparo em quem está sem proteção, em árbitros, em animais ou para fora do campo é proibido.',
+      'Pirotecnia, granadas e fumaça só podem ser usadas quando autorizadas pela organização do evento.',
+      'Agressão física ou verbal, discriminação e desrespeito à arbitragem resultam em retirada do jogo, sem reembolso.',
+      'É proibido jogar sob efeito de álcool ou de drogas.',
+    ]),
+    secao('Saúde', [
+      'Declaro estar em condições de saúde para atividade física intensa e me comprometo a avisar a organização sobre qualquer condição que exija atenção.',
+      'Autorizo a organização a acionar atendimento médico de emergência em meu nome, se necessário. Despesas médicas e de transporte são de minha responsabilidade, salvo quando a lei dispuser de outra forma.',
+    ]),
+    secao('Equipamentos e legislação', [
+      'Sou responsável pelos equipamentos que levo, que devem ter origem lícita, ponta de identificação laranja ou vermelha e ser transportados de forma discreta, em bolsa ou case, acompanhados da nota fiscal, conforme as normas do Exército Brasileiro para armas de pressão.',
+      'A compra de armas de pressão é restrita a maiores de 18 anos.',
+      'Respondo pelos danos que eu causar a pessoas, ao campo e a equipamentos de terceiros ou alugados. A organização não responde por perda, furto ou dano de objetos pessoais.',
+    ]),
+    secao('Menores de idade', [
+      'Menores de 18 anos só participam quando o campo permitir, com autorização por escrito do responsável legal apresentada na portaria, junto com documento de ambos.',
+      'O cadastro e a compra do ingresso do menor são feitos pelo responsável legal, que declara conhecer este termo e responde pelos atos do menor durante o evento.',
+    ]),
+    secao('Imagem', [
+      'Autorizo o uso gratuito de fotos e vídeos feitos durante os eventos para divulgação da organização e do campo, em redes sociais e materiais de comunicação. Posso pedir a retirada de uma imagem específica pelo contato da organização.',
+    ]),
+    secao('Aceite eletrônico', [
+      'O aceite marcado no cadastro e na compra do ingresso fica registrado com data e hora e tem a mesma validade de uma assinatura para os fins deste termo.',
+      'O organizador do campo pode exigir também a assinatura de termo físico na portaria.',
+    ]),
+  ]);
+}
+
+function termosDeUso() {
+  paginaLegal('Termos de uso', 'Regras para usar a plataforma Campo de Batalha.', [
+    secao('O que é a plataforma', [
+      'O Campo de Batalha divulga eventos de airsoft, registra a reserva de vagas e emite ingressos com QR Code para entrada nos campos.',
+      'Cada evento é organizado pelo gerente do respectivo campo, que define data, regras, preço, vagas e forma de recebimento.',
+    ]),
+    secao('Conta', [
+      'O cadastro exige nome, telefone e e-mail verdadeiros. A senha é pessoal: não compartilhe.',
+      'Para criar conta é preciso ter 18 anos ou mais. O ingresso de menor é comprado pelo responsável legal.',
+      'Contas com dados falsos, uso abusivo de reservas ou conduta inadequada nos eventos podem ser suspensas.',
+    ]),
+    secao('Reserva, pagamento e ingresso', [
+      'A reserva só garante a vaga dentro do prazo indicado. Reservas via Pix não pagas no prazo são canceladas automaticamente e a vaga volta a ficar disponível.',
+      'O pagamento é feito diretamente ao organizador do campo, por Pix na chave informada ou em dinheiro na portaria. A plataforma não guarda dados de cartão nem processa pagamentos.',
+      'O ingresso é liberado depois que o organizador confirma o pagamento. Cada QR Code vale para uma única entrada; prints repetidos são recusados na portaria.',
+      'Há limite de ingressos por pessoa em cada evento.',
+    ]),
+    secao('Responsabilidades', [
+      'O organizador do campo responde pela realização do evento, pela segurança do local e pelas informações que publica.',
+      'O jogador responde pelo cumprimento do termo de responsabilidade e das regras do evento.',
+      'Podemos atualizar estes termos. A data da última atualização aparece no topo da página.',
+    ]),
+  ]);
+}
+
+function privacidade() {
+  paginaLegal('Privacidade e cookies', 'Como tratamos seus dados pessoais, de acordo com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).', [
+    secao('Dados que coletamos', [
+      'Cadastro: nome, telefone, e-mail e senha (guardada de forma criptografada, sem acesso da equipe).',
+      'Uso: ingressos reservados e comprados, forma de pagamento escolhida, comprovantes de Pix que você enviar, data e hora da entrada no evento e registro do aceite dos termos.',
+      'Não coletamos dados de cartão nem dados bancários.',
+    ]),
+    secao('Para que usamos', [
+      'Criar e proteger sua conta, emitir e validar ingressos, confirmar pagamentos e permitir que o organizador do evento fale com você sobre a sua participação (execução de contrato).',
+      'Cumprir obrigações legais e manter registros de segurança, como o histórico de alterações feitas por administradores (obrigação legal e legítimo interesse).',
+      'Não vendemos dados e não enviamos publicidade de terceiros.',
+    ]),
+    secao('Quem tem acesso', [
+      'Você, a administração da plataforma e os organizadores e colaboradores dos eventos em que você tem ingresso, cada um apenas no que precisa para o seu trabalho.',
+      'Comprovantes de pagamento ficam visíveis só para você e para quem confirma pagamentos daquele evento.',
+      'Usamos fornecedores de hospedagem e banco de dados para manter o serviço no ar. Eles podem armazenar dados fora do Brasil, com garantias contratuais de proteção.',
+    ]),
+    secao('Por quanto tempo', [
+      'Guardamos os dados enquanto a conta estiver ativa e, depois, pelo prazo necessário para cumprir obrigações legais e resguardar direitos.',
+    ]),
+    secao('Seus direitos', [
+      'Você pode pedir confirmação do tratamento, acesso, correção, portabilidade, anonimização ou exclusão dos seus dados e revogar consentimentos, nos termos do artigo 18 da LGPD.',
+      'Os pedidos são feitos pelo canal de contato da organização e respondidos dentro do prazo legal.',
+    ]),
+    secao('Cookies e armazenamento no navegador', [
+      'Usamos somente armazenamento essencial no seu navegador, para manter você conectado e lembrar que este aviso já foi lido.',
+      'Não usamos cookies de publicidade nem de rastreamento. As fontes do site são carregadas do Google Fonts, que pode registrar o endereço IP do acesso.',
+    ]),
+  ]);
+}
+
+function cancelamento() {
+  paginaLegal('Cancelamento e reembolso', 'Regras gerais da plataforma. O organizador de cada campo pode oferecer condições mais favoráveis.', [
+    secao('Antes de pagar', [
+      'Você pode cancelar a reserva a qualquer momento em Meus ingressos, sem custo.',
+      'Reservas via Pix não pagas no prazo indicado são canceladas automaticamente.',
+    ]),
+    secao('Depois de pagar', [
+      'Desistência: você pode desistir em até 7 dias após a compra, desde que o pedido seja feito antes do início do evento, com devolução integral do valor pago.',
+      'Fora desse prazo, a devolução ou a transferência do ingresso para outra data ou outra pessoa depende da política do organizador do campo.',
+      'Ausência no dia do evento, atraso ou retirada do jogo por descumprimento das regras de segurança não geram reembolso.',
+    ]),
+    secao('Evento cancelado ou adiado', [
+      'Se o organizador cancelar o evento, você recebe o valor de volta integralmente.',
+      'Se o evento for adiado, por chuva forte ou outro motivo, você escolhe entre manter o ingresso para a nova data ou receber o valor de volta.',
+    ]),
+    secao('Como pedir', [
+      'O pedido é feito diretamente ao organizador do campo, que é quem recebeu o pagamento, pelos contatos informados no evento.',
+      'A devolução é feita pelo mesmo meio do pagamento, em até 7 dias após a aprovação do pedido.',
+    ]),
+  ]);
+}
+
+/* ---------------- Rodapé e aviso de cookies ---------------- */
+
+function renderRodape() {
+  const base = AREA === 'site' ? '' : '../';
+  $('.rodape').innerHTML = `<span>Campo de Batalha · Plataforma de eventos de airsoft</span>
+    <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}${AREA === 'site' ? '<a href="equipe/">Área da equipe</a>' : ''}</nav>`;
+  let aceito = false;
+  try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }
+  if (aceito) return;
+  const barra = document.createElement('div');
+  barra.className = 'cookies'; barra.setAttribute('role', 'region'); barra.setAttribute('aria-label', 'Aviso de cookies');
+  barra.innerHTML = `<p>Usamos apenas armazenamento essencial no seu navegador, para manter o login. Sem publicidade e sem rastreamento. <a href="${base}#/privacidade">Saiba mais</a></p>
+    <button class="btn mini" type="button">Entendi</button>`;
+  $('button', barra).addEventListener('click', () => { try { localStorage.setItem('cb_aviso_cookies', '1'); } catch { /* segue sem lembrar */ } barra.remove(); });
+  document.body.appendChild(barra);
 }
 
 /* ---------------- Financeiro ---------------- */
@@ -826,7 +986,7 @@ const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
   [/^\/?$/, home], [/^\/campos$/, campos], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
-  [/^\/recuperar$/, recuperar], [/^\/termos$/, termos],
+  [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro],
@@ -858,4 +1018,5 @@ async function rotear() {
 }
 
 window.addEventListener('hashchange', rotear);
+renderRodape();
 carregarSessao().then(() => { if (RECUPERANDO && user) location.hash = '#/senha'; else rotear(); });
