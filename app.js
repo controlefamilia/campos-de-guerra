@@ -128,7 +128,7 @@ async function home() {
   ]);
   app.innerHTML = `
     <section class="hero">
-      <img src="${RAIZ}assets/logo.png" alt="Campo de Batalha" width="720" height="602">
+      <img src="${RAIZ}assets/logo.png?v=2" alt="Campo de Batalha" width="512" height="520">
       <div class="hero-texto">
         <h1>Encontre eventos de <em>airsoft</em></h1>
         <p class="sub">Escolha o campo, garanta sua vaga e apresente o QR Code na portaria.</p>
