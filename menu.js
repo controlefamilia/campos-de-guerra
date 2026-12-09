@@ -253,7 +253,7 @@ async function minhaUnidade() {
   document.documentElement.classList.add('anima');
   const SEL = '.faixa, .caixa, .cartao, .campo-cartao, .linha-evento, .capa-pagina, .cabeca-detalhe, .stat, .medalha, .recurso, .tabela-box';
   const ver = new IntersectionObserver((itens) => itens.forEach((i) => { if (i.isIntersecting) { i.target.classList.add('visivel'); ver.unobserve(i.target); } }), { rootMargin: '0px 0px 12% 0px' });
-  const registrar = () => { let n = 0; document.querySelectorAll(SEL).forEach((e) => { if (e.dataset.rev || e.dataset.semRev || !e.offsetHeight) { if (!e.offsetHeight) e.dataset.semRev = '1'; return; } e.dataset.rev = '1'; e.style.setProperty('--atraso', `${Math.min(n++, 8) * 45}ms`); ver.observe(e); }); };
+  const registrar = () => { let n = 0; document.querySelectorAll(SEL).forEach((e) => { if (!e.closest('.inicio')) return; if (e.dataset.rev || e.dataset.semRev || !e.offsetHeight) { if (!e.offsetHeight) e.dataset.semRev = '1'; return; } e.dataset.rev = '1'; e.style.setProperty('--atraso', `${Math.min(n++, 8) * 45}ms`); ver.observe(e); }); };
   new MutationObserver(registrar).observe(document.getElementById('app'), { childList: true, subtree: true });
   registrar();
 })();
