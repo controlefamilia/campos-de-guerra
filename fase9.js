@@ -274,7 +274,8 @@ async function anuncios() {
 
 /* ---------------- Loja de pontos (dentro de Benefícios, só para operador cadastrado) ---------------- */
 const milhar = (n) => Number(n || 0).toLocaleString('pt-BR');
-const STATUS_RESGATE = { solicitado: ['Solicitada', 'alerta'], separado: ['Separada para entrega', ''], entregue: ['Entregue', 'ok'], cancelado: ['Cancelada', 'cinza'] };
+const STATUS_RESGATE = { solicitado: ['Solicitada', 'alerta'], separado: ['Separada para entrega', ''], entregue: ['Entregue', 'ok'] };
+const rotStatusResgate = (s) => STATUS_RESGATE[s] || ['Registrada', 'cinza'];
 const MOTIVO_PONTOS = { jogo: 'Jogo', destaque: 'Destaque da partida', bonus: 'Bônus', resgate: 'Troca', devolucao: 'Devolução de troca', ajuste: 'Ajuste' };
 
 async function lojaDePontos() {
@@ -300,11 +301,11 @@ async function lojaDePontos() {
         </div></section>
     <div class="linha"><div><p class="rotulo">// Catálogo</p><h2>Troque seus pontos</h2></div>${cats.length > 1 ? `<label class="inline">Categoria <select id="lp-cat"><option value="">Todas</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}</div>
     ${premios.length ? `<div class="premios-grade">${premios.map(cartao).join('')}</div>` : '<div class="caixa"><p class="vazio">Nenhum produto no catálogo ainda. Continue jogando: os pontos ficam guardados.</p></div>'}
-    <div class="duas"><div class="caixa"><h2>Minhas trocas</h2>${resgates.length ? resgates.map((r) => `<div class="item-linha"><div><b>${esc(r.premio_nome)}</b><p class="vazio">${milhar(r.pontos)} pontos · ${dataBR(r.created_at)}${r.observacao ? ' · ' + esc(r.observacao) : ''}</p></div><span class="chip ${STATUS_RESGATE[r.status][1]}">${STATUS_RESGATE[r.status][0]}</span></div>`).join('') : '<p class="vazio">Você ainda não trocou pontos.</p>'}</div>
+    <div class="duas"><div class="caixa"><h2>Minhas trocas</h2>${resgates.length ? resgates.map((r) => `<div class="item-linha"><div><b>${esc(r.premio_nome)}</b><p class="vazio">${milhar(r.pontos)} pontos · ${dataBR(r.created_at)}${r.troca_tamanho ? ' · troca de tamanho: ' + esc(r.troca_tamanho) : ''}${r.observacao ? ' · ' + esc(r.observacao) : ''}</p></div><span class="chip ${rotStatusResgate(r.status)[1]}">${rotStatusResgate(r.status)[0]}</span></div>`).join('') : '<p class="vazio">Você ainda não trocou pontos.</p>'}</div>
       <div class="caixa"><h2>Extrato de pontos</h2>${extrato.length ? extrato.map((x) => `<div class="item-linha"><div><b>${MOTIVO_PONTOS[x.motivo]}</b><p class="vazio">${esc(x.descricao || '')} · ${dataBR(x.created_at)}</p></div><span class="${x.pontos > 0 ? 'valor-pos' : 'valor-neg'}">${x.pontos > 0 ? '+' : ''}${milhar(x.pontos)}</span></div>`).join('') : '<p class="vazio">Seus pontos aparecem aqui depois do primeiro jogo com resultado publicado.</p>'}</div></div>`;
   $('#lp-cat')?.addEventListener('change', () => $$('.premio').forEach((el) => { el.hidden = !!$('#lp-cat').value && el.dataset.cat !== $('#lp-cat').value; }));
   $$('[data-trocar]').forEach((b) => b.addEventListener('click', async () => {
-    if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = `Confirmar: usar ${milhar(b.dataset.pontos)} pontos`; return; }
+    if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = `Confirmar: usar ${milhar(b.dataset.pontos)} pontos (sem devolução)`; return; }
     b.disabled = true;
     try { await q(sb.rpc('resgatar_premio', { p_premio: b.dataset.trocar })); aviso(`Troca pedida: ${b.dataset.nome}. Acompanhe em Minhas trocas.`); lojaDePontos(); } catch (e) { falha(e); b.disabled = false; }
   }));
@@ -345,7 +346,8 @@ async function pontosAdmin() {
         <td><input type="number" min="0" value="${p.estoque}" data-pm-estoque="${p.id}" aria-label="Estoque de ${esc(p.nome)}" style="width:86px"></td><td>${p.ativo ? '<span class="chip ok">No catálogo</span>' : '<span class="chip cinza">Fora do catálogo</span>'}</td>
         <td><button class="btn sec mini" type="button" data-pm-alternar="${p.id}" data-ativo="${p.ativo}">${p.ativo ? 'Tirar' : 'Recolocar'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum produto cadastrado.</p>'}</div>
     <div class="caixa"><h2>Trocas pedidas</h2>${resgates.length ? `<div class="tabela-box"><table><thead><tr><th>Operador</th><th>Produto</th><th>Pontos</th><th>Pedido em</th><th>Situação</th></tr></thead><tbody>${resgates.map((r) => `<tr><td><b>${esc(r.pessoa?.nickname || r.pessoa?.nome || '')}</b><br><span class="vazio">${esc(r.pessoa?.email || '')}${r.pessoa?.telefone ? ' · ' + esc(r.pessoa.telefone) : ''}</span></td><td>${esc(r.premio_nome)}</td><td>${milhar(r.pontos)}</td><td>${dataBR(r.created_at)}</td>
-        <td>${r.status === 'cancelado' ? '<span class="chip cinza">Cancelada</span>' : `<select data-rg-status="${r.id}" aria-label="Situação da troca">${Object.entries(STATUS_RESGATE).map(([k, v]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma troca pedida ainda.</p>'}</div>
+        <td><select data-rg-status="${r.id}" aria-label="Situação da troca">${Object.entries(STATUS_RESGATE).map(([k, v]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>
+          ${r.troca_tamanho ? `<br><span class="vazio">Troca de tamanho: ${esc(r.troca_tamanho)}</span>` : ''}<br><button class="btn sec mini" type="button" data-rg-tamanho="${r.id}">Troca de tamanho</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma troca pedida ainda.</p>'}</div>
     <div class="duas"><div class="caixa"><h2>Lançar bônus ou ajuste</h2><form id="pl-form" class="campos-form">
         <label>Nickname do operador<input id="pl-nick" required maxlength="20"></label><label>Pontos (negativo para retirar)<input type="number" id="pl-pontos" required></label>
         <label>Motivo<input id="pl-desc" required maxlength="200" placeholder="Ex.: 1º lugar em XP no trimestre"></label><button class="btn sec" type="submit">Lançar</button></form></div>
@@ -359,6 +361,12 @@ async function pontosAdmin() {
   $$('[data-pm-estoque]').forEach((i) => i.addEventListener('change', async () => { try { await q(sb.from('premios').update({ estoque: Math.max(0, +i.value || 0) }).eq('id', i.dataset.pmEstoque)); aviso('Estoque atualizado.'); } catch (e) { falha(e); } }));
   $$('[data-pm-alternar]').forEach((b) => b.addEventListener('click', async () => { try { await q(sb.from('premios').update({ ativo: b.dataset.ativo !== 'true' }).eq('id', b.dataset.pmAlternar)); pontosAdmin(); } catch (e) { falha(e); } }));
   $$('[data-rg-status]').forEach((s) => s.addEventListener('change', async () => { try { await q(sb.rpc('resgate_atualizar', { p_resgate: s.dataset.rgStatus, p_status: s.value })); aviso('Troca atualizada.'); pontosAdmin(); } catch (e) { falha(e); pontosAdmin(); } }));
+  $$('[data-rg-tamanho]').forEach((b) => b.addEventListener('click', () => {
+    if (b.nextElementSibling?.classList.contains('rg-tam')) return;
+    b.insertAdjacentHTML('afterend', '<form class="rg-tam campos-form"><label>Novo tamanho<input maxlength="120" required placeholder="Ex.: G"></label><button class="btn sec mini" type="submit">Registrar</button></form>');
+    b.nextElementSibling.addEventListener('submit', async (ev) => { ev.preventDefault();
+      try { await q(sb.rpc('resgate_troca_tamanho', { p_resgate: b.dataset.rgTamanho, p_tamanho: $('input', ev.target).value })); aviso('Troca de tamanho registrada.'); pontosAdmin(); } catch (e) { falha(e); } });
+  }));
   $('#pl-form').addEventListener('submit', async (ev) => { ev.preventDefault();
     try { await q(sb.rpc('pontos_lancar', { p_nickname: $('#pl-nick').value, p_pontos: +$('#pl-pontos').value, p_descricao: $('#pl-desc').value })); aviso('Pontos lançados.'); pontosAdmin(); } catch (e) { falha(e); } });
   $('#pa-form')?.addEventListener('submit', async (ev) => { ev.preventDefault();
