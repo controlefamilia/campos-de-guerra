@@ -41,7 +41,7 @@ async function jogoAoVivo(id) {
         <label>Duração prevista (minutos)<input type="number" id="jn-dur" min="1" max="2880" required value="${regra.duracao_min}"></label>
         <label>Facções (separe por vírgula)<input id="jn-fac" required value="${esc(regra.faccoes.join(', '))}"></label>
         <button class="btn" type="submit">Criar partida</button></form>
-        <p class="vazio">As ações de pontuação vêm das regras de ${esc(e.modalidade)}: ${regra.acoes.map((a) => `${esc(a.rotulo)} (${a.pontos > 0 ? '+' : ''}${a.pontos})`).join(', ')}.${regra.observacao ? ' ' + esc(regra.observacao) : ''}</p></details>` : ''}</div>`;
+        </details>` : ''}</div>`;
     $$('[data-partida]').forEach((b) => b.addEventListener('click', async () => { atual = partidas.find((p) => p.id === b.dataset.partida); await carregar(); desenhar(); }));
     $('#jg-nova')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -81,8 +81,7 @@ async function jogoAoVivo(id) {
             <div class="acoes"><label class="btn sec" for="jr-camera">Tirar foto agora</label><label class="btn sec" for="jr-galeria">Escolher da galeria</label><button class="btn sec mini" type="button" id="jr-sem-foto" hidden>Remover foto</button></div>
             <input type="file" id="jr-camera" accept="image/*" capture="environment" class="so-leitor"><input type="file" id="jr-galeria" accept="image/jpeg,image/png,image/webp" class="so-leitor">
             <p class="vazio" id="jr-foto-nome">Nenhuma foto anexada.</p></div>
-          <button class="btn" type="submit">Registrar</button></form>
-        <p class="vazio">Cada registro guarda o minuto do jogo e quem registrou. As fotos ficam visíveis só para a equipe do campo.</p></div>
+          <button class="btn" type="submit">Registrar</button></form></div>
       ${conduz || destaques.length ? `<div class="caixa"><h2>Destaques da partida</h2>
         ${destaques.length ? `<div class="grade">${destaques.map((d) => `<div class="medalha epica">${typeof medalhaIcone === 'function' ? medalhaIcone('epica') : ''}<b>${esc(presentes.find((x) => x.id === d.ingresso_id)?.participante_nome || 'Participante')}</b><span>${TIPO_DESTAQUE[d.tipo]}</span>${d.motivo ? `<span class="vazio">${esc(d.motivo)}</span>` : ''}
           ${conduz ? `<button class="btn sec mini" type="button" data-tirar-destaque="${d.id}">Retirar</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nenhum destaque indicado ainda.</p>'}
@@ -90,8 +89,7 @@ async function jogoAoVivo(id) {
           <label>Jogador (com entrada registrada na portaria)<select id="jd-ing" required>${presentes.map((x) => `<option value="${x.id}">${esc(x.participante_nome || 'Sem nome')}</option>`).join('')}</select></label>
           <label>Reconhecimento<select id="jd-tipo">${Object.entries(TIPO_DESTAQUE).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
           <label>Motivo (opcional)<input id="jd-motivo" maxlength="200" placeholder="Ex.: segurou o objetivo sozinho por 10 minutos"></label>
-          <button class="btn sec" type="submit">Indicar destaque</button></form>` : '<p class="vazio">Os jogadores aparecem aqui depois que a portaria registrar a entrada deles.</p>') : ''}
-        <p class="vazio">Os destaques são indicados por quem conduz o jogo e valem como reconhecimento individual, no lugar de contagem de eliminações.</p></div>` : ''}
+          <button class="btn sec" type="submit">Indicar destaque</button></form>` : '<p class="vazio">Os jogadores aparecem aqui depois que a portaria registrar a entrada deles.</p>') : ''}</div>` : ''}
       <div class="caixa"><div class="linha"><h2>Linha do tempo</h2><span class="vazio">${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}</span></div>
         ${registros.length ? `<div class="jg-linha-tempo">${registros.map((r) => `<div class="jg-reg ${r.tipo}${r.anulado ? ' anulado' : ''}">
           <span class="jg-min">${relogio(r.segundo)}</span>

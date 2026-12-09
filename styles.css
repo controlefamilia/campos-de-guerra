@@ -585,3 +585,5 @@ label.btn { flex-direction: row; color: var(--texto); cursor: pointer; }
   .btn.grande-cadastro { width: 100%; }
   #nav a.btn.sec { display: none; }
 }
+
+.acesso-cadastro > img { object-position: 62% 22%; }

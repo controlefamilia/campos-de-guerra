@@ -153,14 +153,16 @@ const FOTOS_CAPA = {
 // Telas de acesso: foto de fundo por área (site, admin, equipe) com o formulário por cima
 const FOTOS_ACESSO = {
   site: { base: 'https://images.unsplash.com/photo-1716191751554-5f1d628b0fac', rotulo: 'Área do operador' },
+  cadastro: { base: 'https://images.unsplash.com/photo-1687349150004-9aceffe89a42', rotulo: 'Novo operador' },
   admin: { base: 'https://images.unsplash.com/flagged/photo-1560177776-55a762c5c000', rotulo: 'Chefe' },
   equipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', rotulo: 'Comando e equipe' },
 };
 function vestirAcesso() {
-  const caixa = app.querySelector('.caixa.estreita'), f = FOTOS_ACESSO[AREA];
+  const noCadastro = AREA === 'site' && /^#\/cadastro/.test(location.hash);
+  const caixa = app.querySelector('.caixa.estreita'), f = noCadastro ? FOTOS_ACESSO.cadastro : FOTOS_ACESSO[AREA];
   if (!caixa || !f || app.querySelector('.acesso')) return;
   const tela = document.createElement('div');
-  tela.className = `acesso acesso-${AREA}`;
+  tela.className = `acesso acesso-${AREA}${noCadastro ? ' acesso-cadastro' : ''}`;
   tela.innerHTML = `<img src="${fotoBanco(f.base, 1600)}" srcset="${fotoBanco(f.base, 800)} 800w, ${fotoBanco(f.base, 1600)} 1600w" sizes="100vw" alt=""><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
   caixa.replaceWith(tela);
   tela.querySelector('.acesso-form').appendChild(caixa);
