@@ -12,20 +12,25 @@ const precoProduto = (p) => (p.preco_promo_centavos != null && p.preco_centavos 
 async function vitrineProdutos(alvo) {
   const box = $(alvo); if (!box) return;
   const itens = await q(sb.rpc('vitrine_produtos')).catch(() => []);
-  if (!itens.length) { box.innerHTML = ''; return; }
+  if (!itens.length) { box.innerHTML = '<p class="vazio">Nenhum produto na vitrine ainda. As lojas parceiras estão chegando.</p>'; return; }
   const cats = [...new Set(itens.map((p) => p.categoria).filter(Boolean))].sort();
   const lojasV = [...new Map(itens.map((p) => [p.parceiro_id, p.loja_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  box.innerHTML = `<div class="linha"><div><p class="rotulo">// Vitrine</p><h2>Produtos das lojas parceiras</h2></div></div>
-    <div class="caixa busca campos-form"><label>Buscar produto<input type="search" id="vt-busca" placeholder="Ex.: BB 0,25, máscara, M4"></label>
-      ${cats.length > 1 ? `<label>Categoria<select id="vt-cat"><option value="">Todas</option>${opcoes(cats)}</select></label>` : ''}
-      ${lojasV.length > 1 ? `<label>Loja<select id="vt-loja"><option value="">Todas</option>${lojasV.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select></label>` : ''}</div>
+  box.innerHTML = `<div class="caixa busca vitrine-filtros"><div class="campos-form">
+      <label>Buscar produto<input type="search" id="vt-busca" placeholder="Ex.: BB 0,25, máscara, M4"></label>
+      <label>Loja<select id="vt-loja"><option value="">Todas as lojas (${lojasV.length})</option>${lojasV.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select></label>
+      <label>Categoria<select id="vt-cat"><option value="">Todas</option>${opcoes(cats)}</select></label></div>
+      ${lojasV.length > 1 ? `<div class="acoes chips-lojas">${lojasV.map(([id, n]) => `<button class="chip" type="button" data-loja-chip="${id}">${esc(n)}</button>`).join('')}</div>` : ''}
+      <p class="vazio" id="vt-cont"></p></div>
     <div id="vt-grade" class="grade produtos"></div>
     <p class="vazio">A compra é feita no site de cada loja. Os preços e o estoque são informados pela loja.</p>`;
+  $$('[data-loja-chip]', box).forEach((c) => c.addEventListener('click', () => { const s = $('#vt-loja'); s.value = s.value === c.dataset.lojaChip ? '' : c.dataset.lojaChip; desenhar(); }));
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const vistos = new Set(JSON.parse(sessionStorage.getItem('vt-vistos') || '[]'));
   const desenhar = () => {
     const t = sem($('#vt-busca').value.trim()), cat = $('#vt-cat')?.value, loja = $('#vt-loja')?.value;
     const ver = itens.filter((p) => (!t || sem(p.nome + ' ' + (p.categoria || '') + ' ' + p.loja_nome).includes(t)) && (!cat || p.categoria === cat) && (!loja || p.parceiro_id === loja));
+    $('#vt-cont').textContent = `${ver.length} ${ver.length === 1 ? 'produto' : 'produtos'}${loja ? ' de ' + (lojasV.find(([id]) => id === loja)?.[1] || '') : ''}`;
+    $$('[data-loja-chip]').forEach((c) => c.classList.toggle('ok', c.dataset.lojaChip === loja));
     $('#vt-grade').innerHTML = ver.map((p) => `<article class="cartao produto${p.destaque ? ' destaque' : ''}">
         <div class="produto-img">${imgProduto(p) ? `<img src="${esc(imgProduto(p))}" alt="${esc(p.nome)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="produto-sem-img">Sem foto</span>'}
           ${p.destaque ? '<span class="chip">Destaque</span>' : ''}</div>
@@ -62,155 +67,109 @@ async function vitrineProdutos(alvo) {
 async function relatorioLoja(parceiroId, dias = 30) {
   const desde = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
   const [prods, mets, vendas] = await Promise.all([
-    q(sb.from('produtos').select('id, nome, ativo').eq('parceiro_id', parceiroId)),
+    q(sb.from('produtos').select('id, nome, ativo').eq('parceiro_id', parceiroId).eq('oculto', false)),
     q(sb.from('produto_metricas').select('produto_id, vistas, cliques, produto:produtos!inner(parceiro_id)').eq('produto.parceiro_id', parceiroId).gte('dia', desde)),
-    q(sb.from('loja_vendas_cupom').select('*').eq('parceiro_id', parceiroId).order('mes', { ascending: false })),
+    q(sb.from('vendas_rastreadas_mes').select('*').eq('parceiro_id', parceiroId).order('mes', { ascending: false }).limit(12)).catch(() => []),
   ]);
   const por = new Map();
   for (const m of mets) { const r = por.get(m.produto_id) || { vistas: 0, cliques: 0 }; r.vistas += m.vistas; r.cliques += m.cliques; por.set(m.produto_id, r); }
-  const linhas = prods.map((p) => ({ ...p, ...(por.get(p.id) || { vistas: 0, cliques: 0 }) })).sort((a, b) => b.cliques - a.cliques || b.vistas - a.vistas);
+  const linhas = prods.map((p) => ({ ...p, ...(por.get(p.id) || { vistas: 0, cliques: 0 }) })).filter((l) => l.ativo || l.vistas || l.cliques).sort((a, b) => b.cliques - a.cliques || b.vistas - a.vistas);
   const tv = linhas.reduce((s, l) => s + l.vistas, 0), tc = linhas.reduce((s, l) => s + l.cliques, 0);
   return { linhas, vendas, tv, tc, dias };
 }
-const comissaoDe = (vs) => vs.reduce((t, v) => t + Math.round(v.valor_centavos * (Number(v.comissao_pct) || 0) / 100), 0);
 const taxa = (c, v) => (v ? (100 * c / v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
 const htmlRelatorio = (r) => `<div class="stats"><div class="stat"><b>${r.tv}</b><span>Vistas na vitrine (${r.dias} dias)</span></div>
     <div class="stat"><b>${r.tc}</b><span>Cliques para a loja</span></div><div class="stat"><b>${taxa(r.tc, r.tv)}</b><span>Cliques por vista</span></div>
-    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com o cupom (total informado)</span></div>
-    <div class="stat"><b>${brl(comissaoDe(r.vendas))}</b><span>Comissão da plataforma sobre essas vendas</span></div></div>
+    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + Number(v.valor_centavos), 0))}</b><span>Vendas vindas da plataforma (12 meses)</span></div>
+    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + Number(v.comissao_centavos), 0))}</b><span>Comissão da plataforma</span></div></div>
   ${r.linhas.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Vistas</th><th>Cliques</th><th>Cliques por vista</th></tr></thead><tbody>
-    ${r.linhas.map((l) => `<tr><td>${esc(l.nome)}${l.ativo ? '' : ' <span class="chip cinza">fora da vitrine</span>'}</td><td>${l.vistas}</td><td>${l.cliques}</td><td>${taxa(l.cliques, l.vistas)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum produto ainda.</p>'}`;
+    ${r.linhas.map((l) => `<tr><td>${esc(l.nome)}${l.ativo ? '' : ' <span class="chip cinza">fora da vitrine</span>'}</td><td>${l.vistas}</td><td>${l.cliques}</td><td>${taxa(l.cliques, l.vistas)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda sem vistas nem cliques.</p>'}`;
 const mesLoja = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+const ROT_PLAT = { nuvemshop: 'Nuvemshop', shopify: 'Shopify', mercadolivre: 'Mercado Livre', shopee: 'Shopee' };
 
 /* ---------------- Minha loja (login da loja) ---------------- */
+// Só lojas com loja online conectada participam. Os produtos vêm sozinhos da loja online;
+// aqui o lojista apenas escolhe quais aparecem na vitrine, até o limite do pacote.
 
 async function minhaLoja(idEscolhido) {
   if (!exigirLogin()) return;
   const lojasU = await q(sb.rpc('minhas_lojas'));
   if (!lojasU.length) return negado('Este login não está ligado a nenhuma loja parceira. Fale com a plataforma.');
   const l = lojasU.find((x) => x.id === idEscolhido) || lojasU[0];
-  const produtosL = await q(sb.from('produtos').select('*').eq('parceiro_id', l.id).order('origem').order('ordem').order('created_at'));
-  const ativos = produtosL.filter((p) => p.ativo).length, dest = produtosL.filter((p) => p.ativo && p.destaque).length;
+  const [produtosL, ints] = await Promise.all([
+    q(sb.from('produtos').select('*').eq('parceiro_id', l.id).eq('oculto', false).order('ativo', { ascending: false }).order('nome')),
+    q(sb.from('lojas_integracoes').select('plataforma, status').eq('parceiro_id', l.id)).catch(() => []),
+  ]);
+  const conectadas = new Set(ints.filter((i) => i.status === 'ativa').map((i) => i.plataforma));
   const vigente = l.plano && l.ativo && (!l.plano_ate || l.plano_ate >= new Date().toISOString().slice(0, 10));
+  const limite = vigente ? l.limite_produtos : 0, limDest = vigente ? (l.destaques || 0) : 0;
   const rel = await relatorioLoja(l.id);
   const aviso0 = new URLSearchParams((location.hash.split('?')[1] || ''));
   if (aviso0.get('integracao')) { aviso(aviso0.get('msg') || '', aviso0.get('integracao') !== 'ok'); history.replaceState(null, '', location.pathname + '#/minha-loja' + (idEscolhido ? '/' + idEscolhido : '')); }
+  const contar = () => ({ na: produtosL.filter((p) => p.ativo).length, dest: produtosL.filter((p) => p.ativo && p.destaque).length });
   app.innerHTML = `${lojasU.length > 1 ? `<div class="acoes">${lojasU.map((x) => `<a class="chip${x.id === l.id ? ' ok' : ''}" href="#/minha-loja/${x.id}">${esc(x.nome)}</a>`).join('')}</div>` : ''}
     <h1>${esc(l.nome)}</h1>
     <div class="caixa"><div class="linha"><h2>Pacote</h2>${vigente ? `<span class="chip ok">${esc(l.plano_nome)}</span>` : '<span class="chip vermelho">Sem pacote ativo</span>'}</div>
-      ${vigente ? `<p><b>${ativos} de ${l.limite_produtos}</b> produtos na vitrine${l.destaques ? ` · <b>${dest} de ${l.destaques}</b> em destaque (aparecem primeiro)` : ''}${l.plano_ate ? ` · válido até ${diaBR(l.plano_ate)}` : ''}.</p>` : '<p>Os seus produtos não aparecem na vitrine. Fale com a plataforma para ativar ou renovar o pacote.</p>'}
-      ${l.cupom ? `<p>Cupom da plataforma: <b>${esc(l.cupom)}</b>. Ele aparece embaixo dos seus produtos; informe abaixo as vendas feitas com ele.</p>` : ''}</div>
-    <div class="caixa" id="integracoes-loja"><h2>Integração automática com a sua loja</h2><p class="vazio">Carregando…</p></div>
-    <div class="caixa"><h2>Catálogo automático</h2>
-      <p>Cole o endereço do catálogo de produtos da sua loja (o mesmo usado no Google Shopping, em XML). A Nuvemshop, a Tray, a Loja Integrada, a Shopify e o WooCommerce geram esse endereço. O site lê o catálogo todo dia de manhã e atualiza preço e estoque.</p>
-      <form id="cat-form" class="campos-form"><label>Endereço do catálogo<input type="url" id="cat-url" value="${esc(l.catalogo_url || '')}" placeholder="https://sualoja.com.br/feed/google.xml"></label>
-        <div class="acoes"><button class="btn sec" type="submit">Salvar endereço</button>${l.catalogo_url ? '<button class="btn" type="button" id="cat-agora">Atualizar agora</button>' : ''}</div></form>
-      <p id="cat-status" class="vazio">${esc(l.catalogo_status || '')}${l.catalogo_atualizado_em ? ` · última leitura em ${dataBR(l.catalogo_atualizado_em)}` : ''}</p>
-      <p class="vazio">Produtos do catálogo entram na vitrine na ordem do arquivo, até o limite do pacote, depois dos produtos cadastrados à mão.</p></div>
-    <div class="caixa"><div class="linha"><h2>Produtos</h2><button class="btn mini" type="button" id="prod-novo">Cadastrar produto à mão</button></div>
-      <div id="prod-form-box"></div>
-      ${produtosL.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Produto</th><th>Origem</th><th>Preço</th><th>Na vitrine</th>${l.destaques ? '<th>Destaque</th>' : ''}<th></th></tr></thead><tbody>
-        ${produtosL.map((p) => `<tr><td data-rot="Produto">${esc(p.nome)}${p.disponivel ? '' : ' <span class="chip cinza">indisponível</span>'}</td><td data-rot="Origem">${p.origem === 'catalogo' ? 'Catálogo' : 'À mão'}</td>
-          <td data-rot="Preço">${precoProduto(p)}</td>
-          <td data-rot="Na vitrine"><label class="inline"><input type="checkbox" data-ativo="${p.id}"${p.ativo ? ' checked' : ''}> ${p.ativo ? 'Sim' : 'Não'}</label></td>
-          ${l.destaques ? `<td data-rot="Destaque"><label class="inline"><input type="checkbox" data-dest="${p.id}"${p.destaque ? ' checked' : ''}${p.ativo ? '' : ' disabled'}> ${p.destaque ? 'Sim' : 'Não'}</label></td>` : ''}
-          <td>${p.origem === 'manual' ? `<button class="btn sec mini" type="button" data-editar="${p.id}">Editar</button> <button class="btn sec mini" type="button" data-apagar="${p.id}">Excluir</button>` : `<a class="btn sec mini" href="${esc(p.link)}" target="_blank" rel="noopener">Ver</a>`}</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="vazio">Nenhum produto ainda. Cadastre à mão ou use o catálogo automático.</p>'}</div>
-    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>
-    <div class="caixa"><h2>Vendas com o cupom</h2>
-      <p>Informe, mês a mês, quantos pedidos e quanto foi vendido com o cupom ${l.cupom ? `<b>${esc(l.cupom)}</b>` : 'da plataforma'}. Os números aparecem para a plataforma no relatório.</p>
-      <form id="cupom-form" class="campos-form"><label>Mês<input type="month" id="cp-mes" required value="${new Date().toISOString().slice(0, 7)}"></label>
-        <label>Pedidos<input type="number" id="cp-pedidos" min="0" step="1" required></label><label>Valor vendido (R$)<input type="number" id="cp-valor" min="0" step="0.01" required></label>
-        <button class="btn sec" type="submit">Salvar mês</button></form>
-      ${rel.vendas.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th><th>Comissão</th></tr></thead><tbody>${rel.vendas.map((v) => `<tr><td>${mesLoja(v.mes)}</td><td>${v.pedidos}</td><td>${brl(v.valor_centavos)}</td><td>${brl(comissaoDe([v]))} (${Number(v.comissao_pct || 0).toLocaleString('pt-BR')}%)</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+      ${vigente ? `<p>Você pode mostrar até <b>${limite} produtos</b> na vitrine${limDest ? ` e colocar <b>${limDest}</b> em destaque (aparecem primeiro)` : ''}${l.plano_ate ? ` · válido até ${diaBR(l.plano_ate)}` : ''}.</p>` : '<p>Os seus produtos não aparecem na vitrine. Fale com a plataforma para ativar ou renovar o pacote.</p>'}
+      ${l.cupom ? `<p>Cupom da plataforma: <b>${esc(l.cupom)}</b>. Ele aparece embaixo dos seus produtos. Pedidos pagos com ele, ou que vieram de um clique na vitrine, são reconhecidos sozinhos.</p>` : ''}</div>
+    <div class="caixa" id="integracoes-loja"><h2>Sua loja online</h2><p class="vazio">Carregando…</p></div>
+    <div class="caixa" id="escolha-box"><div class="linha"><h2>Escolha os produtos da vitrine</h2><span class="chip" id="esc-cont"></span></div>
+      ${!conectadas.size ? '<p>Conecte a sua loja online acima. Os produtos dela aparecem aqui sozinhos, e você só escolhe quais vão para a vitrine.</p>'
+        : !produtosL.length ? '<p class="vazio">Nenhum produto publicado na sua loja online ainda. Assim que publicar, ele aparece aqui.</p>'
+        : `<p>Os produtos vêm da sua loja online com nome, foto, preço e estoque. Para mudar algum dado, altere na sua loja que a vitrine atualiza sozinha. Aqui você só marca quais aparecem${limDest ? ' e quais ficam em destaque' : ''}.</p>
+      <div class="campos-form busca"><label>Buscar<input type="search" id="esc-busca" placeholder="Nome do produto"></label>
+        <label>Mostrar<select id="esc-filtro"><option value="">Todos</option><option value="sim">Na vitrine</option><option value="nao">Fora da vitrine</option></select></label></div>
+      <div class="tabela-box"><table class="cartoes-celular"><thead><tr><th></th><th>Produto</th><th>Preço</th><th>Na vitrine</th>${limDest ? '<th>Destaque</th>' : ''}<th></th></tr></thead><tbody id="esc-lista"></tbody></table></div>`}</div>
+    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>`;
 
-  const formProduto = (p = {}) => {
-    $('#prod-form-box').innerHTML = `<form id="prod-form" class="caixa campos-form"><h3>${p.id ? 'Editar produto' : 'Novo produto'}</h3>
-      <label>Nome<input id="pf-nome" required maxlength="160" value="${esc(p.nome || '')}"></label>
-      <label>Link do produto na sua loja<input type="url" id="pf-link" required placeholder="https://..." value="${esc(p.link || '')}"></label>
-      <label>Preço (R$)<input type="number" id="pf-preco" min="0" step="0.01" value="${p.preco_centavos != null ? (p.preco_centavos / 100).toFixed(2) : ''}"></label>
-      <label>Preço promocional (R$, opcional)<input type="number" id="pf-promo" min="0" step="0.01" value="${p.preco_promo_centavos != null ? (p.preco_promo_centavos / 100).toFixed(2) : ''}"></label>
-      <label>Categoria<input id="pf-cat" maxlength="60" value="${esc(p.categoria || '')}" placeholder="Ex.: Réplicas, Proteção, BBs"></label>
-      <label>Foto do produto<input type="file" id="pf-foto" accept="image/*"></label>
-      <label>Descrição (opcional)<textarea id="pf-desc" maxlength="2000">${esc(p.descricao || '')}</textarea></label>
-      <label class="inline"><input type="checkbox" id="pf-disp"${p.disponivel === false ? '' : ' checked'}> Disponível para compra</label>
-      <div class="acoes"><button class="btn" type="submit">Salvar produto</button><button class="btn sec" type="button" id="pf-cancelar">Cancelar</button></div></form>`;
-    $('#pf-cancelar').addEventListener('click', () => { $('#prod-form-box').innerHTML = ''; });
-    $('#prod-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const reais = (v) => (v === '' ? null : Math.round(Number(v) * 100));
+  const desenhar = () => {
+    const corpo = $('#esc-lista'); if (!corpo) return;
+    const { na, dest } = contar();
+    $('#esc-cont').textContent = `${na} de ${limite} na vitrine${limDest ? ` · ${dest} de ${limDest} em destaque` : ''}`;
+    $('#esc-cont').className = 'chip' + (na >= limite ? ' alerta' : ' ok');
+    const t = $('#esc-busca').value.trim().toLowerCase(), f = $('#esc-filtro').value;
+    const ver = produtosL.filter((p) => (!t || p.nome.toLowerCase().includes(t)) && (!f || (f === 'sim') === !!p.ativo));
+    corpo.innerHTML = ver.map((p) => {
+      const conectado = conectadas.has(p.origem), cheio = !p.ativo && na >= limite;
+      return `<tr><td>${p.imagem_url ? `<img class="mini-foto" src="${esc(p.imagem_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</td>
+        <td data-rot="Produto">${esc(p.nome)}<br><small class="vazio">${ROT_PLAT[p.origem] || p.origem}${p.disponivel ? '' : ' · sem estoque'}${conectado ? '' : ' · loja desconectada'}</small></td>
+        <td data-rot="Preço">${precoProduto(p)}</td>
+        <td data-rot="Na vitrine"><label class="inline"><input type="checkbox" data-ativo="${p.id}"${p.ativo ? ' checked' : ''}${(cheio || !conectado || !vigente) && !p.ativo ? ' disabled' : ''}> ${p.ativo ? 'Sim' : cheio ? 'Limite atingido' : 'Não'}</label></td>
+        ${limDest ? `<td data-rot="Destaque"><label class="inline"><input type="checkbox" data-dest="${p.id}"${p.destaque ? ' checked' : ''}${p.ativo && (p.destaque || dest < limDest) ? '' : ' disabled'}> ${p.destaque ? 'Sim' : 'Não'}</label></td>` : ''}
+        <td><a class="btn sec mini" href="${esc(p.link)}" target="_blank" rel="noopener">Ver na loja</a></td></tr>`;
+    }).join('') || '<tr><td colspan="6" class="vazio">Nenhum produto com esse filtro.</td></tr>';
+    $$('[data-ativo]', corpo).forEach((c) => c.addEventListener('change', async () => {
+      const p = produtosL.find((x) => x.id === c.dataset.ativo); c.disabled = true;
       try {
-        const link = $('#pf-link').value.trim();
-        if (!/^https:\/\//.test(link)) throw new Error('O link precisa começar com https://');
-        let imagem_path = p.imagem_path || null;
-        const arq = $('#pf-foto').files[0];
-        if (arq) {
-          const blob = await prepararImagem(arq, 1200, 'image/jpeg');
-          const caminho = `lojas/${l.id}/${crypto.randomUUID()}.jpg`;
-          const { error } = await sb.storage.from('midia').upload(caminho, blob, { contentType: 'image/jpeg' });
-          if (error) throw error;
-          if (imagem_path) sb.storage.from('midia').remove([imagem_path]).catch(() => {});
-          imagem_path = caminho;
-        }
-        const dados = { nome: $('#pf-nome').value.trim(), link, preco_centavos: reais($('#pf-preco').value), preco_promo_centavos: reais($('#pf-promo').value),
-          categoria: $('#pf-cat').value.trim() || null, descricao: $('#pf-desc').value.trim() || null, disponivel: $('#pf-disp').checked, imagem_path };
-        if (dados.preco_promo_centavos != null && dados.preco_centavos != null && dados.preco_promo_centavos >= dados.preco_centavos) throw new Error('O preço promocional precisa ser menor que o preço normal.');
-        if (p.id) await q(sb.from('produtos').update(dados).eq('id', p.id));
-        else await q(sb.from('produtos').insert({ ...dados, parceiro_id: l.id, origem: 'manual' }));
-        aviso('Produto salvo.'); minhaLoja(l.id);
+        const mud = c.checked ? { ativo: true } : { ativo: false, destaque: false };
+        await q(sb.from('produtos').update(mud).eq('id', p.id)); Object.assign(p, mud);
       } catch (err) { falha(err); }
-    });
-    $('#pf-nome').focus();
+      desenhar();
+    }));
+    $$('[data-dest]', corpo).forEach((c) => c.addEventListener('change', async () => {
+      const p = produtosL.find((x) => x.id === c.dataset.dest); c.disabled = true;
+      try { await q(sb.from('produtos').update({ destaque: c.checked }).eq('id', p.id)); p.destaque = c.checked; } catch (err) { falha(err); }
+      desenhar();
+    }));
   };
-  $('#prod-novo').addEventListener('click', () => formProduto());
-  $$('[data-editar]').forEach((b) => b.addEventListener('click', () => formProduto(produtosL.find((p) => p.id === b.dataset.editar))));
-  $$('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar exclusão'; return; }
-    const p = produtosL.find((x) => x.id === b.dataset.apagar);
-    try { await q(sb.from('produtos').delete().eq('id', p.id)); if (p.imagem_path) sb.storage.from('midia').remove([p.imagem_path]).catch(() => {}); aviso('Produto excluído.'); minhaLoja(l.id); } catch (err) { falha(err); }
-  }));
-  $$('[data-ativo]').forEach((c) => c.addEventListener('change', async () => {
-    const p = produtosL.find((x) => x.id === c.dataset.ativo);
-    try { await q(sb.from('produtos').update({ ativo: c.checked, ...(p.origem === 'catalogo' ? { oculto: !c.checked } : {}) }).eq('id', p.id)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
-  }));
-  $$('[data-dest]').forEach((c) => c.addEventListener('change', async () => {
-    try { await q(sb.from('produtos').update({ destaque: c.checked }).eq('id', c.dataset.dest)); minhaLoja(l.id); } catch (err) { c.checked = !c.checked; falha(err); }
-  }));
+  if ($('#esc-lista')) {
+    let espera; $('#esc-busca').addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(desenhar, 200); });
+    $('#esc-filtro').addEventListener('change', desenhar);
+    desenhar();
+  } else if (vigente) { $('#esc-cont').textContent = `0 de ${limite} na vitrine`; }
   blocoIntegracoes(l.id).catch(() => {});
-  $('#cat-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try { await q(sb.rpc('loja_definir_catalogo', { p_parceiro: l.id, p_url: $('#cat-url').value })); aviso('Endereço do catálogo salvo.'); minhaLoja(l.id); } catch (err) { falha(err); }
-  });
-  $('#cat-agora')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget; b.disabled = true; $('#cat-status').textContent = 'Buscando o catálogo…';
-    try {
-      await q(sb.rpc('catalogo_atualizar', { p_parceiro: l.id }));
-      let r = 'aguardando';
-      for (let i = 0; i < 20 && r === 'aguardando'; i++) { await new Promise((ok) => setTimeout(ok, 2500)); r = await q(sb.rpc('catalogo_resultado', { p_parceiro: l.id })); }
-      aviso(r === 'aguardando' ? 'O catálogo está demorando. O resultado aparece aqui em alguns minutos.' : r); minhaLoja(l.id);
-    } catch (err) { b.disabled = false; falha(err); }
-  });
-  $('#cupom-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const mes = $('#cp-mes').value + '-01';
-      await q(sb.from('loja_vendas_cupom').upsert({ parceiro_id: l.id, mes, pedidos: parseInt($('#cp-pedidos').value, 10), valor_centavos: Math.round(Number($('#cp-valor').value) * 100) }, { onConflict: 'parceiro_id,mes' }));
-      aviso('Vendas do mês salvas.'); minhaLoja(l.id);
-    } catch (err) { falha(err); }
-  });
 }
 
 /* ---------------- Admin Master: vitrine e pacotes ---------------- */
 
 async function vitrineAdmin() {
   if (!ehAdmin()) return negado('Só o Admin Master gerencia a vitrine.');
-  const [planos, lojasA, vinc, prods, mets, vendas, rastreadas, integs] = await Promise.all([
+  const [planos, lojasA, vinc, prods, mets, rastreadas, integs] = await Promise.all([
     q(sb.from('loja_planos').select('*').order('ordem')),
-    q(sb.from('parceiros').select('id, nome, ativo, plano, plano_ate, cupom, catalogo_url, catalogo_status').eq('tipo', 'loja').order('nome')),
+    q(sb.from('parceiros').select('id, nome, ativo, plano, plano_ate, cupom').eq('tipo', 'loja').order('nome')),
     q(sb.from('parceiro_usuarios').select('parceiro_id, user_id, user:profiles!parceiro_usuarios_user_id_fkey(nome, email)')),
     q(sb.from('produtos').select('id, parceiro_id, ativo')),
     q(sb.from('produto_metricas').select('produto_id, vistas, cliques').gte('dia', new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10))),
-    q(sb.from('loja_vendas_cupom').select('parceiro_id, valor_centavos, pedidos, comissao_pct')),
     q(sb.from('vendas_rastreadas_mes').select('*')).catch(() => []),
     q(sb.from('lojas_integracoes').select('parceiro_id, plataforma, status')).catch(() => []),
   ]);
@@ -225,20 +184,17 @@ async function vitrineAdmin() {
     <p class="vazio">Cada loja paga a mensalidade do pacote mais a % sobre as vendas que vieram da plataforma (cupom). Cada mês guarda a % do pacote daquele mês. O valor é a referência comercial. A cobrança de cada loja continua em Financeiro → Receita da plataforma, no contrato da loja.</p></div>
     <div class="caixa"><h2>Lojas</h2>${lojasA.length ? lojasA.map((l) => {
       const us = vinc.filter((v) => v.parceiro_id === l.id), ativosL = prods.filter((p) => p.parceiro_id === l.id && p.ativo).length;
-      const vd = vendas.filter((v) => v.parceiro_id === l.id);
+      const vd = rastreadas.filter((m) => m.parceiro_id === l.id), conect = integs.filter((i) => i.parceiro_id === l.id && i.status === 'ativa');
       return `<details class="loja-admin"><summary><b>${esc(l.nome)}</b> · ${l.plano ? esc(planos.find((p) => p.codigo === l.plano)?.nome || l.plano) : 'sem pacote'} · ${ativosL} na vitrine · ${soma(l.id, 'cliques')} cliques em 30 dias${l.ativo ? '' : ' · <span class="chip cinza">inativa</span>'}</summary>
         <form class="campos-form" data-loja="${l.id}">
           <label>Pacote<select name="plano"><option value="">Sem pacote (fora da vitrine)</option>${planos.map((p) => `<option value="${p.codigo}"${p.codigo === l.plano ? ' selected' : ''}>${esc(p.nome)} · ${p.limite_produtos} produtos${p.destaques ? ' + ' + p.destaques + ' destaques' : ''}</option>`).join('')}</select></label>
           <label>Válido até (opcional)<input type="date" name="plano_ate" value="${l.plano_ate || ''}"></label>
           <label>Cupom da plataforma<input name="cupom" maxlength="30" value="${esc(l.cupom || '')}" placeholder="Ex.: BASE10" autocapitalize="characters"></label>
           <button class="btn sec" type="submit">Salvar</button></form>
-        <p class="vazio">Catálogo: ${l.catalogo_url ? esc(l.catalogo_status || 'endereço cadastrado') : 'não cadastrado'}.</p>
         <div class="stats"><div class="stat"><b>${soma(l.id, 'vistas')}</b><span>Vistas (30 dias)</span></div><div class="stat"><b>${soma(l.id, 'cliques')}</b><span>Cliques (30 dias)</span></div>
-          <div class="stat"><b>${brl(vd.reduce((s, v) => s + v.valor_centavos, 0))}</b><span>Vendas com cupom (informadas)</span></div>
-          <div class="stat"><b>${brl(comissaoDe(vd))}</b><span>Comissão sobre as vendas</span></div>
-          <div class="stat"><b>${brl(rastreadas.filter((m) => m.parceiro_id === l.id).reduce((a, m) => a + Number(m.valor_centavos), 0))}</b><span>Vendas rastreadas automaticamente</span></div>
-          <div class="stat"><b>${brl(rastreadas.filter((m) => m.parceiro_id === l.id).reduce((a, m) => a + Number(m.comissao_centavos), 0))}</b><span>Comissão das vendas rastreadas</span></div></div>
-        <p class="vazio">Integração: ${integs.filter((i) => i.parceiro_id === l.id).map((i) => `${esc(i.plataforma)} (${esc(i.status)})`).join(', ') || 'nenhuma conectada'}.</p>
+          <div class="stat"><b>${brl(vd.reduce((a, m) => a + Number(m.valor_centavos), 0))}</b><span>Vendas vindas da plataforma</span></div>
+          <div class="stat"><b>${brl(vd.reduce((a, m) => a + Number(m.comissao_centavos), 0))}</b><span>Comissão das vendas</span></div></div>
+        <p>${conect.length ? `Loja online: <b>${conect.map((i) => ROT_PLAT[i.plataforma] || i.plataforma).join(', ')}</b> conectada.` : '<span class="chip alerta">Sem loja online conectada</span> A loja não aparece na vitrine até conectar a loja online em "Minha loja".'}</p>
         <h3>Logins da loja</h3>${us.length ? `<ul class="lista-guia">${us.map((u) => `<li>${esc(u.user?.nome || '')} · ${esc(u.user?.email || '')} <button class="btn sec mini" type="button" data-desvincular="${l.id}|${u.user_id}">Remover acesso</button></li>`).join('')}</ul>` : '<p class="vazio">Nenhum login ligado a esta loja.</p>'}
         <form class="campos-form" data-vincular="${l.id}"><label>E-mail de uma conta já cadastrada no site<input type="email" name="email" required></label><button class="btn sec" type="submit">Dar acesso à loja</button></form>
       </details>`;
@@ -274,7 +230,8 @@ async function vitrineAdmin() {
 
 /* ---------------- Em breve: a vitrine fica desligada no site até ser liberada ---------------- */
 
-const VITRINE_LIGADA = false;
+// Ligada no ambiente de teste; no site oficial continua "Em breve" até o lançamento.
+const VITRINE_LIGADA = /(^|\.)teste\./.test(location.hostname) || location.hostname === 'localhost';
 async function lojasEmBreve() {
   app.innerHTML = `${capaPagina('lojas', 'Lojas', 'Vitrine de lojas', 'Os produtos das lojas de airsoft num só lugar, com o nome da loja embaixo de cada um.')}
     <div class="caixa em-breve"><span class="chip alerta">EM BREVE</span>
@@ -286,7 +243,7 @@ async function lojasEmBreve() {
         <li><b>Busca e filtros</b> por categoria e por loja, e os destaques da semana.</li>
       </ul>
       <h3>Tem uma loja de airsoft?</h3>
-      <p>As lojas vão poder colocar os produtos na vitrine em pacotes (Básico, Premium, Pro e Master), cadastrando à mão ou ligando o catálogo da própria loja. ${ORG.contato ? 'Para entrar na lista de espera, fale com ' + esc(ORG.contato) + '.' : 'O contato para as lojas será divulgado aqui no lançamento.'}</p>
+      <p>As lojas vão poder colocar os produtos na vitrine em pacotes (Básico, Premium, Pro e Master), conectando a própria loja online (Nuvemshop, Shopify e outras): os produtos entram sozinhos e a loja escolhe quais mostrar. Só participam lojas com loja online. ${ORG.contato ? 'Para entrar na lista de espera, fale com ' + esc(ORG.contato) + '.' : 'O contato para as lojas será divulgado aqui no lançamento.'}</p>
       <div class="acoes"><a class="btn sec" href="#/eventos">Ver próximos eventos</a><a class="btn sec" href="#/guia">Guia do iniciante</a></div></div>`;
 }
 

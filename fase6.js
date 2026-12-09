@@ -23,29 +23,11 @@ async function faixaParceiros(local, temporadaId = null, seletor = null) {
 }
 
 async function lojas() {
-  const lista = await q(sb.rpc('parceiros_ativos', { p_tipo: 'loja', p_temporada: null }));
-  const ufs = [...new Set(lista.map((l) => l.uf).filter(Boolean))].sort(), cats = [...new Set(lista.map((l) => l.categoria).filter(Boolean))].sort();
-  app.innerHTML = `${capaPagina('lojas', 'Parceiros', 'Lojas parceiras', 'Lojas e marcas de airsoft que apoiam o Airsoft Base Brasil. Este é um espaço de divulgação: a compra é feita direto no site de cada loja.')}
-    ${lista.length > 3 ? `<div class="caixa"><div class="campos-form"><label>Estado<select id="lj-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label><label>Categoria<select id="lj-cat"><option value="">Todas</option>${opcoes(cats)}</select></label></div></div>` : ''}
-    <div id="vitrine"></div>
-    <div><p class="rotulo">// Parceiros</p><h2>Lojas parceiras</h2></div>
-    <div id="lj-lista" class="grade lojas"></div>
-    <div class="caixa"><h2>Quer divulgar sua loja aqui?</h2><p>O espaço de divulgação é contratado com a plataforma.${ORG.contato ? ' Fale com ' + esc(ORG.contato) + '.' : ' O contato comercial será publicado aqui em breve.'}</p></div>`;
-  const desenhar = () => {
-    const uf = $('#lj-uf')?.value, cat = $('#lj-cat')?.value;
-    const ver = lista.filter((l) => (!uf || l.uf === uf) && (!cat || l.categoria === cat));
-    $('#lj-lista').innerHTML = ver.map((l) => `<article class="cartao loja">${l.banner_path ? `<img class="capa" src="${esc(urlMidia(l.banner_path))}" alt="" loading="lazy">` : ''}
-      <div class="loja-topo">${l.logo_path ? `<img class="logo-loja" src="${esc(urlMidia(l.logo_path))}" alt="Logo de ${esc(l.nome)}" loading="lazy">` : ''}<div><h3>${esc(l.nome)}</h3>
-        <div class="meta">${l.categoria ? `<span>${esc(l.categoria)}</span>` : ''}${l.cidade || l.uf ? `<span>${esc(localTxt(l.cidade, l.uf))}</span>` : ''}</div></div></div>
-      ${l.descricao ? `<p>${esc(l.descricao)}</p>` : ''}
-      <a class="btn" href="${esc(l.site_url)}" target="_blank" rel="sponsored noopener" data-parceiro="${l.id}">Acessar site</a><span class="vazio">${esc(hostDe(l.site_url))} · parceiro divulgado</span></article>`).join('')
-      || '<p class="vazio">Nenhuma loja parceira cadastrada ainda.</p>';
-    ligarCliquesParceiros($('#lj-lista'), 'lojas');
-  };
-  desenhar();
-  $('#lj-uf')?.addEventListener('change', desenhar); $('#lj-cat')?.addEventListener('change', desenhar);
-  medirParceiros(lista.map((l) => l.id), 'lojas');
-  vitrineProdutos('#vitrine').catch(() => {});
+  // Vitrine: produtos de várias lojas, na ordem justa do pacote (vitrine_produtos), com filtros em cima.
+  app.innerHTML = `${capaPagina('lojas', 'Lojas', 'Lojas de airsoft', 'Produtos de várias lojas num só lugar. Você escolhe aqui e compra direto no site da loja.')}
+    <div id="vitrine"><p class="vazio">Carregando produtos…</p></div>
+    <div class="caixa"><h2>Tem uma loja online de airsoft?</h2><p>Conecte a sua loja (Nuvemshop, Shopify e outras) e escolha quais produtos aparecem aqui. Os preços e o estoque se atualizam sozinhos.${ORG.contato ? ' Fale com ' + esc(ORG.contato) + '.' : ''}</p></div>`;
+  await vitrineProdutos('#vitrine').catch(() => { $('#vitrine').innerHTML = '<p class="vazio">Não foi possível carregar os produtos agora.</p>'; });
 }
 
 /* ---------------- Fidelidade ---------------- */

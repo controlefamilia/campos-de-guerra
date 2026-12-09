@@ -109,7 +109,7 @@ async function registrarVenda(integ: { parceiro_id: string; plataforma: string }
 /* ---------- Produtos ---------- */
 async function recontar(integ: { id: string; parceiro_id: string; plataforma: string }) {
   const { count } = await adm.from("produtos").select("id", { count: "exact", head: true })
-    .eq("parceiro_id", integ.parceiro_id).eq("origem", integ.plataforma).eq("ativo", true);
+    .eq("parceiro_id", integ.parceiro_id).eq("origem", integ.plataforma).eq("oculto", false);
   await adm.from("lojas_integracoes").update({ produtos_importados: count ?? 0, ultima_sinc: new Date().toISOString() }).eq("id", integ.id);
 }
 async function gravarProdutos(parceiro: string, origem: string, itens: Record<string, unknown>[], completo: boolean) {
@@ -117,17 +117,17 @@ async function gravarProdutos(parceiro: string, origem: string, itens: Record<st
   for (const it of itens) {
     vistos.push(String(it.externo_id));
     const { data: atual } = await adm.from("produtos").select("id, oculto").eq("parceiro_id", parceiro).eq("origem", origem).eq("externo_id", it.externo_id).maybeSingle();
-    if (atual) await adm.from("produtos").update({ ...it, updated_at: new Date().toISOString() }).eq("id", atual.id);
+    if (atual) await adm.from("produtos").update({ ...it, oculto: false, updated_at: new Date().toISOString() }).eq("id", atual.id);
     else {
-      const { error } = await adm.from("produtos").insert({ ...it, parceiro_id: parceiro, origem, ativo: true });
-      if (error && !/limite|plano|pacote/i.test(error.message)) console.error("produto", error.message);
-      if (error) await adm.from("produtos").insert({ ...it, parceiro_id: parceiro, origem, ativo: false }); // acima do limite do pacote: entra fora da vitrine
+      // Entra fora da vitrine: o lojista escolhe na página Minha loja quais aparecem, até o limite do pacote
+      const { error } = await adm.from("produtos").insert({ ...it, parceiro_id: parceiro, origem, ativo: false, oculto: false });
+      if (error) console.error("produto", error.message);
     }
   }
   if (completo) {
     const { data: todos } = await adm.from("produtos").select("id, externo_id").eq("parceiro_id", parceiro).eq("origem", origem);
     const sumiram = (todos ?? []).filter((x) => !vistos.includes(String(x.externo_id))).map((x) => x.id);
-    if (sumiram.length) await adm.from("produtos").update({ disponivel: false, ativo: false }).in("id", sumiram);
+    if (sumiram.length) await adm.from("produtos").update({ disponivel: false, ativo: false, oculto: true }).in("id", sumiram); // saiu da loja online
   }
   return vistos.length;
 }
@@ -211,7 +211,7 @@ async function nsWebhook(req: Request) {
     return json({ ok: true, r });
   }
   if (ev.event === "product/deleted") {
-    await adm.from("produtos").update({ ativo: false, disponivel: false }).eq("parceiro_id", integ.parceiro_id).eq("origem", "nuvemshop").eq("externo_id", String(ev.id));
+    await adm.from("produtos").update({ ativo: false, disponivel: false, oculto: true }).eq("parceiro_id", integ.parceiro_id).eq("origem", "nuvemshop").eq("externo_id", String(ev.id));
   } else {
     const p = await (await nsApi(integ.loja_externa, token, `/products/${ev.id}`)).json();
     const x = nsProduto(p); if (x) await gravarProdutos(integ.parceiro_id, "nuvemshop", [x], false);
@@ -298,7 +298,7 @@ async function shWebhook(req: Request) {
     return json({ ok: true, r });
   }
   if (topico === "products/delete") {
-    await adm.from("produtos").update({ ativo: false, disponivel: false }).eq("parceiro_id", integ.parceiro_id).eq("origem", "shopify").eq("externo_id", String(o.id));
+    await adm.from("produtos").update({ ativo: false, disponivel: false, oculto: true }).eq("parceiro_id", integ.parceiro_id).eq("origem", "shopify").eq("externo_id", String(o.id));
   } else {
     const dominio = (integ.loja_url ?? `https://${loja}`).replace(/^https?:\/\//, "");
     await gravarProdutos(integ.parceiro_id, "shopify", [shProduto(o, dominio)], false);
