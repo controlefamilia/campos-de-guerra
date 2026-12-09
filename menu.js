@@ -48,7 +48,7 @@ function menusLaterais() {
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
   if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
     { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
-    { ic: 'comunidade', rot: 'Suporte', href: '#/painel/chamados' },
+    { ic: 'comunidade', rot: 'Solicitar suporte', href: '#/painel/chamados' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
   if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
