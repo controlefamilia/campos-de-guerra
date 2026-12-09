@@ -64,10 +64,11 @@ function menusLaterais() {
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
     { ic: 'usuarios', rot: 'Menores de idade', href: '#/painel/menores' },
-    { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
+    { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro das lojas', href: '#/painel/lojas-financeiro' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
     { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },
-    { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }, { rot: 'Vitrine de lojas', href: '#/painel/vitrine' }] },
+    { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
+    { ic: 'comercial', rot: 'Lojas', sub: [{ rot: 'Vitrine, pacotes e lojas', href: '#/painel/vitrine' }, { rot: 'Financeiro das lojas', href: '#/painel/lojas-financeiro' }] },
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });

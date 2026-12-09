@@ -120,7 +120,8 @@ async function minhaLoja(idEscolhido) {
       <div class="campos-form busca"><label>Buscar<input type="search" id="esc-busca" placeholder="Nome do produto"></label>
         <label>Mostrar<select id="esc-filtro"><option value="">Todos</option><option value="sim">Na vitrine</option><option value="nao">Fora da vitrine</option></select></label></div>
       <div class="tabela-box"><table class="cartoes-celular"><thead><tr><th></th><th>Produto</th><th>Preço</th><th>Na vitrine</th>${limDest ? '<th>Destaque</th>' : ''}<th></th></tr></thead><tbody id="esc-lista"></tbody></table></div>`}</div>
-    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>`;
+    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>
+    <div class="caixa" id="cobrancas-loja"><h2>Suas cobranças</h2><p class="vazio">Carregando…</p></div>`;
 
   const desenhar = () => {
     const corpo = $('#esc-lista'); if (!corpo) return;
@@ -158,6 +159,7 @@ async function minhaLoja(idEscolhido) {
     desenhar();
   } else if (vigente) { $('#esc-cont').textContent = `0 de ${limite} na vitrine`; }
   blocoIntegracoes(l.id).catch(() => {});
+  blocoCobrancasLoja(l.id).catch(() => {});
 }
 
 /* ---------------- Admin Master: vitrine e pacotes ---------------- */
@@ -297,4 +299,70 @@ async function blocoIntegracoes(parceiroId) {
     if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desligar'; return; }
     try { await q(sb.rpc('desligar_integracao', { p_parceiro: parceiroId, p_plataforma: b.dataset.desligar })); aviso('Integração desligada.'); rotear(); } catch (e) { falha(e); }
   }));
+}
+
+/* ---------------- Admin Master: financeiro das lojas (pacote + comissão) ---------------- */
+const FORMAS_PG = { pix: 'Pix', transferencia: 'Transferência', boleto: 'Boleto', cartao: 'Cartão', dinheiro: 'Dinheiro', outro: 'Outro' };
+const situacaoFatura = (f, hoje) => (f.cancelada ? '<span class="chip cinza">Cancelada</span>' : f.pago_em ? `<span class="chip ok">Recebida em ${diaBR(f.pago_em)}</span>`
+  : f.vencimento < hoje ? '<span class="chip vermelho">Em atraso</span>' : '<span class="chip alerta">A receber</span>');
+
+async function lojasFinanceiro() {
+  if (!ehAdmin()) return negado('Só o Admin Master vê o financeiro das lojas.');
+  const hoje = hojeISO(), mesAtual = hoje.slice(0, 7);
+  const mesSel = sessionStorage.getItem('lf-mes') || mesAtual;
+  const [faturas, lojasA, planos] = await Promise.all([
+    q(sb.from('loja_faturas').select('*').order('mes', { ascending: false }).limit(1000)),
+    q(sb.from('parceiros').select('id, nome, plano, ativo').eq('tipo', 'loja').order('nome')),
+    q(sb.from('loja_planos').select('codigo, nome')),
+  ]);
+  const nomeLoja = (id) => lojasA.find((l) => l.id === id)?.nome || '—', nomePlano = (c) => planos.find((p) => p.codigo === c)?.nome || 'Sem pacote';
+  const doMes = faturas.filter((f) => f.mes.slice(0, 7) === mesSel && !f.cancelada);
+  const soma = (l, k) => l.reduce((s, f) => s + Number(f[k]), 0);
+  const abertas = faturas.filter((f) => !f.pago_em && !f.cancelada);
+  const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Financeiro das lojas</h1>
+    <p class="sub">Cada loja paga por mês a mensalidade do pacote mais a comissão sobre as vendas que vieram da plataforma (reconhecidas sozinhas pela integração). Gere o mês, confira e marque o recebimento.</p>
+    <div class="caixa busca"><div class="campos-form"><label>Mês<input type="month" id="lf-mes" value="${mesSel}"></label></div>
+      <div class="acoes"><button class="btn" type="button" id="lf-gerar">Gerar / atualizar cobranças de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</button></div>
+      <p class="vazio">Cobrança já recebida não muda. As outras são recalculadas com o pacote e as vendas atuais.</p></div>
+    <div class="stats">${stat(brl(soma(doMes, 'mensalidade_centavos')), 'Mensalidades do mês')}${stat(brl(soma(doMes, 'vendas_centavos')), 'Vendas vindas da plataforma')}
+      ${stat(brl(soma(doMes, 'comissao_centavos')), 'Comissão do mês')}${stat(brl(soma(doMes, 'total_centavos')), 'Total do mês')}
+      ${stat(brl(soma(doMes.filter((f) => f.pago_em), 'total_centavos')), 'Recebido do mês')}${stat(brl(soma(abertas, 'total_centavos')), `A receber (todos os meses)${abertas.filter((f) => f.vencimento < hoje).length ? ` · ${abertas.filter((f) => f.vencimento < hoje).length} em atraso` : ''}`)}</div>
+    <div class="caixa"><h2>Cobranças de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</h2>
+      ${doMes.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Loja</th><th>Pacote</th><th>Mensalidade</th><th>Vendas</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${doMes.map((f) => `<tr><td data-rot="Loja"><b>${esc(nomeLoja(f.parceiro_id))}</b></td><td data-rot="Pacote">${esc(nomePlano(f.plano))}</td><td data-rot="Mensalidade">${brl(f.mensalidade_centavos)}</td>
+          <td data-rot="Vendas">${brl(f.vendas_centavos)}<br><small class="vazio">${f.pedidos} ${f.pedidos === 1 ? 'pedido' : 'pedidos'}</small></td><td data-rot="Comissão">${brl(f.comissao_centavos)}</td><td data-rot="Total"><b>${brl(f.total_centavos)}</b></td>
+          <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td>
+          <td>${f.pago_em ? `<button class="btn sec mini" type="button" data-lf-desfazer="${f.id}">Desfazer</button>` : `<select class="mini" data-lf-forma="${f.id}">${Object.entries(FORMAS_PG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button class="btn mini" type="button" data-lf-receber="${f.id}">Recebido</button> <button class="btn sec mini" type="button" data-lf-cancelar="${f.id}">Cancelar</button>`}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="vazio">Nenhuma cobrança neste mês. Clique em "Gerar / atualizar cobranças".</p>'}</div>
+    <div class="caixa"><h2>Em aberto de outros meses</h2>
+      ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Loja</th><th>Total</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
+        ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).map((f) => `<tr><td>${f.mes.slice(5, 7)}/${f.mes.slice(0, 4)}</td><td>${esc(nomeLoja(f.parceiro_id))}</td><td>${brl(f.total_centavos)}</td><td>${diaBR(f.vencimento)}</td><td>${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nada em aberto.</p>'}</div>`;
+  $('#lf-mes').addEventListener('change', () => { sessionStorage.setItem('lf-mes', $('#lf-mes').value || mesAtual); lojasFinanceiro(); });
+  $('#lf-gerar').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { const n = await q(sb.rpc('lojas_gerar_faturas', { p_mes: mesSel + '-01' })); aviso(`${n} ${n === 1 ? 'cobrança gerada ou atualizada' : 'cobranças geradas ou atualizadas'}.`); lojasFinanceiro(); } catch (err) { e.currentTarget.disabled = false; falha(err); }
+  });
+  $$('[data-lf-receber]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.from('loja_faturas').update({ pago_em: new Date().toISOString(), forma: $(`[data-lf-forma="${b.dataset.lfReceber}"]`).value }).eq('id', b.dataset.lfReceber)); aviso('Marcado como recebido.'); lojasFinanceiro(); } catch (err) { falha(err); }
+  }));
+  $$('[data-lf-desfazer]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desfazer'; return; }
+    try { await q(sb.from('loja_faturas').update({ pago_em: null, forma: null }).eq('id', b.dataset.lfDesfazer)); aviso('Recebimento desfeito.'); lojasFinanceiro(); } catch (err) { falha(err); }
+  }));
+  $$('[data-lf-cancelar]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: cancelar'; return; }
+    try { await q(sb.from('loja_faturas').update({ cancelada: true }).eq('id', b.dataset.lfCancelar)); aviso('Cobrança cancelada.'); lojasFinanceiro(); } catch (err) { falha(err); }
+  }));
+}
+
+// Minha loja: cobranças da loja (só leitura)
+async function blocoCobrancasLoja(parceiroId) {
+  const box = $('#cobrancas-loja'); if (!box) return;
+  const fs = await q(sb.from('loja_faturas').select('*').eq('parceiro_id', parceiroId).eq('cancelada', false).order('mes', { ascending: false }).limit(12)).catch(() => []);
+  const hoje = hojeISO();
+  box.innerHTML = `<h2>Suas cobranças</h2>${fs.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Mês</th><th>Mensalidade</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
+    ${fs.map((f) => `<tr><td data-rot="Mês">${mesLoja(f.mes)}</td><td data-rot="Mensalidade">${brl(f.mensalidade_centavos)}</td><td data-rot="Comissão">${brl(f.comissao_centavos)}<br><small class="vazio">sobre ${brl(f.vendas_centavos)} em vendas</small></td>
+      <td data-rot="Total"><b>${brl(f.total_centavos)}</b></td><td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="vazio">Nenhuma cobrança ainda. Todo mês aparece aqui a mensalidade do pacote mais a comissão das vendas que vieram da plataforma.</p>'}`;
 }
