@@ -41,8 +41,8 @@ function menusLaterais() {
     { ic: 'evento', rot: 'Eventos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
-      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios', href: '#/beneficios' }, { rot: 'Minha unidade e convites', href: '#/unidades' }] }] : []),
-    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Unidades', href: '#/unidades' }] },
+      { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }] }] : []),
+    { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
   ] }];
   if (!user) return menus;
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
@@ -142,4 +142,14 @@ async function inicio() {
     <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Campo de Batalha também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
       <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>`;
   faixaParceiros('home').catch(() => {});
+}
+
+// Atalho do menu: abre a unidade do jogador; se ele não tem uma, mostra como entrar ou criar
+async function minhaUnidade() {
+  if (!exigirLogin()) return;
+  const [id, convites] = await Promise.all([q(sb.rpc('minha_equipe')), q(sb.rpc('meus_convites'))]);
+  if (id) return unidade(id);
+  app.innerHTML = `<h1>Minha unidade</h1><div class="caixa"><p>Você ainda não faz parte de uma unidade.</p>
+    ${convites.length ? `<p><span class="chip ok">${convites.length} ${convites.length === 1 ? 'convite pendente' : 'convites pendentes'}</span> Os convites aparecem no topo da busca de unidades.</p>` : ''}
+    <div class="acoes"><a class="btn" href="#/unidade/nova">Criar unidade</a><a class="btn sec" href="#/unidades">${convites.length ? 'Ver convites e buscar unidades' : 'Buscar unidades'}</a></div></div>`;
 }
