@@ -482,3 +482,35 @@ main > .legal, main > article { max-width: 72ch; }
 button.funcao-colab { text-align: left; cursor: pointer; font: inherit; color: inherit; transition: border-color .18s, transform .18s; }
 button.funcao-colab:hover { border-color: var(--caqui); transform: translateY(-2px); }
 button.funcao-colab.ativa { border-color: var(--caqui); box-shadow: inset 0 3px 0 var(--caqui); }
+
+/* Jogo ao vivo */
+.jg-abas { display: flex; flex-wrap: wrap; gap: 8px; }
+.jg-abas button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1px solid var(--borda-forte); border-radius: 6px; background: var(--painel-2); color: var(--texto); font: 600 13px var(--corpo); cursor: pointer; }
+.jg-abas button.ativa { border-color: var(--caqui); box-shadow: inset 0 3px 0 var(--caqui); }
+.jg-cronometro { position: relative; align-items: center; text-align: center; border-top: 3px solid var(--borda-forte); }
+.jg-cronometro > .linha { width: 100%; }
+.jg-cronometro.em_andamento { border-top-color: var(--ok); }
+.jg-cronometro.pausada { border-top-color: var(--alerta); }
+.jg-tempo { font: 400 clamp(72px, 19vw, 150px)/1 var(--titulo); letter-spacing: .04em; color: #F4F1E8; font-variant-numeric: tabular-nums; }
+.jg-cronometro.em_andamento .jg-tempo { color: var(--caqui-claro); text-shadow: 0 0 34px rgba(181, 161, 129, .28); }
+.jg-cronometro.pausada .jg-tempo { animation: cb-pulso 1.400s ease-in-out infinite; }
+.jg-tempo.estourado { color: var(--perigo); }
+.jg-controles { justify-content: center; width: 100%; }
+.jg-controles .btn { min-height: 54px; flex: 1 1 160px; }
+.btn.jg-iniciar { min-height: 64px; font-size: 16px; }
+.btn.sec.perigo { border-color: var(--perigo); color: var(--perigo); }
+.jg-placar { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.jg-faccao { align-items: center; text-align: center; }
+.jg-faccao h3 { font-size: 26px; }
+.jg-pontos { font: 400 72px/1 var(--titulo); color: var(--caqui); font-variant-numeric: tabular-nums; }
+.jg-faccao .acoes { justify-content: center; }
+.jg-faccao .btn.mini { min-height: 44px; }
+.jg-linha-tempo { display: flex; flex-direction: column; }
+.jg-reg { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--borda); }
+.jg-reg:first-child { border-top: 0; }
+.jg-reg > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.jg-min { flex: none; min-width: 64px; padding: 4px 8px; border-radius: 4px; background: var(--verde); font: 400 18px/1.2 var(--titulo); text-align: center; color: #F4F1E8; }
+.jg-reg.ocorrencia .jg-min { background: var(--perigo); color: #1B1A14; }
+.jg-reg.ponto .jg-min { background: var(--caqui); color: #1B1A14; }
+.jg-reg.anulado > div { opacity: .5; text-decoration: line-through; }
+.jg-foto { max-width: min(100%, 320px); border-radius: 8px; border: 1px solid var(--borda-forte); display: block; }

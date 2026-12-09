@@ -1,0 +1,159 @@
+/* Fase 8: jogo ao vivo. Partidas com cronômetro, placar por facção e registros em tempo real (pontos, ocorrências com foto, notas). */
+
+const relogio = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
+const segundosDaPartida = (p) => (p.iniciada_em ? Math.max(0, Math.floor((new Date(p.encerrada_em || p.pausada_em || Date.now()) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);
+const STATUS_PARTIDA = { preparada: ['Preparada', 'cinza'], em_andamento: ['Em andamento', 'ok'], pausada: ['Pausada', 'alerta'], encerrada: ['Encerrada', 'cinza'] };
+let jogoTimer = null, jogoSinc = null;
+function pararJogo() { clearInterval(jogoTimer); clearInterval(jogoSinc); jogoTimer = jogoSinc = null; }
+window.addEventListener('hashchange', pararJogo);
+
+async function jogoAoVivo(id) {
+  if (!exigirLogin()) return;
+  pararJogo();
+  const e = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, campo:campos(id, nome)').eq('id', id).maybeSingle());
+  const perms = e?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
+  const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
+  if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste evento.');
+  const regra = (await q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle())) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  let partidas = [], atual = null, registros = [];
+
+  app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
+    <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
+    <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
+    <div id="jg-partidas"></div><div id="jg-painel"></div>`;
+
+  const carregar = async () => {
+    partidas = await q(sb.from('partidas').select('*').eq('evento_id', id).order('ordem'));
+    if (atual) atual = partidas.find((p) => p.id === atual.id) || null;
+    if (!atual) atual = partidas.find((p) => p.status === 'em_andamento' || p.status === 'pausada') || partidas[partidas.length - 1] || null;
+    registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
+  };
+  const fotoUrl = async (path) => (await sb.storage.from('jogo').createSignedUrl(path, 600)).data?.signedUrl;
+
+  const desenharLista = () => {
+    $('#jg-partidas').innerHTML = `<div class="caixa"><div class="linha"><h2>Partidas</h2><span class="vazio">${partidas.length} ${partidas.length === 1 ? 'partida' : 'partidas'}</span></div>
+      ${partidas.length ? `<div class="jg-abas" role="tablist">${partidas.map((p) => `<button type="button" role="tab" aria-selected="${atual?.id === p.id}" class="${atual?.id === p.id ? 'ativa' : ''}" data-partida="${p.id}">${esc(p.nome)} <span class="chip ${STATUS_PARTIDA[p.status][1]}">${STATUS_PARTIDA[p.status][0]}</span></button>`).join('')}</div>` : '<p class="vazio">Nenhuma partida criada. Crie a primeira para liberar o cronômetro.</p>'}
+      ${conduz ? `<details${partidas.length ? '' : ' open'}><summary>Nova partida</summary><form id="jg-nova" class="campos-form">
+        <label>Nome da partida<input id="jn-nome" required maxlength="80" value="Partida ${partidas.length + 1}"></label>
+        <label>Duração prevista (minutos)<input type="number" id="jn-dur" min="1" max="2880" required value="${regra.duracao_min}"></label>
+        <label>Facções (separe por vírgula)<input id="jn-fac" required value="${esc(regra.faccoes.join(', '))}"></label>
+        <button class="btn" type="submit">Criar partida</button></form>
+        <p class="vazio">As ações de pontuação vêm das regras de ${esc(e.modalidade)}: ${regra.acoes.map((a) => `${esc(a.rotulo)} (${a.pontos > 0 ? '+' : ''}${a.pontos})`).join(', ')}.${regra.observacao ? ' ' + esc(regra.observacao) : ''}</p></details>` : ''}</div>`;
+    $$('[data-partida]').forEach((b) => b.addEventListener('click', async () => { atual = partidas.find((p) => p.id === b.dataset.partida); await carregar(); desenhar(); }));
+    $('#jg-nova')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const faccoes = $('#jn-fac').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
+      if (faccoes.length < 1) return aviso('Informe ao menos uma facção.', true);
+      try {
+        const [nova] = await q(sb.from('partidas').insert({ evento_id: id, nome: $('#jn-nome').value.trim(), ordem: partidas.length + 1, modalidade: e.modalidade, duracao_min: +$('#jn-dur').value, faccoes, acoes: regra.acoes }).select());
+        atual = nova; await carregar(); desenhar(); aviso('Partida criada.');
+      } catch (err) { falha(err); }
+    });
+  };
+
+  const placar = () => Object.fromEntries((atual.faccoes || []).map((f) => [f, registros.filter((r) => r.tipo === 'ponto' && !r.anulado && r.faccao === f).reduce((t, r) => t + r.pontos, 0)]));
+  const ROT_TIPO = { inicio: 'Início da partida', pausa: 'Jogo pausado', retomada: 'Jogo retomado', fim: 'Fim da partida', ponto: 'Pontuação', ocorrencia: 'Ocorrência', nota: 'Anotação' };
+
+  const desenharPainel = () => {
+    const alvo = $('#jg-painel'); if (!alvo) return;
+    if (!atual) { alvo.innerHTML = ''; return; }
+    const p = atual, pl = placar(), st = STATUS_PARTIDA[p.status];
+    const botoes = !conduz ? '' : p.status === 'preparada' ? '<button class="btn grande jg-iniciar" type="button" data-ctl="iniciar">Iniciar o jogo</button>'
+      : p.status === 'em_andamento' ? '<button class="btn sec" type="button" data-ctl="pausar">Pausar</button><button class="btn sec perigo" type="button" data-ctl="encerrar">Encerrar partida</button>'
+      : p.status === 'pausada' ? '<button class="btn" type="button" data-ctl="retomar">Retomar</button><button class="btn sec perigo" type="button" data-ctl="encerrar">Encerrar partida</button>' : '';
+    alvo.innerHTML = `<div class="caixa jg-cronometro ${p.status}">
+        <div class="linha"><p class="rotulo">// ${esc(p.nome)}</p><span class="chip ${st[1]}">${st[0]}</span></div>
+        <div class="jg-tempo" id="jg-tempo" role="timer" aria-live="off">${relogio(segundosDaPartida(p))}</div>
+        <p class="vazio" id="jg-resta"></p>
+        <div class="acoes jg-controles">${botoes}</div></div>
+      <div class="jg-placar">${(p.faccoes || []).map((f) => `<div class="caixa jg-faccao"><h3>${esc(f)}</h3><b class="jg-pontos">${pl[f]}</b>
+        ${conduz && (p.status === 'em_andamento' || p.status === 'pausada') ? `<div class="acoes">${(p.acoes || []).map((a) => `<button class="btn sec mini" type="button" data-ponto="${esc(a.chave)}" data-faccao="${esc(f)}">${esc(a.rotulo)} ${a.pontos > 0 ? '+' : ''}${a.pontos}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
+      <div class="caixa"><h2>Registrar agora</h2>
+        <form id="jg-reg"><div class="campos-form">
+          <label>Tipo<select id="jr-tipo"><option value="ocorrencia">Ocorrência</option><option value="nota">Anotação do jogo</option></select></label>
+          <label id="jr-grav-l">Gravidade<select id="jr-grav"><option value="leve">Leve</option><option value="media">Média</option><option value="grave">Grave</option></select></label>
+          <label>Facção envolvida (opcional)<select id="jr-fac"><option value="">Nenhuma</option>${(p.faccoes || []).map((f) => `<option>${esc(f)}</option>`).join('')}</select></label></div>
+          <label>O que aconteceu<textarea id="jr-desc" maxlength="1000" placeholder="Ex.: jogador sem óculos na zona de jogo; objetivo B tomado às 14h10"></textarea></label>
+          <label>Foto (opcional, tirada na hora ou da galeria)<input type="file" id="jr-foto" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+          <button class="btn" type="submit">Registrar</button></form>
+        <p class="vazio">Cada registro guarda o minuto do jogo e quem registrou. As fotos ficam visíveis só para a equipe do campo.</p></div>
+      <div class="caixa"><div class="linha"><h2>Linha do tempo</h2><span class="vazio">${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}</span></div>
+        ${registros.length ? `<div class="jg-linha-tempo">${registros.map((r) => `<div class="jg-reg ${r.tipo}${r.anulado ? ' anulado' : ''}">
+          <span class="jg-min">${relogio(r.segundo)}</span>
+          <div><b>${ROT_TIPO[r.tipo]}${r.tipo === 'ponto' ? `: ${esc(r.acao_rotulo || '')} (${r.pontos > 0 ? '+' : ''}${r.pontos})` : ''}${r.faccao ? ' · ' + esc(r.faccao) : ''}</b>
+            ${r.gravidade ? ` <span class="chip ${r.gravidade === 'grave' ? 'vermelho' : r.gravidade === 'media' ? 'alerta' : 'cinza'}">${r.gravidade === 'media' ? 'média' : r.gravidade}</span>` : ''}${r.anulado ? ' <span class="chip cinza">Anulado</span>' : ''}
+            ${r.descricao ? `<p>${esc(r.descricao)}</p>` : ''}
+            ${r.foto_path ? `<button class="btn sec mini" type="button" data-foto="${esc(r.foto_path)}">Ver foto</button>` : ''}
+            <p class="vazio">${esc(r.autor?.nome || 'Equipe')} · ${dataBR(r.em)}</p></div>
+          ${!r.anulado && ['ponto', 'ocorrencia', 'nota'].includes(r.tipo) && (conduz || r.registrado_por === user.id) ? `<button class="btn sec mini" type="button" data-anular="${r.id}">Anular</button>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nada registrado ainda nesta partida.</p>'}</div>`;
+    $('#jr-tipo').addEventListener('change', () => { $('#jr-grav-l').hidden = $('#jr-tipo').value !== 'ocorrencia'; });
+    $$('[data-ctl]').forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.ctl === 'encerrar' && !b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Toque de novo para encerrar'; return; }
+      b.disabled = true;
+      try { atual = await q(sb.rpc('partida_controle', { p_partida: p.id, p_acao: b.dataset.ctl })); await carregar(); desenhar(); } catch (err) { falha(err); b.disabled = false; }
+    }));
+    $$('[data-ponto]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await q(sb.rpc('partida_registrar', { p_partida: p.id, p_tipo: 'ponto', p_faccao: b.dataset.faccao, p_acao_chave: b.dataset.ponto })); await carregar(); desenharPainel(); } catch (err) { falha(err); b.disabled = false; }
+    }));
+    $$('[data-anular]').forEach((b) => b.addEventListener('click', async () => {
+      if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return; }
+      try { await q(sb.rpc('partida_anular', { p_registro: b.dataset.anular })); await carregar(); desenharPainel(); } catch (err) { falha(err); }
+    }));
+    $$('[data-foto]').forEach((b) => b.addEventListener('click', async () => {
+      const url = await fotoUrl(b.dataset.foto);
+      if (!url) return aviso('Não foi possível abrir a foto.', true);
+      b.outerHTML = `<a href="${esc(url)}" target="_blank" rel="noopener"><img class="jg-foto" src="${esc(url)}" alt="Foto do registro"></a>`;
+    }));
+    $('#jg-reg').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const botao = $('button[type=submit]', ev.target); botao.disabled = true;
+      try {
+        let foto = null; const arq = $('#jr-foto').files[0];
+        if (arq) {
+          const blob = await prepararImagem(arq, 1600, 'image/jpeg');
+          foto = `${id}/${p.id}-${Date.now()}.jpg`;
+          const up = await sb.storage.from('jogo').upload(foto, blob, { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+        }
+        await q(sb.rpc('partida_registrar', { p_partida: p.id, p_tipo: $('#jr-tipo').value, p_faccao: $('#jr-fac').value || null, p_descricao: $('#jr-desc').value, p_gravidade: $('#jr-grav').value, p_foto: foto }));
+        aviso('Registrado.'); await carregar(); desenharPainel();
+      } catch (err) { falha(err); botao.disabled = false; }
+    });
+    tique();
+  };
+  const tique = () => {
+    const t = $('#jg-tempo'); if (!t || !atual) return;
+    const s = segundosDaPartida(atual), total = atual.duracao_min * 60, resta = total - s;
+    t.textContent = relogio(s);
+    const r = $('#jg-resta');
+    if (r) r.textContent = atual.status === 'preparada' ? `Duração prevista: ${atual.duracao_min} min.` : resta >= 0 ? `Faltam ${relogio(resta)} do tempo previsto (${atual.duracao_min} min).` : `Tempo previsto estourado em ${relogio(-resta)}.`;
+    t.classList.toggle('estourado', resta < 0 && atual.status !== 'encerrada');
+  };
+  const desenhar = () => { desenharLista(); desenharPainel(); };
+
+  try { await carregar(); } catch (err) { return falha(err); }
+  desenhar();
+  jogoTimer = setInterval(tique, 1000);
+  // Sincroniza com o que os outros colaboradores registraram, sem atrapalhar quem está digitando
+  jogoSinc = setInterval(async () => {
+    if (!$('#jg-painel')) return pararJogo();
+    if (document.hidden || document.activeElement?.closest('#jg-reg, #jg-nova')) return;
+    try { const antes = JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length]); await carregar();
+      if (antes !== JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length])) desenhar(); } catch { /* tenta de novo no próximo ciclo */ }
+  }, 6000);
+}
+
+// Atalho no painel: jogos em que o login atua (conduz ou registra)
+async function atalhosDeJogo() {
+  const alvo = $('#atalhos-jogo'); if (!alvo) return;
+  const perms = await q(sb.from('permissoes').select('campo_id, chave').eq('user_id', user.id).in('chave', ['jogo.conduzir', 'jogo.registrar']));
+  const campos = [...new Set(perms.map((p) => p.campo_id))];
+  if (!campos.length || !$('#atalhos-jogo')) return;
+  const desde = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
+  const evs = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, campo:campos(nome)').in('campo_id', campos).in('status', ['publicado', 'rascunho']).gte('data_inicio', desde).order('data_inicio').limit(8));
+  if (!$('#atalhos-jogo')) return;
+  alvo.innerHTML = `<div class="linha"><div><p class="rotulo">// Jogo ao vivo</p><h2>Próximos jogos da sua equipe</h2></div></div>
+    ${evs.length ? `<div class="agenda-lista">${evs.map((e) => `<a class="linha-evento" href="#/painel/evento/${e.id}/jogo"><span class="data-bloco"><b>${String(new Date(e.data_inicio).getDate()).padStart(2, '0')}</b><span>${esc(new Date(e.data_inicio).toLocaleDateString(LOCAL.idioma, { month: 'short' }).replace('.', ''))}</span></span>
+      <span class="linha-evento-info"><b>${esc(e.titulo)}</b><span>${esc(e.modalidade)} · ${esc(e.campo?.nome || '')}</span><span>Abrir cronômetro e registros</span></span></a>`).join('')}</div>` : '<p class="vazio">Nenhum jogo marcado nos seus campos.</p>'}`;
+}

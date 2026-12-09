@@ -366,6 +366,7 @@ async function painel() {
           <td>${campos.length ? campos.map((v) => `<a href="#/painel/campo/${v.campo.id}">${esc(v.campo.nome)}</a>`).join(', ') : '<span class="chip alerta">Sem campo</span>'}</td>
           <td><a class="btn sec mini" href="#/painel/usuario/${g.id}">Abrir ficha</a></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum Comando cadastrado ainda. Crie em Usuários e papéis.</p>'}</div>`;
   }
+  html += '<div id="atalhos-jogo"></div>';
   const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
   const visiveis = escalas.filter((x) => x.evento);
   if (visiveis.length) {
@@ -380,6 +381,7 @@ async function painel() {
       <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
   }
   app.innerHTML = html;
+  atalhosDeJogo().catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -498,6 +500,7 @@ async function painelEvento(id) {
     <span class="chip">${esc(e.modalidade)}</span><h1>${esc(e.titulo)}</h1>
     <div class="meta">${dataBR(e.data_inicio)} · ${STATUS_EVENTO[e.status]}${minha ? ' · Sua função: ' + esc(minha.funcao) : ''}</div>
     ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste evento.</p>'}`;
+  if (perms.includes('jogo.conduzir') || perms.includes('jogo.registrar')) html += `<a class="btn grande" href="#/painel/evento/${id}/jogo">Jogo ao vivo: cronômetro, placar e registros</a>`;
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
@@ -1199,7 +1202,7 @@ const rotas = AREA === 'site' ? [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas]] : []),
-  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento],
+  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
 ];
 let navegacao = 0;
 async function rotear() {
