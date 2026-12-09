@@ -372,3 +372,5 @@ main:has(> .acesso) { max-width: none; padding: 0; gap: 0; }
 .data-bloco.grande span { font-size: 13px; }
 .preco.grande { font-size: 38px; color: var(--caqui); }
 @media (max-width: 640px) { .cabeca-detalhe-texto { padding: 16px; } .cabeca-detalhe-linha { align-items: flex-start; } .data-bloco.grande { width: 60px; height: 66px; } .data-bloco.grande b { font-size: 30px; } }
+
+[hidden] { display: none !important; }
