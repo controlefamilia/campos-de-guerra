@@ -143,3 +143,9 @@ button.cal-dia.tem { background: var(--verde); color: var(--caqui-claro); font-w
 button.cal-dia.tem:hover, button.cal-dia.sel { background: var(--caqui); color: #10120F; border-color: var(--caqui); }
 #cal-lista { display: flex; flex-direction: column; gap: 8px; }
 .cartao.compacto { padding: 11px 13px; gap: 4px; }
+
+#nav a.eu { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; background: var(--painel-2); border: 1px solid var(--borda-forte); color: var(--texto); }
+#nav a.eu:hover { border-color: var(--caqui-escuro); }
+#nav a.eu i { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--caqui); color: #10120F; font: 700 13px var(--corpo); font-style: normal; }
+#nav a.eu span { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; }
+#nav a.eu small { font-size: 10px; font-weight: 500; color: var(--caqui); }

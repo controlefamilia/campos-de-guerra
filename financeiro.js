@@ -98,13 +98,13 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
   let podeEditar = false;
   if (escopo === 'geral') {
     if (!ehAdmin()) return negado('Apenas o Admin Master acessa o financeiro geral.');
-    podeEditar = true;
   } else {
     const [ver, editar] = await Promise.all([q(sb.rpc('pode_ver_financeiro', { p_campo: campoId })), q(sb.rpc('pode_editar_financeiro', { p_campo: campoId }))]);
-    if (!ver) return negado('O financeiro deste campo não está liberado para o seu login.');
+    if (!ver) return negado(ehAdmin() ? 'O gerente deste campo não compartilhou o financeiro com a plataforma.' : 'O financeiro deste campo não está liberado para o seu login.');
     podeEditar = editar;
   }
-  const cs = await q(escopo === 'geral' ? sb.from('campos').select('id, nome').order('nome') : sb.from('campos').select('id, nome').eq('id', campoId));
+  const souGerente = escopo === 'geral' ? false : await q(sb.rpc('gerente_do_campo', { p_campo: campoId }));
+  const cs = await q(escopo === 'geral' ? sb.from('campos').select('id, nome, financeiro_visivel_plataforma').order('nome') : sb.from('campos').select('id, nome, financeiro_visivel_plataforma').eq('id', campoId));
   await Promise.all(cs.map((c) => sb.rpc('gerar_recorrencias', { p_campo: c.id }))); // cria as parcelas do mês das despesas fixas, se faltarem
   const doCampo = (c) => (escopo === 'geral' ? c : c.eq('campo_id', campoId));
   const [lancsTodos, ingsTodos, evs, catsTodas] = await Promise.all([
@@ -124,7 +124,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
   const campoAtual = cs[0];
   const titulo = escopo === 'geral' ? 'Financeiro geral' : escopo === 'campo' ? `Financeiro · ${esc(campoAtual?.nome || '')}` : `Financeiro do evento · ${esc(evento.titulo)}`;
   const voltar = escopo === 'geral' ? ['#/painel', 'Painel'] : escopo === 'campo' ? ['#/painel/campo/' + campoId, campoAtual?.nome || 'Campo'] : ['#/painel/evento/' + eventoId, evento.titulo];
-  const intro = escopo === 'geral' ? 'Soma automática de todos os campos. Cada valor vem do financeiro do próprio campo, sem lançamento em dobro.'
+  const intro = escopo === 'geral' ? 'Consolidação dos campos que compartilharam o financeiro com a plataforma. Cada campo controla o próprio financeiro e decide se compartilha; nada é lançado em dobro.'
     : escopo === 'campo' ? 'Tudo o que entra e sai neste campo: ingressos dos eventos, patrocínios, despesas fixas e contas avulsas.'
     : 'Inscrições, receitas extras e despesas deste evento. Tudo o que é lançado aqui entra sozinho no financeiro do campo.';
   const selCat = (id, tipo) => `<select id="${id}">${opcoes(nomesCat(tipo))}</select>`;
@@ -184,7 +184,7 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     let quebra = '';
     const linhaGrupo = (nome, link, itens) => { const g = totais(itens); return `<tr><td>${link ? `<a href="${link}">${esc(nome)}</a>` : esc(nome)}</td><td>${g.inscPagas}</td><td>${g.inscPendentes}</td><td>${brl(g.recRecebido)}</td><td>${brl(g.despRecebido)}</td><td>${sinal(g.lucro)}</td><td>${brl(g.recPendente + g.recPrevisto)}</td><td>${brl(g.despPendente + g.despPrevisto)}</td></tr>`; };
     const cab = (rot) => `<thead><tr><th>${rot}</th><th>Inscr. pagas</th><th>Inscr. pendentes</th><th>Receitas</th><th>Despesas</th><th>Lucro</th><th>A receber</th><th>A pagar</th></tr></thead>`;
-    if (escopo === 'geral') quebra += `<div class="caixa"><h2>Resultado por campo</h2><div class="tabela-box"><table>${cab('Campo')}<tbody>${cs.map((c) => linhaGrupo(c.nome, '#/painel/campo/' + c.id + '/financeiro', lista.filter((x) => x.campo_id === c.id))).join('')}</tbody></table></div></div>`;
+    if (escopo === 'geral') quebra += `<div class="caixa"><h2>Resultado por campo</h2><div class="tabela-box"><table>${cab('Campo')}<tbody>${cs.map((c) => (c.financeiro_visivel_plataforma ? linhaGrupo(c.nome, '#/painel/campo/' + c.id + '/financeiro', lista.filter((x) => x.campo_id === c.id)) : `<tr><td>${esc(c.nome)}</td><td colspan="7" class="vazio">Financeiro não compartilhado pelo campo</td></tr>`)).join('')}</tbody></table></div></div>`;
     if (escopo !== 'evento') {
       const comMov = evs.filter((e) => lista.some((x) => x.evento_id === e.id));
       quebra += `<div class="caixa"><h2>Resultado por evento</h2>${comMov.length ? `<div class="tabela-box"><table>${cab('Evento')}<tbody>${comMov.map((e) => linhaGrupo(e.titulo, '#/painel/evento/' + e.id + '/financeiro', lista.filter((x) => x.evento_id === e.id))).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum evento com movimentação no período.</p>'}</div>`;
@@ -261,16 +261,16 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     });
   }
   desenhar();
-  if (escopo !== 'evento') await extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat });
+  if (escopo !== 'evento') await extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat, souGerente, compartilhado: !!campoAtual?.financeiro_visivel_plataforma });
 }
 
 // Despesas fixas, categorias, permissões e histórico (níveis campo e geral)
-async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat }) {
+async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat, souGerente, compartilhado }) {
   const alvo = $('#f-extras'); let html = '';
   const tabelasFin = ['lancamentos', 'recorrencias', 'categorias_financeiras', 'financeiro_permissoes'];
   const [recs, perms, logs] = await Promise.all([
     escopo === 'campo' ? q(sb.from('recorrencias').select('*').eq('campo_id', campoId).order('created_at')) : [],
-    escopo === 'campo' && ehAdmin() ? q(sb.from('financeiro_permissoes').select('*, user:profiles!financeiro_permissoes_user_id_fkey(nome, email)').eq('campo_id', campoId)) : [],
+    escopo === 'campo' && souGerente ? q(sb.from('financeiro_permissoes').select('*, user:profiles!financeiro_permissoes_user_id_fkey(nome, email)').eq('campo_id', campoId)) : [],
     q((escopo === 'campo' ? sb.from('auditoria').select('*').eq('campo_id', campoId) : sb.from('auditoria').select('*')).in('tabela', tabelasFin).order('quando', { ascending: false }).limit(60)),
   ]);
   const idsQuem = [...new Set(logs.map((l) => l.quem).filter(Boolean))];
@@ -293,13 +293,15 @@ async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat })
       </div><button class="btn" type="submit">Cadastrar item fixo</button></form>` : ''}</div>`;
   }
   const proprias = cats.filter((c) => (escopo === 'geral' ? !c.campo_id : c.campo_id === campoId));
-  if (podeEditar) html += `<div class="caixa"><h2>${escopo === 'geral' ? 'Categorias padrão da plataforma' : 'Categorias deste campo'}</h2>
+  if (podeEditar || escopo === 'geral') html += `<div class="caixa"><h2>${escopo === 'geral' ? 'Categorias padrão da plataforma' : 'Categorias deste campo'}</h2>
     ${escopo === 'campo' ? '<p class="vazio">As categorias padrão da plataforma já valem para todos os campos. Aqui ficam as que só este campo usa.</p>' : ''}
     <div class="acoes">${proprias.map((c) => `<span class="chip ${c.tipo === 'receita' ? '' : 'alerta'}">${esc(c.nome)} · ${c.tipo}<button type="button" class="x" aria-label="Remover categoria ${esc(c.nome)}" data-cat-del="${c.id}">×</button></span>`).join('') || '<span class="vazio">Nenhuma categoria própria.</span>'}</div>
     <form id="cat-nova"><div class="campos-form"><label>Tipo<select id="c-tipo"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
       <label>Nome da categoria<input id="c-nome" required minlength="2" maxlength="60"></label></div><button class="btn sec" type="submit">Adicionar categoria</button></form></div>`;
-  if (escopo === 'campo' && ehAdmin()) html += `<div class="caixa"><h2>Quem pode ver este financeiro</h2>
-    <p class="vazio">O gerente do campo e o Admin Master já têm acesso. Aqui você libera outras pessoas, inclusive gerentes de outros campos.</p>
+  if (escopo === 'campo' && souGerente) html += `<div class="caixa"><h2>Quem pode ver este financeiro</h2>
+    <p class="vazio">Este financeiro é do campo. Só o gerente decide quem mais enxerga.</p>
+    <label class="inline"><input type="checkbox" id="fin-compartilhar"${compartilhado ? ' checked' : ''}> <span>Compartilhar o financeiro deste campo com a administração da plataforma (Admin Master), só para consulta</span></label>
+    <h3>Pessoas liberadas</h3>
     ${perms.length ? `<div class="tabela-box"><table><tbody>${perms.map((p) => `<tr><td>${esc(p.user?.nome || '')}<br>${esc(p.user?.email || '')}</td><td>${p.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</td>
       <td><button class="btn sec mini" type="button" data-perm-del="${p.user_id}">Remover</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma liberação extra.</p>'}
     <form id="perm-nova"><div class="campos-form"><label>E-mail da pessoa (já cadastrada)<input type="email" id="p-email" required></label>
@@ -320,6 +322,10 @@ async function extrasFinanceiro({ escopo, campoId, podeEditar, cats, nomesCat })
     ${logs.map((l) => `<tr><td>${dataBR(l.quando)}</td><td>${esc(pessoas.find((p) => p.id === l.quem)?.nome || 'Sistema')}</td><td>${esc(resumo(l))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma movimentação registrada ainda.</p>'}</div>`;
   alvo.innerHTML = html;
 
+  $('#fin-compartilhar')?.addEventListener('change', async (ev) => {
+    try { await q(sb.from('campos').update({ financeiro_visivel_plataforma: ev.target.checked }).eq('id', campoId)); aviso(ev.target.checked ? 'Financeiro compartilhado com a plataforma.' : 'A plataforma não vê mais o financeiro deste campo.'); }
+    catch (e) { ev.target.checked = !ev.target.checked; falha(e); }
+  });
   $('#r-tipo')?.addEventListener('change', () => { $('#r-cat').innerHTML = opcoes(nomesCat($('#r-tipo').value)); });
   $('#rec-novo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();

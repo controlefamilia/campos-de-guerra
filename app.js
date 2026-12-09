@@ -78,14 +78,20 @@ async function carregarSessao() {
 function renderNav() {
   const h = location.hash || '#/';
   const link = (href, txt) => `<a href="${href}"${h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
+  // Quem é da equipe ou Admin Master também é jogador: alterna entre as áreas sem trocar de login
+  const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
   let html;
   if (AREA === 'site') {
     html = link('#/', 'Eventos') + link('#/campos', 'Campos');
-    html += user ? link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>' : '<a class="btn mini" href="#/entrar">Login</a>';
+    if (user) {
+      const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
+      html += link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
+        + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
+    } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
-    html = `<span class="chip vermelho">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
-    if (user) html += link('#/', 'Painel') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>';
-    html += '<a href="../">Ver site</a>';
+    html = `<span class="chip">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
+    if (user) html += link('#/', 'Painel') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button><a class="btn mini" href="../">Ver como jogador</a>';
+    else html += '<a href="../">Ver site</a>';
   }
   $('#nav').innerHTML = html;
   $('#sair')?.addEventListener('click', async () => { await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
@@ -472,7 +478,7 @@ async function painelCampo(id) {
   }
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${esc(c.nome)}</h1>
     ${c.aprovado ? '' : '<p><span class="chip alerta">Aguardando aprovação do Admin Master</span> O campo e os eventos dele só aparecem no site depois da aprovação.</p>'}
-    <a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>
+    ${!ehAdmin() || c.financeiro_visivel_plataforma ? `<a class="btn" href="#/painel/campo/${id}/financeiro">Financeiro do campo</a>` : '<p class="vazio">O financeiro deste campo é controlado pelo gerente e não foi compartilhado com a plataforma.</p>'}
     <div class="caixa"><h2>Eventos</h2>
       ${eventos.length ? `<div class="tabela-box"><table><thead><tr><th>Evento</th><th>Data</th><th>Status</th><th>Vagas</th></tr></thead><tbody>
         ${eventos.map((e) => `<tr><td><a href="#/painel/evento/${e.id}">${esc(e.titulo)}</a></td><td>${dataBR(e.data_inicio)}</td>
@@ -561,6 +567,7 @@ async function painelEvento(id) {
     ]);
     const validos = ings.filter((i) => i.status !== 'cancelado');
     const pagos = ings.filter((i) => i.status === 'pago' || i.status === 'utilizado');
+    const verFin = await q(sb.rpc('pode_ver_financeiro', { p_campo: e.campo.id }));
     const fin = resumoFinanceiro(lancs, pagos);
     const emDinheiro = pagos.filter((i) => i.forma_pagamento === 'dinheiro' && i.confirmado_por);
     const idsCaixa = [...new Set(emDinheiro.map((i) => i.confirmado_por))];
@@ -582,10 +589,10 @@ async function painelEvento(id) {
         <div class="stat"><b>${pagos.length}</b><span>Pagos</span></div>
         <div class="stat"><b>${ings.filter((i) => i.status === 'aguardando_pagamento').length}</b><span>Aguardando</span></div>
         <div class="stat"><b>${ings.filter((i) => i.status === 'utilizado').length}</b><span>Entradas na portaria</span></div>
-        <div class="stat"><b>${brl(pagos.reduce((s, i) => s + i.valor_centavos, 0))}</b><span>Recebido</span></div>
+        ${verFin ? `<div class="stat"><b>${brl(pagos.reduce((s, i) => s + i.valor_centavos, 0))}</b><span>Recebido</span></div>` : ''}
         <div class="stat"><b>${cols.length}</b><span>Colaboradores</span></div>
       </div>
-      ${blocoFinanceiro}
+      ${verFin ? blocoFinanceiro : ''}
       <div class="caixa"><h2>Ingressos</h2>
       ${ings.length ? `<div class="tabela-box"><table><thead><tr><th>Cliente</th><th>Contato</th><th>Pagamento</th><th>Status</th><th>Ações</th></tr></thead><tbody>
         ${ings.map((i) => `<tr><td>${esc(i.cliente?.nome || '')}</td><td>${esc(i.cliente?.telefone || '')}<br>${esc(i.cliente?.email || '')}</td>
