@@ -132,3 +132,9 @@ temporada; ledger de fidelidade (Fase 6); contestação específica de posição
 O site saiu da Netlify (publicações pausadas por créditos do plano gratuito) e passou para a Cloudflare Pages:
 https://campo-de-batalha.pages.dev, projeto "campo-de-batalha", ligado à linha principal deste repositório, sem etapa de montagem.
 As páginas indexáveis são a Pages Function em functions/_middleware.js, limitada pelas rotas de _routes.json.
+
+### Pendências das Fases 4 e 5 fechadas (migração 0020)
+Função pretendida por ingresso (entra no snapshot da escalação), álbum de fotos do evento, resultado agregado por lado e por unidade,
+compartilhar o relatório pós-operação, insígnias das patentes, filtro do Hall por campo e banner da temporada.
+Ainda em aberto dessas fases: aviso ao jogador quando o resultado sai e patrocinadores da temporada (Fase 6); filtro do Hall por cidade
+e por squad; confirmação da função pela organização antes do evento; contestação específica de posição no ranking.
