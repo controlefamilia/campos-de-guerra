@@ -56,7 +56,7 @@ function tetoBonito(v) { if (v <= 0) return 100; const p = Math.pow(10, Math.flo
 function graficoMensal(meses) {
   if (!meses.length) return '<p class="vazio">Ainda não há valores recebidos ou pagos no período.</p>';
   const dados = meses.slice(-12);
-  const esq = 62, passo = 64, larg = esq + dados.length * passo + 12, bw = 20;
+  const esq = 62, passo = Math.max(64, Math.min(130, Math.floor(640 / dados.length))), larg = esq + dados.length * passo + 12, bw = 20;
   const txt = 'font-family="Manrope, sans-serif" font-size="11" fill="#A09D90"';
   const teto = tetoBonito(Math.max(...dados.map((d) => Math.max(d.rec, d.desp)), 1));
   const altA = 150, topoA = 12, yA = (v) => topoA + altA - (v / teto) * altA;

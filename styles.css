@@ -133,3 +133,4 @@ ol.legal { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 .grafico .marca { transition: opacity .12s; }
 .grafico .marca:hover { opacity: .75; }
 .chip .x { background: none; border: 0; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 0 0 6px; }
+.campos-form > .btn { align-self: end; justify-self: start; }
