@@ -1,4 +1,3 @@
--- Gerente enxerga nome e contato de clientes e colaboradores dos eventos dos seus campos
 create or replace function public.pode_ver_cliente(p_cliente uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (

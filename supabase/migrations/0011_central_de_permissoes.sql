@@ -1,5 +1,3 @@
--- Central de permissões: negar por padrão. O Admin Master marca as permissões dos gerentes em cada campo;
--- o gerente com "equipe.gerenciar" marca as dos colaboradores do seu campo, limitado ao que ele mesmo tem.
 create table public.permissoes_catalogo (
   chave text primary key,
   modulo text not null,
@@ -32,7 +30,6 @@ create function public.tem_grant(p_chave text, p_campo uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.permissoes where user_id = (select auth.uid()) and campo_id = p_campo and chave = p_chave);
 $$;
--- O Admin Master opera qualquer campo, menos o financeiro (que depende do compartilhamento do campo)
 create function public.tem_permissao(p_chave text, p_campo uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select (public.is_admin() and p_chave not like 'financeiro.%') or public.tem_grant(p_chave, p_campo);
@@ -52,7 +49,6 @@ language sql stable security definer set search_path = '' as $$
           where chave not like 'financeiro.%' or (chave = 'financeiro.ver' and exists (select 1 from public.campos where id = p_campo and financeiro_visivel_plataforma)))
     else (select coalesce(array_agg(chave), '{}') from public.permissoes where user_id = (select auth.uid()) and campo_id = p_campo) end;
 $$;
--- Quem pode marcar ou desmarcar uma permissão de outra pessoa
 create function public.pode_conceder(p_user uuid, p_campo uuid, p_chave text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.is_admin() or (
@@ -79,13 +75,11 @@ create policy permissoes_insert on public.permissoes for insert to authenticated
 create policy permissoes_delete on public.permissoes for delete to authenticated using (public.pode_conceder(user_id, campo_id, chave));
 create trigger auditar_permissoes after insert or delete on public.permissoes for each row execute function public.auditar();
 
--- Quem já era gerente de um campo mantém tudo marcado (o Admin Master pode desmarcar depois)
 insert into public.permissoes (user_id, campo_id, chave, concedido_por)
 select g.user_id, g.campo_id, c.chave, null
 from public.campo_gerentes g join public.profiles p on p.id = g.user_id and p.papel = 'gerente' cross join public.permissoes_catalogo c
 on conflict do nothing;
 
--- ---------- Funções existentes passam a consultar a central ----------
 create or replace function public.gerencia_campo(p_campo uuid) returns boolean
 language sql stable security definer set search_path = '' as $$ select public.tem_acesso_campo(p_campo); $$;
 
@@ -133,7 +127,6 @@ begin
   return new;
 end $$;
 
--- Gerente que cadastra o próprio campo recebe as permissões desse campo (ele é o dono); o campo segue aguardando aprovação
 create or replace function public.handle_novo_campo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -177,7 +170,6 @@ begin
   return v_ing;
 end $$;
 
--- ---------- Regras de acesso por ação ----------
 alter policy campos_update on public.campos using (public.tem_permissao('campo.editar', id)) with check (public.tem_permissao('campo.editar', id));
 alter policy eventos_insert on public.eventos with check (public.tem_permissao('eventos.gerenciar', campo_id));
 alter policy eventos_update on public.eventos using (public.tem_permissao('eventos.gerenciar', campo_id)) with check (public.tem_permissao('eventos.gerenciar', campo_id));

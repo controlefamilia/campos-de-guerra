@@ -1,4 +1,3 @@
--- Usuários cadastrados pelo Admin Master trocam a senha no primeiro acesso
 alter table public.profiles add column precisa_trocar_senha boolean not null default false;
 
 create function public.senha_trocada() returns void

@@ -1,7 +1,3 @@
--- Etapa 1: segurança (reservas com prazo, comprovante, cancelamento registrado, aprovação de campos,
--- aceite de termos, histórico de ações) e financeiro (receitas e contas a pagar por campo)
-
--- ---------- Ingressos: prazo, comprovante e cancelamento registrado ----------
 alter table public.ingressos
   add column expira_em timestamptz,
   add column comprovante_path text,
@@ -10,7 +6,6 @@ alter table public.ingressos
   add column cancelado_por uuid references public.profiles (id) on delete set null;
 create index ingressos_cancelado_por_idx on public.ingressos (cancelado_por);
 
--- Reserva não paga e vencida deixa de ocupar vaga
 create or replace function public.vagas_ocupadas(p_evento uuid) returns integer
 language sql stable security definer set search_path = '' as $$
   select count(*)::integer from public.ingressos
@@ -99,7 +94,6 @@ $$;
 revoke execute on function public.cancelar_ingresso(uuid, text), public.anexar_comprovante(uuid, text), public.pode_ver_comprovante(text) from public, anon;
 grant execute on function public.cancelar_ingresso(uuid, text), public.anexar_comprovante(uuid, text), public.pode_ver_comprovante(text) to authenticated;
 
--- Comprovantes: arquivos privados; só o dono e quem recebe pagamentos do evento enxergam
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('comprovantes', 'comprovantes', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do nothing;
@@ -108,7 +102,6 @@ create policy comprovantes_insert on storage.objects for insert to authenticated
 create policy comprovantes_select on storage.objects for select to authenticated
   using (bucket_id = 'comprovantes' and ((storage.foldername(name))[1] = (select auth.uid())::text or public.pode_ver_comprovante(name)));
 
--- ---------- Campos: só aparecem no site depois de aprovados pelo Admin Master ----------
 alter table public.campos add column aprovado boolean not null default false;
 update public.campos set aprovado = true;
 
@@ -137,7 +130,6 @@ drop policy eventos_select on public.eventos;
 create policy eventos_select on public.eventos for select to anon, authenticated
   using ((status in ('publicado', 'encerrado') and public.campo_publico(campo_id)) or public.gerencia_campo(campo_id));
 
--- ---------- Aceite dos termos no cadastro ----------
 alter table public.profiles add column aceite_termos_em timestamptz;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -148,7 +140,6 @@ begin
   return new;
 end $$;
 
--- ---------- Financeiro: receitas avulsas (patrocínio etc.) e contas a pagar por campo ----------
 create table public.lancamentos (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid not null references public.campos (id) on delete cascade,
@@ -174,7 +165,6 @@ create policy lancamentos_insert on public.lancamentos for insert to authenticat
 create policy lancamentos_update on public.lancamentos for update to authenticated using (public.gerencia_campo(campo_id)) with check (public.gerencia_campo(campo_id));
 create policy lancamentos_delete on public.lancamentos for delete to authenticated using (public.gerencia_campo(campo_id));
 
--- ---------- Histórico de ações (só o Admin Master lê) ----------
 create table public.auditoria (
   id bigint generated always as identity primary key,
   quando timestamptz not null default now(),

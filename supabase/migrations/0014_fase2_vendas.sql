@@ -1,6 +1,3 @@
--- Fase 2, vendas: lotes, compra em grupo com ingressos nominativos, lista de espera e estorno.
-
--- ---------- Lotes (também servem como tipos de ingresso) ----------
 create table public.lotes (
   id uuid primary key default gen_random_uuid(),
   evento_id uuid not null references public.eventos(id) on delete cascade,
@@ -43,7 +40,6 @@ create index ingressos_estornado_por_idx on public.ingressos (estornado_por);
 insert into public.permissoes_catalogo (chave, modulo, rotulo, ordem)
 values ('ingressos.estornar', 'Inscrições', 'Estornar ingressos pagos (devolução de valores)', 33);
 
--- ---------- Lista de espera ----------
 create table public.lista_espera (
   id uuid primary key default gen_random_uuid(),
   evento_id uuid not null references public.eventos(id) on delete cascade,
@@ -62,7 +58,6 @@ create policy lista_espera_select on public.lista_espera for select to authentic
 revoke all on public.lista_espera from anon, authenticated;
 grant select on public.lista_espera to authenticated;
 
--- Vagas seguradas para quem foi chamado da lista de espera contam como ocupadas.
 create or replace function public.vagas_ocupadas(p_evento uuid) returns integer
 language sql stable security definer set search_path = '' as $$
   select (select count(*) from public.ingressos
@@ -87,7 +82,6 @@ begin
 end $$;
 revoke all on function public.processar_lista_espera(uuid) from public, anon, authenticated;
 
--- ---------- Lotes: consulta pública ----------
 create or replace function public.lote_vendidos(p_lote uuid) returns integer
 language sql stable security definer set search_path = '' as $$
   select count(*)::integer from public.ingressos
@@ -109,7 +103,6 @@ language sql stable security definer set search_path = '' as $$
 $$;
 grant execute on function public.lotes_do_evento(uuid) to anon, authenticated;
 
--- Preço em vigor dos eventos publicados que têm lote (o menor entre os lotes à venda agora).
 create or replace function public.precos_atuais()
 returns table (evento_id uuid, preco_centavos integer)
 language sql stable security definer set search_path = '' as $$
@@ -122,7 +115,6 @@ language sql stable security definer set search_path = '' as $$
 $$;
 grant execute on function public.precos_atuais() to anon, authenticated;
 
--- ---------- Compra (um ou vários ingressos nominativos) ----------
 create or replace function public.comprar_ingressos(p_evento uuid, p_forma public.forma_pagamento, p_participantes jsonb, p_lote uuid default null)
 returns setof public.ingressos
 language plpgsql security definer set search_path = '' as $$
@@ -232,7 +224,6 @@ end $$;
 revoke all on function public.confirmar_compra(uuid) from public, anon;
 grant execute on function public.confirmar_compra(uuid) to authenticated;
 
--- ---------- Cancelamento e estorno ----------
 create or replace function public.cancelar_ingresso(p_ingresso uuid, p_motivo text default null)
 returns public.ingressos
 language plpgsql security definer set search_path = '' as $$
@@ -278,7 +269,6 @@ end $$;
 revoke all on function public.estornar_ingresso(uuid, integer, text, text) from public, anon;
 grant execute on function public.estornar_ingresso(uuid, integer, text, text) to authenticated;
 
--- ---------- Lista de espera: entrar e sair ----------
 create or replace function public.entrar_lista_espera(p_evento uuid, p_quantidade integer default 1)
 returns public.lista_espera
 language plpgsql security definer set search_path = '' as $$
@@ -317,7 +307,6 @@ end $$;
 revoke all on function public.sair_lista_espera(uuid) from public, anon;
 grant execute on function public.sair_lista_espera(uuid) to authenticated;
 
--- Posição de quem consulta na fila (sem expor os outros nomes).
 create or replace function public.minha_posicao_espera(p_evento uuid) returns integer
 language sql stable security definer set search_path = '' as $$
   select (select count(*) from public.lista_espera o
@@ -328,7 +317,6 @@ $$;
 revoke all on function public.minha_posicao_espera(uuid) from public, anon;
 grant execute on function public.minha_posicao_espera(uuid) to authenticated;
 
--- ---------- Financeiro: receita dos ingressos com estornos ----------
 create or replace function public.financeiro_ingressos(p_campo uuid default null)
 returns table (campo_id uuid, evento_id uuid, titulo text, situacao text, forma text, dia date, qtd integer, total bigint)
 language sql stable security definer set search_path = '' as $$

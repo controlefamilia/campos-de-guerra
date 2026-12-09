@@ -1,4 +1,3 @@
--- Pedido de nova senha feito pelo próprio site (sem depender de e-mail) e registro do aceite do termo na compra
 create table public.pedidos_senha (
   id uuid primary key default gen_random_uuid(),
   email text not null,
@@ -13,7 +12,6 @@ alter table public.pedidos_senha enable row level security;
 create policy pedidos_senha_select on public.pedidos_senha for select to authenticated using (public.is_admin());
 create policy pedidos_senha_update on public.pedidos_senha for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
--- Qualquer visitante pode pedir; a resposta é sempre a mesma, para não revelar quem tem cadastro
 create function public.pedir_nova_senha(p_email text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_email text := lower(trim(coalesce(p_email, '')));

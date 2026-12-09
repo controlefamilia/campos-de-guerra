@@ -1,11 +1,7 @@
--- Fase 2: portaria completa (busca por nome, saída, venda na hora, equipamentos, ocorrências),
--- fila de espera para a equipe, fechamento financeiro do evento e conciliação.
-
 insert into public.permissoes_catalogo (chave, modulo, rotulo, ordem) values
   ('estoque.gerenciar', 'Portaria', 'Cadastrar equipamentos de aluguel e ajustar o estoque', 41),
   ('ocorrencias.gerenciar', 'Portaria', 'Ver todas as ocorrências e registrar a resolução', 42);
 
--- ---------- Ingresso: saída, venda na hora, conciliação ----------
 alter table public.ingressos alter column cliente_id drop not null;
 alter table public.ingressos
   add column checkout_em timestamptz,
@@ -80,7 +76,6 @@ end $$;
 revoke all on function public.portaria_saida(uuid, boolean) from public, anon;
 grant execute on function public.portaria_saida(uuid, boolean) to authenticated;
 
--- Venda na hora para quem chegou sem cadastro: ingresso já pago e com entrada registrada.
 create or replace function public.portaria_venda_avulsa(p_evento uuid, p_nome text, p_telefone text, p_forma public.forma_pagamento, p_termo_assinado boolean, p_lote uuid default null)
 returns public.ingressos
 language plpgsql security definer set search_path = '' as $$
@@ -129,7 +124,6 @@ $$;
 revoke all on function public.lista_espera_do_evento(uuid) from public, anon;
 grant execute on function public.lista_espera_do_evento(uuid) to authenticated;
 
--- ---------- Equipamentos de aluguel e estoque ----------
 create table public.equipamentos (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid not null references public.campos(id) on delete cascade,
@@ -234,7 +228,6 @@ end $$;
 revoke all on function public.devolver_equipamento(uuid, text) from public, anon;
 grant execute on function public.devolver_equipamento(uuid, text) to authenticated;
 
--- Receita de aluguel entra no financeiro sem lançamento duplicado.
 create or replace function public.financeiro_alugueis(p_campo uuid default null)
 returns table (campo_id uuid, evento_id uuid, titulo text, forma text, dia date, qtd integer, total bigint)
 language sql stable security definer set search_path = '' as $$
@@ -249,7 +242,6 @@ $$;
 revoke all on function public.financeiro_alugueis(uuid) from public, anon;
 grant execute on function public.financeiro_alugueis(uuid) to authenticated;
 
--- ---------- Ocorrências ----------
 create table public.ocorrencias (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid not null references public.campos(id) on delete cascade,
@@ -304,7 +296,6 @@ end $$;
 revoke all on function public.resolver_ocorrencia(uuid, text) from public, anon;
 grant execute on function public.resolver_ocorrencia(uuid, text) to authenticated;
 
--- ---------- Fechamento financeiro do evento ----------
 create table public.fechamentos (
   id uuid primary key default gen_random_uuid(),
   campo_id uuid not null references public.campos(id) on delete cascade,
@@ -387,7 +378,6 @@ end $$;
 revoke all on function public.reabrir_evento(uuid, text) from public, anon;
 grant execute on function public.reabrir_evento(uuid, text) to authenticated;
 
--- Com o evento fechado, nada que mexe em dinheiro muda sem reabrir.
 create or replace function public.travar_evento_fechado() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_ev uuid;
@@ -420,7 +410,6 @@ create trigger travar_lancamentos before insert or update or delete on public.la
 create trigger travar_ingressos before insert or update on public.ingressos for each row execute function public.travar_evento_fechado();
 create trigger travar_emprestimos before insert on public.emprestimos for each row execute function public.travar_evento_fechado();
 
--- ---------- Conciliação (conferência com o extrato) ----------
 create or replace function public.conciliar(p_tipo text, p_id uuid, p_ok boolean default true) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_campo uuid;
@@ -441,7 +430,6 @@ end $$;
 revoke all on function public.conciliar(text, uuid, boolean) from public, anon;
 grant execute on function public.conciliar(text, uuid, boolean) to authenticated;
 
--- Pagamentos de ingressos para conferir com o extrato (quem tem o financeiro do campo).
 create or replace function public.pagamentos_para_conciliar(p_campo uuid, p_evento uuid default null)
 returns table (id uuid, evento_id uuid, titulo text, nome text, forma text, valor_centavos integer, pago_em timestamptz, estorno_centavos integer, conciliado_em timestamptz, comprovante_path text)
 language sql stable security definer set search_path = '' as $$

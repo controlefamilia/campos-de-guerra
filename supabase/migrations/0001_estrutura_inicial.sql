@@ -1,12 +1,7 @@
--- Campos de Guerra: estrutura inicial
--- Papéis: cliente (compra ingressos), gerente (administra os campos liberados para ele), admin (Admin Master, acesso total)
-
 create type public.papel as enum ('cliente', 'gerente', 'admin');
 create type public.evento_status as enum ('rascunho', 'publicado', 'encerrado', 'cancelado');
 create type public.ingresso_status as enum ('aguardando_pagamento', 'pago', 'utilizado', 'cancelado');
 create type public.forma_pagamento as enum ('pix', 'dinheiro');
-
--- ---------- Tabelas ----------
 
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
@@ -58,7 +53,7 @@ create index campos_created_by_idx on public.campos (created_by);
 
 create table public.ingressos (
   id uuid primary key default gen_random_uuid(),
-  codigo uuid not null unique default gen_random_uuid(), -- conteúdo do QR Code
+  codigo uuid not null unique default gen_random_uuid(),
   evento_id uuid not null references public.eventos (id) on delete restrict,
   cliente_id uuid not null references public.profiles (id) on delete restrict,
   forma_pagamento public.forma_pagamento not null,
@@ -74,8 +69,6 @@ create index ingressos_evento_idx on public.ingressos (evento_id);
 create index ingressos_cliente_idx on public.ingressos (cliente_id);
 create index ingressos_confirmado_por_idx on public.ingressos (confirmado_por);
 create index ingressos_checkin_por_idx on public.ingressos (checkin_por);
-
--- ---------- Funções de permissão ----------
 
 create function public.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -115,8 +108,6 @@ language sql stable security definer set search_path = '' as $$
   select count(*)::integer from public.ingressos where evento_id = p_evento and status <> 'cancelado';
 $$;
 
--- ---------- Gatilhos ----------
-
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -140,14 +131,10 @@ end $$;
 create trigger on_campo_created after insert on public.campos
 for each row execute function public.handle_novo_campo();
 
--- ---------- Visão pública com vagas restantes ----------
-
 create view public.eventos_publicos with (security_invoker = true) as
 select e.*, c.nome as campo_nome, c.endereco as campo_endereco,
        greatest(e.vagas - public.vagas_ocupadas(e.id), 0) as vagas_restantes
 from public.eventos e join public.campos c on c.id = e.campo_id;
-
--- ---------- Operações (RPC) ----------
 
 create function public.comprar_ingresso(p_evento uuid, p_forma public.forma_pagamento) returns public.ingressos
 language plpgsql security definer set search_path = '' as $$
@@ -196,7 +183,6 @@ begin
   return v_ing;
 end $$;
 
--- Portaria: lê o QR Code e dá baixa. Um ingresso só libera a entrada uma vez.
 create function public.validar_ingresso(p_codigo uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -229,8 +215,6 @@ begin
   update public.profiles set papel = p_papel where id = p_user;
 end $$;
 
--- ---------- Permissões de tabela ----------
-
 revoke all on public.profiles, public.campos, public.campo_gerentes, public.eventos, public.ingressos, public.eventos_publicos from anon, authenticated;
 grant select on public.campos, public.eventos, public.eventos_publicos to anon, authenticated;
 grant select on public.profiles, public.campo_gerentes, public.ingressos to authenticated;
@@ -242,8 +226,6 @@ grant execute on function public.is_admin(), public.is_gerente(), public.gerenci
 grant execute on function public.gerencia_evento(uuid), public.pode_ver_cliente(uuid),
   public.comprar_ingresso(uuid, public.forma_pagamento), public.confirmar_pagamento(uuid),
   public.cancelar_ingresso(uuid), public.validar_ingresso(uuid), public.definir_papel(uuid, public.papel) to authenticated;
-
--- ---------- RLS ----------
 
 alter table public.profiles enable row level security;
 alter table public.campos enable row level security;
