@@ -268,7 +268,7 @@ declare
   v_pedido bigint; v_codigo integer; v_corpo text; v_doc xml; v_n integer; i integer; b text;
   ns text[] := array[array['g', 'http://base.google.com/ns/1.0'], array['a', 'http://www.w3.org/2005/Atom']];
   v_limite integer; v_manuais integer; v_vagas integer; v_total integer := 0; v_ativos integer := 0; v_ids text[] := '{}';
-  v_ext text; v_nome text; v_link text; v_img text; v_preco integer; v_promo integer; v_disp text; v_cat text; v_desc text; v_status text; v_ok boolean;
+  v_ext text; v_nome text; v_link text; v_img text; v_preco integer; v_promo integer; v_disp text; v_cat text; v_desc text; v_status text; v_ok boolean; v_ocultos integer := 0;
 begin
   perform set_config('abb.catalogo', '1', true);
   select catalogo_pedido into v_pedido from public.parceiros where id = p_parceiro;
@@ -315,8 +315,11 @@ begin
         if v_ok then v_ativos := v_ativos + 1; end if;
       end loop;
       delete from public.produtos where parceiro_id = p_parceiro and origem = 'catalogo' and not (externo_id = any (v_ids));
+      select count(*) into v_ocultos from public.produtos where parceiro_id = p_parceiro and origem = 'catalogo' and oculto;
       v_status := case when v_total = 0 then 'Catálogo lido, mas nenhum produto válido encontrado (cada produto precisa de id, título e link https).'
-        else v_total || ' produtos no catálogo, ' || v_ativos || ' na vitrine' || case when v_total > v_ativos then ' (limite do pacote).' else '.' end end;
+        else v_total || ' produtos no catálogo, ' || v_ativos || ' na vitrine'
+          || case when v_ocultos > 0 then ', ' || v_ocultos || ' tirado(s) da vitrine pela loja' else '' end
+          || case when v_total > v_ativos + v_ocultos then ' (o restante ficou de fora pelo limite do pacote).' else '.' end end;
     end if;
   end if;
   update public.parceiros set catalogo_pedido = null, catalogo_status = v_status, catalogo_atualizado_em = now() where id = p_parceiro;
