@@ -199,3 +199,8 @@ details summary { cursor: pointer; color: var(--caqui-claro); }
 .barra-xp i { display: block; height: 100%; background: var(--caqui); border-radius: 999px; }
 .medalha { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--borda); border-radius: var(--r-m); background: var(--painel-2); font-size: 13px; }
 .medalha.rara { border-color: var(--verde-claro); } .medalha.epica { border-color: var(--caqui); } .medalha.lendaria { border-color: var(--caqui-claro); box-shadow: 0 0 0 1px var(--caqui-claro) inset; }
+
+/* Insígnias de patente */
+.insignia { width: 38px; height: 38px; color: var(--verde-claro); vertical-align: middle; flex: none; }
+.insignia.n1 { color: var(--caqui); } .insignia.n2 { color: var(--caqui-claro); }
+h2.com-insignia { display: flex; align-items: center; gap: 10px; }

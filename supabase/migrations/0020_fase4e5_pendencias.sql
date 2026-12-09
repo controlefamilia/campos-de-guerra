@@ -1,0 +1,8 @@
+-- Pendências das Fases 4 e 5: função escolhida por ingresso, álbum de fotos do evento e banner da temporada.
+--
+-- ATENÇÃO: este arquivo é um resumo. O SQL completo foi aplicado direto no Supabase e está no histórico de migrações
+-- do projeto com os nomes "fase4e5_pendencias" e "fase4e5_fotos_politica". Falta copiar o texto integral para cá.
+--
+-- ingressos.classe + definir_classe_ingresso; registrar_escalacao passa a usar a função do ingresso (ou a classe do perfil);
+-- evento_fotos (até 40 por evento, leitura pública de eventos visíveis, escrita por eventos.gerenciar) + total_fotos_evento;
+-- pode_gerir_midia aceita temporadas/<id>/ para o Admin Master; definir_banner_temporada
