@@ -2,7 +2,7 @@
 
 const TIPO_CONTRATO = { campo: 'Campo', loja: 'Loja', patrocinador: 'Patrocinador' };
 const PERIODO_CONTRATO = { mensal: ['Mensal', 1], trimestral: ['Trimestral', 3], semestral: ['Semestral', 6], anual: ['Anual', 12], unico: ['Pagamento único', 0] };
-const hojeISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+// hojeISO() vem de financeiro.js
 const somarMeses = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
 const emCortesia = (c) => !!c.cortesia_ate && c.cortesia_ate >= hojeISO();
 
