@@ -102,8 +102,9 @@ async function avisos() {
       ${n.texto ? `<p>${esc(n.texto)}</p>` : ''}<p class="vazio">${dataBR(n.created_at)}</p></div><div class="acoes">${n.link ? `<a class="btn sec mini" href="${esc(n.link)}" data-abrir="${n.id}">Abrir</a>` : ''}</div></div>`).join('') : '<p class="vazio">Nenhum aviso por enquanto.</p>'}</div>
     <div class="caixa"><h2>O que você quer receber</h2>
       <form id="av-pref">${Object.entries(AVISOS_OPCIONAIS).map(([k, v]) => `<label class="inline"><input type="checkbox" data-av="${k}"${p.avisos_desligados.includes(k) ? '' : ' checked'}> ${v}</label>`).join('')}
-        <p class="vazio">Pagamento, ingresso, vaga na lista de espera, convite e resultado são avisos necessários e não podem ser desligados. Hoje os avisos aparecem só aqui dentro do site; e-mail e notificação no celular ainda não estão ligados.</p>
+        <p class="vazio">Pagamento, ingresso, vaga na lista de espera, convite e resultado são avisos necessários e não podem ser desligados. Para receber também no celular, ative os avisos no aparelho no quadro acima.</p>
         <button class="btn sec" type="submit">Salvar preferências</button></form></div>`;
+  if (typeof cartaoPush === 'function') { const d = document.createElement('div'); app.querySelector('.linha')?.before(d); cartaoPush(d); }
   $('#av-ler')?.addEventListener('click', async () => { try { await q(sb.rpc('marcar_avisos_lidos', { p_id: null })); rotear(); } catch (err) { falha(err); } });
   $$('[data-abrir]').forEach((a) => a.addEventListener('click', () => { sb.rpc('marcar_avisos_lidos', { p_id: a.dataset.abrir }).then(() => {}, () => {}); }));
   $('#av-pref').addEventListener('submit', async (ev) => { ev.preventDefault(); try { await q(sb.rpc('salvar_preferencias_avisos', { p_desligados: $$('[data-av]').filter((c) => !c.checked).map((c) => c.dataset.av) })); aviso('Preferências salvas.'); } catch (err) { falha(err); } });

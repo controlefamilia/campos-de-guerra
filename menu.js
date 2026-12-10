@@ -95,7 +95,7 @@ function renderLateral() {
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
     window.addEventListener('hashchange', fechar);
   }
-  const menus = menusLaterais();
+  const menus = typeof MODO_APP !== 'undefined' && MODO_APP ? menusDoApp(menusLaterais()) : menusLaterais();
   if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
   const h = location.hash || '#/';

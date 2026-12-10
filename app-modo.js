@@ -43,6 +43,16 @@ function portaApp(caminho) {
   return true;
 }
 
+// O app é o resumo do site: só o que se usa no dia a dia. Configurações ficam no site completo.
+function menusDoApp(menus) {
+  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
+  const extra = {
+    site: user ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'hall', rot: 'Hall dos Operadores', href: '#/hall' }] : [],
+    admin: [{ ic: 'financeiro', rot: 'Recebimentos', href: '#/painel/recebimentos' }],
+  };
+  return menus.map((m) => ({ ...m, itens: [...m.itens.filter((i) => !i.sub && (fica[m.id] || []).includes(i.href)), ...(extra[m.id] || [])] }));
+}
+
 // Moldura do app: barra do topo com título, menu lateral com perfil e barra de atalhos embaixo
 const ATALHOS_APP = {
   site: [['inicio', 'Início', '#/'], ['evento', 'Jogos', '#/eventos'], ['ingresso', 'Ingressos', '#/ingressos'], ['operador', 'Central', '#/operador']],
@@ -92,12 +102,13 @@ function renderApp() {
     lat.querySelector('.lt-quem')?.remove();
     lat.insertAdjacentHTML('afterbegin', `<div class="app-perfil"><i>${esc((nome[0] || '?').toUpperCase())}</i><span><b>${esc(nome.split(' ')[0] || 'Operador')}</b><small>${esc(user.email || '')}</small></span></div>`);
     lat.insertAdjacentHTML('beforeend', `<a class="lt-item" href="${elo('site', '#/app')}">${ic('baixar')}<span>Compartilhar o app</span></a>
-      <a class="lt-item" href="${elo('site', '#/senha')}">${ic('seguranca')}<span>Trocar senha</span></a>
+      <a class="lt-item" href="${RAIZ}?app=0#/" target="_blank" rel="noopener">${ic('painel')}<span>Site completo e configurações</span></a>
       <button type="button" class="lt-item app-sair">${ic('sair')}<span>Sair da conta</span></button>`);
     lat.querySelector('.app-sair').addEventListener('click', sairApp);
   }
 }
 async function sairApp() {
+  await desligarPushDoAparelho();
   navigator.serviceWorker?.controller?.postMessage('limpar');
   Object.keys(localStorage).filter((k) => k.startsWith('cdb-cache:mapas:')).forEach((k) => localStorage.removeItem(k));
   await sb.auth.signOut();
@@ -148,7 +159,7 @@ async function baixarApp() {
     ${MODO_APP ? '<div class="caixa"><span class="chip ok">Instalado</span> Você já está usando o app. Mande o link abaixo para os amigos.</div>' : ''}
     <div class="app-lojas">
       <div class="caixa app-loja${ios ? ' sugerido' : ''}"><span class="app-loja-ic">${apple}</span><b>APP para iOS</b><small>iPhone e iPad</small>
-        <button type="button" class="btn" id="ba-apple">Instalar no iPhone</button><small class="vazio">Abre o guia de 2 toques no Safari</small></div>
+        <button type="button" class="btn" id="ba-apple">Baixar o app</button><small class="vazio">Abre o guia de 2 toques no Safari</small></div>
       <div class="caixa app-loja${!ios ? ' sugerido' : ''}"><span class="app-loja-ic">${robo}</span><b>APP para Android</b><small>Samsung, Motorola, Xiaomi e outros</small>
         ${apk ? `<a class="btn" href="${RAIZ + APK_APP}" download="Airsoft Base Brasil.apk" id="ba-android">Baixar o app</a>` : '<button type="button" class="btn" id="ba-android">Baixar o app</button>'}
         <small class="vazio">${apk ? 'Na primeira vez, toque em "Permitir" para instalar' : 'Instala direto pelo Chrome'}</small></div>
@@ -181,3 +192,65 @@ function guiaApple() {
   g.querySelector('.popup-fechar').addEventListener('click', fechar);
   g.addEventListener('click', (ev) => { if (ev.target === g) fechar(); });
 }
+
+/* ---------------- Avisos no celular (Web Push) com som de ferrolho ---------------- */
+const pushSuportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const somFerrolho = () => { try { const a = new Audio(RAIZ + 'assets/ferrolho.mp3'); a.volume = 0.9; a.play().catch(() => {}); navigator.vibrate?.([60, 40, 60, 40, 140]); } catch { /* sem som neste aparelho */ } };
+function b64ParaBytes(b) { const p = '='.repeat((4 - (b.length % 4)) % 4); const s = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); }
+async function gravarInscricao(sub) {
+  const j = sub.toJSON();
+  await q(sb.from('push_inscricoes').upsert({ user_id: user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, aparelho: navigator.userAgent.slice(0, 160) }, { onConflict: 'endpoint' }));
+}
+async function ativarPush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { aviso('Os avisos ficaram bloqueados. Para liberar: configurações do celular > Notificações > Airsoft Base Brasil.', true); return false; }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const { data, error } = await sb.functions.invoke('push', { body: { acao: 'chave' } });
+    if (error || !data?.chave) throw new Error('Não foi possível ligar os avisos agora. Tente de novo.');
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaBytes(data.chave) });
+  }
+  await gravarInscricao(sub);
+  somFerrolho();
+  sb.functions.invoke('push', { body: { acao: 'testar' } }).catch(() => {});
+  return true;
+}
+async function desligarPushDoAparelho() {
+  try {
+    if (!pushSuportado() || !user) return;
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (!sub) return;
+    await sb.from('push_inscricoes').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+  } catch { /* segue saindo da conta */ }
+}
+// Quadro "Ativar avisos no celular" (início do app e central de avisos)
+async function cartaoPush(el) {
+  if (!el || !user) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (!pushSuportado()) {
+    if (ios && !MODO_APP) el.innerHTML = `<div class="caixa app-push"><span class="app-push-ic">${ic('sino')}</span><div><b>Avisos no iPhone</b><p>Instale o app na tela de início para receber vaga liberada e lembrete do jogo.</p></div><a class="btn mini" href="#/app">Baixar o app</a></div>`;
+    return;
+  }
+  const sub = Notification.permission === 'granted' ? await navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).catch(() => null) : null;
+  if (sub) { gravarInscricao(sub).catch(() => {}); el.innerHTML = ''; return; }
+  if (Notification.permission === 'denied') {
+    el.innerHTML = `<div class="caixa app-push"><span class="app-push-ic">${ic('sino')}</span><div><b>Avisos bloqueados</b><p>Libere em: configurações do celular > Notificações > Airsoft Base Brasil.</p></div></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="caixa app-push"><span class="app-push-ic">${ic('sino')}</span><div><b>Ative os avisos no celular</b><p>Vaga liberada, jogo de amanhã e pagamento confirmado, com som de ferrolho.</p></div><button type="button" class="btn mini" id="push-ativar">Ativar</button></div>`;
+  const bt = $('#push-ativar', el);
+  bt.addEventListener('click', async () => {
+    bt.disabled = true;
+    try { if (await ativarPush()) { el.innerHTML = `<div class="caixa app-push ok"><span class="app-push-ic">${ic('sino')}</span><div><b>Avisos ligados</b><p>Em instantes chega um aviso de teste neste aparelho.</p></div></div>`; } else bt.disabled = false; }
+    catch (e) { falha(e); bt.disabled = false; }
+  });
+}
+// App aberto: o aviso chega com som de ferrolho e aparece na tela
+navigator.serviceWorker?.addEventListener('message', (ev) => {
+  if (ev.data?.tipo !== 'push') return;
+  somFerrolho(); aviso(ev.data.titulo || 'Novo aviso');
+  if (typeof contarSino === 'function') contarSino().catch(() => {});
+  if (typeof contarAvisos === 'function') contarAvisos().catch(() => {});
+});
