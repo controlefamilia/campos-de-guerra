@@ -18,6 +18,8 @@ Object.assign(ICONES, {
   sair: '<path d="M14 4.5h4.5v15H14"/><path d="M10 8l-4 4 4 4M6 12h9.5"/>',
   baixar: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
   mais: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
+  lupa: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  filtro: '<path d="M4 6.5h16M7 12h10M10 17.5h4"/>',
 });
 
 // Tela de acesso no app: logo grande no alto, login no meio e Área Restrita embaixo
@@ -273,3 +275,13 @@ function tabelasEmCartoes() {
 }
 new MutationObserver(() => { if (!agendouCartoes) { agendouCartoes = true; requestAnimationFrame(tabelasEmCartoes); } })
   .observe(document.querySelector('main') || document.body, { childList: true, subtree: true });
+
+/* iPhone: data vazia mostra "dd/mm/aaaa" (o Safari deixa o campo em branco) */
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+  document.documentElement.classList.add('ios');
+  const marcarDatas = () => document.querySelectorAll('input[type=date]').forEach((i) => i.classList.toggle('vazio', !i.value));
+  new MutationObserver(marcarDatas).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('input', (ev) => { if (ev.target.type === 'date') ev.target.classList.toggle('vazio', !ev.target.value); }, true);
+  document.addEventListener('change', (ev) => { if (ev.target.type === 'date') ev.target.classList.toggle('vazio', !ev.target.value); }, true);
+  marcarDatas();
+}

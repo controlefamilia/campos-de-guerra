@@ -204,6 +204,22 @@ function blocoMapa(c) {
   return `<p class="vazio">O ponto exato da entrada ainda não foi cadastrado pelo campo.</p>${c.endereco ? `<div class="acoes"><a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}">Buscar o endereço no Google Maps</a></div>` : ''}`;
 }
 
+// Barra de busca com lupa e botão "Filtros" que abre e fecha a gaveta de filtros
+function barraBusca(p, dica) {
+  return `<div class="busca-barra"><span class="busca-lupa">${ic('lupa')}</span><input type="search" id="${p}-texto" placeholder="${esc(dica)}" aria-label="${esc(dica)}" enterkeyhint="search" autocomplete="off">
+    <button type="button" class="busca-filtro-btn" id="${p}-abrir" aria-expanded="false" aria-controls="${p}-filtros">${ic('filtro')}<span>Filtros</span><i id="${p}-qtd" hidden></i></button></div>`;
+}
+function ligarBarraBusca(p, filtros, aoMudar) {
+  const bt = $('#' + p + '-abrir'), gaveta = $('#' + p + '-filtros'), qtd = $('#' + p + '-qtd');
+  const contar = () => { const n = filtros.filter((s) => { const el = $(s); return el && (el.type === 'checkbox' ? el.checked : el.value); }).length; qtd.hidden = !n; qtd.textContent = n; };
+  bt.addEventListener('click', () => { const abrir = !gaveta.classList.contains('aberta'); gaveta.classList.toggle('aberta', abrir); bt.setAttribute('aria-expanded', String(abrir)); bt.classList.toggle('ativo', abrir); });
+  filtros.forEach((s) => $(s)?.addEventListener('input', contar));
+  $('#' + p + '-texto')?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); });
+  if (filtros.some((s) => { const el = $(s); return el && (el.type === 'checkbox' ? el.checked : el.value); })) { gaveta.classList.add('aberta'); bt.setAttribute('aria-expanded', 'true'); bt.classList.add('ativo'); }
+  contar();
+  return contar;
+}
+
 async function eventosPagina() {
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
@@ -214,16 +230,16 @@ async function eventosPagina() {
   const ufs = [...new Set(listaCampos.map((c) => c.uf).filter(Boolean))].sort();
   app.innerHTML = `
     ${capaPagina('eventos', 'Agenda', 'Jogos', 'Todos os jogos abertos nos campos da plataforma.')}
-    <div class="caixa busca" id="busca-eventos"><h2>Buscar jogos</h2>
-      <div class="campos-form">
-        <label>Campo, jogo ou cidade<input type="search" id="b-texto" placeholder="Ex.: Chernobyl, CQB, Uberlândia"></label>
+    <div class="caixa busca busca-compacta" id="busca-eventos">
+      ${barraBusca('b', 'Buscar campo, jogo ou cidade')}
+      <div class="busca-filtros" id="b-filtros"><div class="busca-filtros-dentro"><div class="campos-form">
         <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
         <label>Modalidade<select id="b-mod"><option value="">Todas</option>${opcoes(modalidades)}</select></label>
         <label>A partir de<input type="date" id="b-data"></label>
         <label>Preço até (R$)<input type="number" id="b-preco" min="0" step="1"></label>
       </div>
       <div class="linha"><label class="inline"><input type="checkbox" id="b-vagas"> Só jogos com vagas</label><label class="inline"><input type="checkbox" id="b-ini"> Jogos para iniciantes</label><button class="btn sec mini" type="button" id="b-limpar">Limpar busca</button></div>
-    </div>
+    </div></div></div>
     <div class="linha"><div><p class="rotulo">// Próximos jogos</p><h2>Agenda aberta</h2></div><span class="vazio" id="b-total"></span></div>
     <div id="b-resultado"></div>`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -236,7 +252,8 @@ async function eventosPagina() {
       : `<p class="vazio">${eventos.length ? 'Nenhum jogo com estes filtros. Tente limpar a busca.' : 'Nenhum jogo aberto no momento.'}</p>`;
   };
   ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas', '#b-ini'].forEach((s) => $(s).addEventListener('input', filtrar));
-  $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; $('#b-ini').checked = false; filtrar(); });
+  const contarFiltros = ligarBarraBusca('b', ['#b-uf', '#b-mod', '#b-data', '#b-preco', '#b-vagas', '#b-ini'], filtrar);
+  $('#b-limpar').addEventListener('click', () => { ['#b-texto', '#b-uf', '#b-mod', '#b-data', '#b-preco'].forEach((s) => { $(s).value = ''; }); $('#b-vagas').checked = false; $('#b-ini').checked = false; contarFiltros(); filtrar(); });
   filtrar();
 }
 
@@ -248,8 +265,10 @@ async function campos(consulta) {
   const favoritos = lista.filter((c) => favs.includes(c.id));
   app.innerHTML = `${capaPagina('campos', 'Onde jogar', 'Campos', 'Todos os campos da plataforma. Busque pelo nome ou pela cidade.')}
     ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="campos-grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
-    <div class="caixa busca campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
-      <div class="filtros-campo"><label class="inline"><input type="checkbox" id="bc-ini"${pc.get('iniciante') ? ' checked' : ''}> Recebe iniciantes</label><label class="inline"><input type="checkbox" id="bc-aluga"${pc.get('aluguel') ? ' checked' : ''}> Aluga equipamento</label></div></div>
+    <div class="caixa busca busca-compacta">
+      ${barraBusca('bc', 'Buscar campo pelo nome ou cidade')}
+      <div class="busca-filtros" id="bc-filtros"><div class="busca-filtros-dentro"><div class="campos-form"><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
+      <div class="filtros-campo"><label class="inline"><input type="checkbox" id="bc-ini"${pc.get('iniciante') ? ' checked' : ''}> Recebe iniciantes</label><label class="inline"><input type="checkbox" id="bc-aluga"${pc.get('aluguel') ? ' checked' : ''}> Aluga equipamento</label></div></div></div></div>
     <div id="bc-resultado"></div>
     ${ufs.length ? `<div class="caixa"><h2>Airsoft por estado</h2><div class="acoes">${ufs.map((u) => `<a class="chip" href="/airsoft/${u.toLowerCase()}">${esc(NOME_UF[u] || u)}</a>`).join('')}</div></div>` : ''}
     ${chamadaPlanos(true)}`;
@@ -260,6 +279,7 @@ async function campos(consulta) {
     const r = lista.filter((c) => (!t || sem(c.nome + ' ' + (c.cidade || '')).includes(t)) && (!uf || c.uf === uf) && (!ini || c.aceita_iniciante) && (!alu || c.aluga_equipamento));
     $('#bc-resultado').innerHTML = r.length ? `<div class="campos-grade">${r.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Nenhum campo encontrado. Tente outro nome ou cidade.</p>';
   };
+  ligarBarraBusca('bc', ['#bc-uf', '#bc-ini', '#bc-aluga'], filtrar);
   $('#bc-texto').addEventListener('input', filtrar); $('#bc-uf').addEventListener('input', filtrar); $('#bc-ini').addEventListener('change', filtrar); $('#bc-aluga').addEventListener('change', filtrar); filtrar();
 }
 

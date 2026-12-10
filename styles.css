@@ -1158,3 +1158,45 @@ body.modo-app #nav .nuvem { min-height: 34px; }
 body.modo-app .topo a, body.modo-app .topo button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 380px) { body.modo-app #nav .nuvem span, body.modo-app #nav .nuvem b { display: none; } }
 @media (pointer: coarse) { #abrir-menu { width: 42px; height: 42px; } }
+
+/* Busca compacta: barra com lupa e gaveta de filtros que abre e fecha */
+.busca-compacta { padding: 10px; gap: 0; }
+.busca-barra { display: flex; align-items: center; gap: 8px; }
+.busca-barra input[type=search] { flex: 1; min-width: 0; padding-left: 38px; border-radius: 12px; height: 44px; }
+.busca-lupa { position: absolute; margin-left: 12px; width: 18px; height: 18px; color: var(--texto-2); pointer-events: none; display: grid; place-items: center; }
+.busca-barra { position: relative; }
+.busca-lupa .ic { width: 18px; height: 18px; }
+.busca-filtro-btn { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--borda-forte); background: var(--painel-2); color: var(--caqui-claro); font: 600 12px var(--corpo); cursor: pointer; touch-action: manipulation; }
+.busca-filtro-btn .ic { width: 17px; height: 17px; }
+.busca-filtro-btn.ativo { border-color: var(--caqui-escuro); background: rgba(196, 176, 139, .12); }
+.busca-filtro-btn i { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--caqui); color: #1B1A14; font: 700 10.5px/18px var(--corpo); font-style: normal; text-align: center; }
+.busca-filtros { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+.busca-filtros.aberta { grid-template-rows: 1fr; }
+.busca-filtros-dentro { overflow: hidden; min-height: 0; }
+.busca-filtros.aberta .busca-filtros-dentro { padding-top: 12px; margin-top: 10px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+.busca-filtros .linha { flex-wrap: wrap; gap: 10px 16px; }
+@media (max-width: 400px) { .busca-filtro-btn span { display: none; } .busca-filtro-btn { width: 44px; justify-content: center; padding: 0; } }
+
+/* Telas de acesso no celular (site): quadro no alto, inteiro na tela e compacto */
+@media (max-width: 760px) {
+  .acesso:not(.acesso-app) { align-items: flex-start; min-height: calc(100dvh - 64px); }
+  .acesso:not(.acesso-app)::before { background: linear-gradient(180deg, rgba(16, 18, 15, .6) 0%, rgba(16, 18, 15, .88) 40%, rgba(16, 18, 15, .96) 100%); }
+  .acesso:not(.acesso-app) .acesso-form { padding: 16px 16px 24px; gap: 6px; }
+  .acesso:not(.acesso-app) .rotulo { margin: 0; font-size: 10.5px; }
+  .acesso:not(.acesso-app) .caixa.estreita { padding: 16px 16px 24px; gap: 8px; border-radius: 14px; }
+  .acesso:not(.acesso-app) .caixa.estreita h1 { font-size: 26px; margin: 0; }
+  .acesso:not(.acesso-app) .caixa.estreita form { gap: 8px; }
+  .acesso:not(.acesso-app) .caixa.estreita label { font-size: 11.5px; gap: 4px; }
+  .acesso:not(.acesso-app) .caixa.estreita input:not([type=checkbox]) { min-height: 40px; height: 40px; }
+  .acesso:not(.acesso-app) .caixa.estreita p { margin: 2px 0; font-size: 12.5px; }
+  .acesso:not(.acesso-app) .caixa.estreita .btn { width: 100%; min-height: 42px; }
+  .acesso:not(.acesso-app) .caixa.estreita label.inline { font-size: 12px; }
+  .acesso:not(.acesso-app) .perfis-acesso { gap: 6px; }
+  .acesso:not(.acesso-app) .perfil-acesso { min-height: 72px; padding: 8px; border-radius: 10px; }
+  .acesso:not(.acesso-app) .perfil-acesso b { font-size: 12px; }
+  .acesso:not(.acesso-app) .perfil-acesso small { display: none; }
+  .acesso:not(.acesso-app) .perfil-txt { font-size: 12px; margin: 0; }
+}
+/* iPhone: campo de data vazio mostra o formato, como nos outros aparelhos */
+html.ios input[type=date].vazio::before { content: 'dd/mm/aaaa'; color: var(--texto-2); }
+html.ios input[type=date].vazio:focus::before { content: ''; }
