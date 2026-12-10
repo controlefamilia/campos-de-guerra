@@ -42,7 +42,6 @@ function menusLaterais() {
     { ic: 'evento', rot: 'Jogos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
-    { ic: 'campo', rot: 'Planos para campos e lojas', href: '#/planos' },
     { ic: 'beneficio', rot: 'Primeiro jogo', sub: [{ rot: 'Guia do iniciante', href: '#/guia' }, { rot: 'Calculadora de FPS', href: '#/calculadora' }] },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
@@ -109,6 +108,7 @@ function renderLateral() {
   $('#lateral').innerHTML = `${menus.length > 1 ? `<div class="lt-abas" role="tablist">${menus.map((m) => `<button type="button" role="tab" aria-selected="${m.id === abaLateral}" class="${m.id === abaLateral ? 'ativa' : ''}" data-aba="${m.id}">${m.rot}</button>`).join('')}</div>` : ''}
     <nav>${atual.itens.map(item).join('')}</nav>
     ${user ? `<p class="lt-quem">${esc((perfil?.nome || user.email || '').trim())}</p>` : '<a class="btn" href="' + elo('site', '#/cadastro') + '">Criar perfil</a>'}
+    ${AREA === 'site' ? `<a class="btn lt-planos" href="${elo('site', '#/planos')}">Nossos Planos</a>` : ''}
     ${AREA === 'site' ? '<a class="lt-restrita" href="equipe/" title="Comando, Equipe e Lojista">Área restrita</a>' : ''}`;
   $$('[data-aba]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { abaLateral = b.dataset.aba; renderLateral(); }));
   $$('[data-grupo]', $('#lateral')).forEach((b) => b.addEventListener('click', () => { if (abertosLateral.has(b.dataset.grupo)) abertosLateral.delete(b.dataset.grupo); else abertosLateral.add(b.dataset.grupo); const sub = b.nextElementSibling; const abrir = sub.hidden; sub.hidden = !abrir; b.classList.toggle('aberto', abrir); b.setAttribute('aria-expanded', abrir); }));
