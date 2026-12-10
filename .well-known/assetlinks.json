@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "br.com.airsoftbasebrasil.app",
+        "sha256_cert_fingerprints": ["97:99:C7:53:69:C1:D9:FD:2F:E4:D6:D7:00:EC:13:08:3E:72:D7:86:FE:31:18:6A:52:20:A1:64:FE:9E:CF:04"]
+      }
+    }]
