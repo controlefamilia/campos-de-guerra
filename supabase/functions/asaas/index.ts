@@ -234,6 +234,8 @@ async function assinar(d: any) {
   const nome = String(d?.cliente?.nome ?? "").trim(), doc = soDigitos(d?.cliente?.documento), email = String(d?.cliente?.email ?? "").trim().toLowerCase();
   const telefone = soDigitos(d?.cliente?.telefone) || null;
   const forma = ["pix", "boleto", "cartao"].includes(d?.forma) ? d.forma : "pix";
+  const { data: fp } = await adm.from("formas_pagamento_planos").select("ativo").eq("forma", forma).maybeSingle();
+  if (fp && !fp.ativo) return erro("Esta forma de pagamento não está disponível agora. Escolha outra.");
   if (nome.length < 3) return erro("Informe o seu nome completo ou a razão social.");
   if (doc.length !== 11 && doc.length !== 14) return erro("Informe um CPF (11 números) ou CNPJ (14 números) válido.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return erro("Informe um e-mail válido: é por ele que chega o seu cadastro.");
