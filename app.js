@@ -1347,7 +1347,7 @@ async function equipeDoCampo(campoId, minhas) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/assinar\/([a-z_]+)(?:\?(.*))?$/, checkoutPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/assinar\/([a-z_]+)(?:\?(.*))?$/, checkoutPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/app$/, baixarApp], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
@@ -1375,6 +1375,7 @@ async function rotear() {
     if (nivel.data && nivel.data.currentLevel === 'aal1' && nivel.data.nextLevel === 'aal2' && await pedirCodigo()) return;
     if (!autorizado() && caminho !== '/senha') { negadoArea(); return; }
   }
+  if (typeof portaApp === 'function' && portaApp(caminho)) return;
   if (user && (AREA === 'equipe' || /^\/minha-loja/.test(caminho)) && typeof bloqueadoPorPagamento === 'function' && await bloqueadoPorPagamento(caminho)) return;
   for (const [re, fn] of rotas) {
     const m = caminho.match(re);

@@ -128,6 +128,7 @@ function renderNav() {
   if (user && AREA === 'site') contarAvisos().catch(() => {});
   document.body.classList.toggle('sem-lateral', AREA !== 'site' && !user);
   if (AREA === 'site' || user) renderLateral();
+  if (typeof renderApp === 'function') renderApp();
 }
 
 /* ---------------- Página inicial: o que é o Airsoft Base Brasil ---------------- */
@@ -195,6 +196,7 @@ function vestirAcesso() {
   tela.innerHTML = `<img src="${fotoBanco(f.base, 1280)}" srcset="${fotoBanco(f.base, 720)} 720w, ${fotoBanco(f.base, 1280)} 1280w" sizes="100vw" alt="" decoding="async" fetchpriority="high"><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
   caixa.replaceWith(tela);
   tela.querySelector('.acesso-form').appendChild(caixa);
+  if (typeof vestirApp === 'function') vestirApp(tela);
 }
 
 // Cabeçalho das páginas de campo e de evento: usa a foto cadastrada (quando existe) como fundo
@@ -222,6 +224,7 @@ function capaPagina(chave, rotulo, titulo, apoio) {
 }
 
 async function inicio() {
+  if (typeof MODO_APP !== 'undefined' && MODO_APP && user) return inicioApp();
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
