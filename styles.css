@@ -1201,8 +1201,9 @@ body.modo-app .topo a, body.modo-app .topo button { touch-action: manipulation; 
 html.ios input[type=date].vazio::before { content: 'dd/mm/aaaa'; color: var(--texto-2); }
 html.ios input[type=date].vazio:focus::before { content: ''; }
 @media (max-width: 760px) {
-  .acesso-cadastro .caixa.estreita form { gap: 6px; }
-  .acesso-cadastro .caixa.estreita input:not([type=checkbox]) { min-height: 38px; height: 38px; }
+  .acesso.acesso-cadastro:not(.acesso-app) .caixa.estreita form { gap: 5px; }
+  .acesso.acesso-cadastro:not(.acesso-app) .caixa.estreita input:not([type=checkbox]) { min-height: 36px; height: 36px; }
+  .acesso.acesso-cadastro:not(.acesso-app) .caixa.estreita h1 { font-size: 24px; }
   .acesso-cadastro .caixa.estreita label > small.dica { font-size: 10.5px; }
   .acesso:not(.acesso-app) .acesso-form { padding-top: 12px; }
 }
