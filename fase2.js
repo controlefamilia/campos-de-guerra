@@ -327,10 +327,10 @@ async function blocosFase2(e, perms) {
   return `${fechado ? '<div class="caixa destaque"><span class="chip ok">Financeiro fechado</span><p>O fechamento deste jogo foi feito. Vendas, estornos e lançamentos ficam travados até alguém reabrir no financeiro do jogo.</p></div>' : ''}
     <div class="caixa" data-perm="eventos.gerenciar"><h2>Lotes e tipos de ingresso</h2>
       <p class="sub">Sem lote cadastrado, vale o preço do jogo. Com lotes, o site vende os que estão dentro do prazo e com quantidade disponível, na ordem definida.</p>
-      ${lotes.length ? `<div class="tabela-box"><table><thead><tr><th>Lote</th><th>Preço</th><th>Vendidos</th><th>Período</th><th>Situação</th><th></th></tr></thead><tbody>
-        ${lotes.map((l) => `<tr><td>${esc(l.nome)}<br><span class="vazio">Ordem ${l.ordem}</span></td><td>${brl(l.preco_centavos)}</td><td>${l.vendidos}${l.quantidade ? ' / ' + l.quantidade : ''}</td>
-          <td>${l.inicio_venda ? dataBR(l.inicio_venda) : 'Desde já'}<br>${l.fim_venda ? 'até ' + dataBR(l.fim_venda) : 'sem data final'}</td>
-          <td><span class="chip ${l.disponivel ? 'ok' : 'cinza'}">${!l.ativo ? 'Desligado' : l.disponivel ? 'À venda' : l.quantidade && l.vendidos >= l.quantidade ? 'Esgotado' : 'Fora do prazo'}</span></td>
+      ${lotes.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Lote</th><th>Preço</th><th>Vendidos</th><th>Período</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${lotes.map((l) => `<tr><td data-rot="Lote"><b>${esc(l.nome)}</b><br><span class="vazio">Ordem ${l.ordem}</span></td><td data-rot="Preço">${brl(l.preco_centavos)}</td><td data-rot="Vendidos">${l.vendidos}${l.quantidade ? ' / ' + l.quantidade : ''}</td>
+          <td data-rot="Período">${l.inicio_venda ? dataBR(l.inicio_venda) : 'Desde já'}<br>${l.fim_venda ? 'até ' + dataBR(l.fim_venda) : 'sem data final'}</td>
+          <td data-rot="Situação"><span class="chip ${l.disponivel ? 'ok' : 'cinza'}">${!l.ativo ? 'Desligado' : l.disponivel ? 'À venda' : l.quantidade && l.vendidos >= l.quantidade ? 'Esgotado' : 'Fora do prazo'}</span></td>
           <td><div class="acoes"><button class="btn sec mini" type="button" data-lote-ativo="${l.id}" data-para="${l.ativo ? '0' : '1'}">${l.ativo ? 'Desligar' : 'Ligar'}</button>
           ${l.vendidos === 0 ? `<button class="btn sec mini" type="button" data-lote-del="${l.id}">Excluir</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum lote cadastrado.</p>'}
       <form id="novo-lote"><div class="campos-form">
