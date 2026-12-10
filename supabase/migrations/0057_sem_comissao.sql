@@ -7,3 +7,5 @@ language plpgsql security definer set search_path = '' as $$
 begin
   raise exception 'A plataforma não cobra mais comissão das lojas.';
 end $$;
+update public.planos_venda set subtitulo = 'Mais produtos na frente de quem joga' where codigo = 'loja_premium';
+update public.planos_venda set subtitulo = 'Vitrine cheia e destaque máximo' where codigo = 'loja_master';
