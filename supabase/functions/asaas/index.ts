@@ -190,6 +190,16 @@ Deno.serve(async (req) => {
       const w = ja ? await asaas(`/webhooks/${ja.id}`, "PUT", corpo) : await asaas("/webhooks", "POST", corpo);
       return json({ ok: true, id: w?.id, atualizado: !!ja });
     }
+    if (dados?.acao === "simular_pago") {
+      // Só no Sandbox: escolhe a forma (Pix ou boleto) e confirma o pagamento de mentira, para testar o aviso e a baixa
+      if (AMBIENTE !== "sandbox") return erro("Simulação só existe no ambiente de teste.");
+      const { data: cob } = await adm.from("asaas_cobrancas").select("*").eq("id", String(dados.id ?? "")).maybeSingle();
+      if (!cob?.asaas_pagamento_id) return erro("Cobrança não encontrada.", 404);
+      const forma = dados.forma === "BOLETO" ? "BOLETO" : "PIX";
+      await asaas(`/payments/${cob.asaas_pagamento_id}`, "PUT", { billingType: forma });
+      await asaas(`/sandbox/payment/${cob.asaas_pagamento_id}/confirm`, "POST", {});
+      return json({ cobranca: await aplicar(cob, await asaas(`/payments/${cob.asaas_pagamento_id}`)) });
+    }
     if (["sincronizar", "cancelar"].includes(dados?.acao)) {
       if (!UUID.test(String(dados.id ?? ""))) return erro("Cobrança inválida.");
       const { data: cob } = await adm.from("asaas_cobrancas").select("*").eq("id", dados.id).maybeSingle();

@@ -52,6 +52,7 @@ async function recebimentos() {
             <a class="btn sec mini" href="${RAIZ}#/pagar/${c.token}" target="_blank" rel="noopener">Ver página</a>
             <button class="btn sec mini" type="button" data-as-sync="${c.id}">Atualizar</button>
             ${['pendente', 'vencido'].includes(c.status) ? `<button class="btn sec mini" type="button" data-as-cancelar="${c.id}">Cancelar</button>` : ''}
+            ${c.ambiente === 'sandbox' && ['pendente', 'vencido'].includes(c.status) ? `<button class="btn sec mini" type="button" data-as-simular="${c.id}" data-forma="PIX">Simular Pix pago</button><button class="btn sec mini" type="button" data-as-simular="${c.id}" data-forma="BOLETO">Simular boleto pago</button>` : ''}
             ${c.comprovante_url ? `<a class="btn sec mini" href="${esc(c.comprovante_url)}" target="_blank" rel="noopener">Comprovante</a>` : ''}</div></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio">Nenhuma cobrança ainda. Crie a primeira em "Nova cobrança", ou use o botão "Cobrar pelo Asaas" em Receita da plataforma e em Financeiro das lojas.</p>'}</div>`;
   const nova = () => formCobrancaAsaas({ origem: 'avulsa', aoCriar: recebimentos });
@@ -64,6 +65,9 @@ async function recebimentos() {
   $$('[data-as-link]').forEach((b) => b.addEventListener('click', () => modalLinkAsaas(lista.find((c) => c.id === b.dataset.asLink))));
   $$('[data-as-sync]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true; try { await chamarAsaas({ acao: 'sincronizar', id: b.dataset.asSync }); aviso('Situação conferida no Asaas.'); recebimentos(); } catch (e) { b.disabled = false; falha(e); }
+  }));
+  $$('[data-as-simular]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true; try { await chamarAsaas({ acao: 'simular_pago', id: b.dataset.asSimular, forma: b.dataset.forma }); aviso('Pagamento de teste confirmado no Sandbox.'); recebimentos(); } catch (e) { b.disabled = false; falha(e); }
   }));
   $$('[data-as-cancelar]').forEach((b) => b.addEventListener('click', async () => {
     const c = lista.find((x) => x.id === b.dataset.asCancelar);
