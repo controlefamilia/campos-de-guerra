@@ -32,9 +32,12 @@ li { margin-bottom: 1.6mm; }
 .dica { border-left: 3px solid #B5A181; padding: 2mm 4mm; background: rgba(181,161,129,.08); border-radius: 0 8px 8px 0; color: #CFC9B8; margin-top: 5mm; }
 .rodape { position: absolute; left: 17mm; right: 17mm; bottom: 9mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #6F6B5F; border-top: 1px solid #292F25; padding-top: 2.5mm; }
 /* capa */
-.capa { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 30mm;
-  background: linear-gradient(180deg, rgba(16,18,15,.15), #10120F 72%), url('file:///home/claude/og/base.jpg') center top / cover; }
-.capa .logo { position: absolute; top: 22mm; left: 17mm; display: flex; align-items: center; gap: 12px; }
+.capa { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 30mm; background: #070807; }
+.capa .foto { position: absolute; inset: 0 0 35% 0; background: url('file:///home/claude/folheto/base_pb.jpg') center top / cover; }
+.capa .fumaca { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,8,7,.55) 0%, rgba(7,8,7,.2) 22%, rgba(7,8,7,.75) 48%, #070807 66%),
+  radial-gradient(ellipse at 80% 15%, rgba(255,255,255,.06), transparent 45%); }
+.capa > *:not(.foto):not(.fumaca) { position: relative; }
+.capa .logo { position: absolute !important; top: 22mm; left: 17mm; display: flex; align-items: center; gap: 12px; }
 .capa .logo img { width: 64px; }
 .capa .logo b { font-family: Bebas; font-size: 24pt; line-height: .95; color: #E0D6C4; }
 .capa h1 { font-size: 60pt; line-height: .92; }
@@ -44,7 +47,7 @@ li { margin-bottom: 1.6mm; }
 .capa .faixa span { border: 1px solid #3A4234; background: rgba(25,28,23,.85); border-radius: 999px; padding: 1.5mm 4mm; font-size: 9pt; color: #E0D6C4; }
 </style></head><body>
 
-<section class="pag capa">
+<section class="pag capa"><div class="foto"></div><div class="fumaca"></div>
   <div class="logo"><img src="file:///home/claude/campos-de-guerra/assets/logo.png" alt=""><b>AIRSOFT<br>BASE BRASIL</b></div>
   <p class="rot">// Guia de boas-vindas</p>
   <h1>Guia do <em>Comando</em><br>e da <em>Equipe</em></h1>
