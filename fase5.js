@@ -82,13 +82,13 @@ async function hallPage() {
     if (tipo === 'equipes') {
       const l = await q(sb.rpc('hall_rapido', { p_tipo: 'equipes', p_temporada: t?.id || null, p_ano: anoSel, p_uf: null, p_campo: null, p_modalidade: null }));
       $('#hl-cab').innerHTML = '<tr><th>Pos.</th><th>Unidade</th><th>Média por participação</th><th>Pontos totais</th><th>Participações</th><th>Operadores</th></tr>';
-      $('#hl-linhas').innerHTML = l.map((e) => `<tr><td>${e.pos}</td><td><a href="#/unidade/${e.id}">${brasaoHtml(e)} ${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></a></td><td><b>${num(e.media)}</b></td><td>${num(e.pontos)}</td><td>${e.participacoes}</td><td>${e.operadores}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhuma unidade com a amostra mínima.</td></tr>';
+      $('#hl-linhas').innerHTML = l.map((e) => `<tr><td>${e.pos}</td><td><a href="/unidade/${e.id}">${brasaoHtml(e)} ${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></a></td><td><b>${num(e.media)}</b></td><td>${num(e.pontos)}</td><td>${e.participacoes}</td><td>${e.operadores}</td></tr>`).join('') || '<tr><td colspan="6" class="vazio">Nenhuma unidade com a amostra mínima.</td></tr>';
       $('#hl-rodape').textContent = 'A ordem é pela média de pontos por participação, para o tamanho da unidade não decidir sozinho. Vale a escalação do dia de cada jogo. Mínimo de 5 participações. Desempate: pontos totais e nome.';
       return;
     }
     const l = await q(sb.rpc('hall_rapido', { p_tipo: tipo, p_temporada: t?.id || null, p_ano: anoSel, p_uf: $('#hl-uf').value || null, p_campo: $('#hl-campo').value || null, p_modalidade: $('#hl-mod').value || null }));
     $('#hl-cab').innerHTML = `<tr><th>Pos.</th><th>Operador</th><th>Patente</th><th>${TIPOS_HALL[tipo][1]}</th><th>${tipo === 'presenca' || tipo === 'xp' ? 'Jogos' : 'Partidas válidas'}</th></tr>`;
-    $('#hl-linhas').innerHTML = l.map((o) => `<tr><td>${o.pos}</td><td><a href="#/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)} ${esc(o.nickname)}</a>${o.equipe ? ` <span class="vazio">[${esc(o.equipe)}]</span>` : ''}</td><td>${esc(o.patente || '')}</td>
+    $('#hl-linhas').innerHTML = l.map((o) => `<tr><td>${o.pos}</td><td><a href="/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)} ${esc(o.nickname)}</a>${o.equipe ? ` <span class="vazio">[${esc(o.equipe)}]</span>` : ''}</td><td>${esc(o.patente || '')}</td>
       <td><b>${num(o.valor)}</b></td><td>${tipo === 'presenca' || tipo === 'xp' ? o.jogos : tipo === 'kd' ? `${o.partidas_kd} de ${o.partidas}` : o.partidas}</td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Ninguém neste ranking ainda.</td></tr>';
     $('#hl-rodape').textContent = (tipo === 'kd' ? `K/D exige ao menos ${t ? t.min_partidas : 5} partidas com eliminações efetuadas e sofridas apuradas. ` : tipo === 'xp' ? 'XP é de carreira e não reinicia com a temporada; os filtros de período e modalidade não se aplicam a ele. ' : '')
       + 'Desempate: valor, depois partidas válidas, depois nickname. Atualizado a cada resultado publicado; fora isso, a lista é renovada a cada 10 minutos.';

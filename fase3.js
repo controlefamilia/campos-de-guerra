@@ -6,7 +6,7 @@ const ND = '<span class="vazio" title="Ainda não disponível">N/D</span>';
 const avatarHtml = (o, classe = '') => (o?.avatar_path
   ? `<img class="avatar ${classe}" src="${esc(urlMidia(o.avatar_path))}" alt="" loading="lazy">`
   : `<span class="avatar ${classe}" aria-hidden="true">${esc(((o?.nickname || '?')[0] || '?').toUpperCase())}</span>`);
-const cartaoOperador = (o) => `<a class="cartao operador" href="#/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)}
+const cartaoOperador = (o) => `<a class="cartao operador" href="/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)}
   <div><h3>${esc(o.nickname)}</h3><div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}</div></div></a>`;
 const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Partidas com súmula publicada', s ? s.partidas : null],
   ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null],
@@ -55,7 +55,7 @@ async function operador() {
         <div><h2>${esc(p.nickname || 'Escolha seu nickname')}</h2>
           <div class="meta"><span>${esc(p.nome || '')}</span>${p.classe_preferida ? `<span class="com-ic">${typeof icJogo === 'function' ? icJogo(classes.find((c) => c.chave === p.classe_preferida)?.nome || p.classe_preferida) : ''}${esc(classes.find((c) => c.chave === p.classe_preferida)?.nome || '')}</span>` : ''}</div>
           <span class="chip ${p.perfil_suspenso ? 'vermelho' : p.perfil_publico ? 'ok' : 'cinza'}">${p.perfil_suspenso ? 'Perfil suspenso pela moderação' : p.perfil_publico ? 'Perfil público' : 'Perfil privado'}</span>
-          ${p.nickname && p.perfil_publico ? `<a class="btn sec mini" href="#/operador/${encodeURIComponent(p.nickname)}">Ver meu perfil público</a>` : ''}</div></div>
+          ${p.nickname && p.perfil_publico ? `<a class="btn sec mini" href="/operador/${encodeURIComponent(p.nickname)}">Ver meu perfil público</a>` : ''}</div></div>
       <div class="stats"><div class="stat"><b>${historico.length}</b><span>Jogos com presença</span></div>
         <div class="stat"><b>${new Set(historico.map((e) => e.campo?.nome)).size}</b><span>Campos</span></div>
         <div class="stat"><b>${segs.length}</b><span>Seguindo</span></div>
@@ -63,13 +63,13 @@ async function operador() {
     <div id="op-carreira"></div>
     <div class="duas">
       <div class="caixa"><h2>Próxima missão</h2>${missao ? `<h3>${esc(missao.titulo)}</h3><div class="meta"><span>${esc(missao.campo?.nome || '')}</span><span>${dataBR(missao.data_inicio)}</span></div>
-        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="#/evento/${missao.id}">Ver jogo</a></div>
+        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="/evento/${missao.id}">Ver jogo</a></div>
         ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para jogos futuros.</p>` : ''}` : '<p class="vazio">Nenhum jogo marcado.</p><a class="btn" href="#/eventos">Explorar jogos</a>'}</div>
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
       <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/minha-unidade">Minha unidade</a><a class="btn sec mini" href="#/beneficios">Benefícios</a></div></div>
-      <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="#/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
+      <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
     </div>
     <div id="op-missoes"></div>
     <div class="caixa"><h2>Identidade e skin</h2>
@@ -179,7 +179,7 @@ async function perfilOperador(nick) {
         <p class="vazio">Contam só presenças registradas na portaria e súmulas publicadas pelos campos.</p>` : '<p class="vazio">Este operador prefere não mostrar estatísticas.</p>'}</div>
     <div id="po-unidade"></div><div id="po-form"></div>`;
   carreiraBloco('#po-carreira', o.nickname).catch(() => {});
-  q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="#/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});
+  q(sb.rpc('equipe_do_operador', { p_user: o.id })).then((u) => { if (u && $('#po-unidade')) $('#po-unidade').innerHTML = `<div class="caixa"><h2>Unidade</h2><a class="cartao operador" href="/unidade/${u.id}"><span class="avatar" aria-hidden="true">${esc(u.sigla)}</span><div><h3>${esc(u.nome)}</h3>${u.squad ? `<div class="meta"><span>Squad ${esc(u.squad)}</span></div>` : ''}</div></a></div>`; }).catch(() => {});
   $('#po-seguir')?.addEventListener('click', async () => { try { await q(sb.rpc('seguir_operador', { p_alvo: o.id, p_seguir: !o.sigo })); rotear(); } catch (err) { falha(err); } });
   $('#po-bloquear')?.addEventListener('click', async (ev) => {
     if (!o.bloqueei && !doisToques(ev.target, 'Confirmar bloqueio')) return;
@@ -203,7 +203,7 @@ async function comparar(a, b) {
   if (!x || !y) { app.innerHTML = '<div class="caixa"><h2>Comparação indisponível</h2><p>Um dos perfis não existe ou é privado.</p><a class="btn sec" href="#/operadores">Buscar operadores</a></div>'; return; }
   const lx = linhasEstat(x.estatisticas), ly = linhasEstat(y.estatisticas);
   const cel = (v) => (v == null ? ND : esc(String(v)));
-  app.innerHTML = `<a class="voltar" href="#/operador/${encodeURIComponent(y.nickname)}">← ${esc(y.nickname)}</a><h1>Comparação</h1>
+  app.innerHTML = `<a class="voltar" href="/operador/${encodeURIComponent(y.nickname)}">← ${esc(y.nickname)}</a><h1>Comparação</h1>
     <div class="caixa"><div class="tabela-box"><table><thead><tr><th></th><th>${avatarHtml(x)} ${esc(x.nickname)}</th><th>${avatarHtml(y)} ${esc(y.nickname)}</th></tr></thead>
       <tbody>${lx.map(([r, v], i) => `<tr><td>${r}</td><td>${cel(v)}</td><td>${cel(ly[i][1])}</td></tr>`).join('')}</tbody></table></div>
       <p class="vazio">Período: carreira inteira. N/D significa que o dado não existe ou que o operador preferiu não mostrar; não é zero. Comparações por jogo, mês e temporada entram junto com os resultados oficiais.</p></div>`;
@@ -245,7 +245,7 @@ async function moderacao() {
 
 const CARGOS = { comandante: 'Comandante', subcomandante: 'Subcomandante', lider_squad: 'Líder de squad', lider_grupo: 'Líder de grupo', membro: 'Membro' };
 const brasaoHtml = (e, classe = '') => (e.brasao_path ? `<img class="avatar ${classe}" src="${esc(urlMidia(e.brasao_path))}" alt="" loading="lazy">` : `<span class="avatar ${classe}" aria-hidden="true">${esc(e.sigla || '?')}</span>`);
-const cartaoEquipe = (e) => `<a class="cartao operador" href="#/unidade/${e.id}">${brasaoHtml(e)}
+const cartaoEquipe = (e) => `<a class="cartao operador" href="/unidade/${e.id}">${brasaoHtml(e)}
   <div><h3>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h3><div class="meta"><span>${e.tipo === 'squad' ? 'Squad independente' : 'Equipe'}</span>${e.cidade || e.uf ? `<span>${esc(localTxt(e.cidade, e.uf))}</span>` : ''}
     <span>${e.membros} de ${e.limite_membros} integrantes</span></div>${e.recrutando ? '<span class="chip ok">Recrutando</span>' : ''}</div></a>`;
 
@@ -253,8 +253,8 @@ async function unidades() {
   const [minha, convites] = user ? await Promise.all([q(sb.rpc('minha_equipe')), q(sb.rpc('meus_convites'))]) : [null, []];
   app.innerHTML = `${capaPagina('unidades', 'Equipes e squads', 'Unidades', 'Equipes permanentes e squads independentes. Cargo na unidade é só organização do time: não dá nenhum acesso administrativo no site.')}
     ${convites.map((c) => `<div class="caixa destaque"><span class="chip ok">Convite</span><p>${c.de ? esc(c.de) + ' convidou você para' : 'Você foi convidado para'} <b>${esc(c.equipe.nome)}</b> [${esc(c.equipe.sigla)}]. Vale até ${dataBR(c.expira_em)}.</p>
-      <div class="acoes"><button class="btn mini" type="button" data-cv="${c.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-cv="${c.id}" data-ok="0">Recusar</button><a class="btn sec mini" href="#/unidade/${c.equipe.id}">Ver unidade</a></div></div>`).join('')}
-    <div class="acoes">${minha ? `<a class="btn" href="#/unidade/${minha}">Abrir minha unidade</a>` : user ? '<a class="btn" href="#/unidade/nova">Criar unidade</a>' : '<a class="btn" href="#/entrar">Entrar para criar ou participar</a>'}</div>
+      <div class="acoes"><button class="btn mini" type="button" data-cv="${c.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-cv="${c.id}" data-ok="0">Recusar</button><a class="btn sec mini" href="/unidade/${c.equipe.id}">Ver unidade</a></div></div>`).join('')}
+    <div class="acoes">${minha ? `<a class="btn" href="/unidade/${minha}">Abrir minha unidade</a>` : user ? '<a class="btn" href="#/unidade/nova">Criar unidade</a>' : '<a class="btn" href="#/entrar">Entrar para criar ou participar</a>'}</div>
     <form id="bu" class="caixa"><div class="campos-form">
       <label>Nome ou sigla<input id="bu-termo" maxlength="40" autocomplete="off"></label>
       <label>Estado<select id="bu-uf"><option value="">Todos</option>${opcoes(UFS)}</select></label></div>
@@ -297,7 +297,7 @@ async function unidade(id) {
   const lista = e.lista_membros;
   const meu = e.meu_cargo, comando = meu === 'comandante' || meu === 'subcomandante', lider = comando || meu === 'lider_squad';
   const nomeSquad = (s) => e.squads.find((x) => x.id === s)?.nome;
-  const linhaMembro = (m) => `<div class="item-linha"><div>${m.publico ? `<a href="#/operador/${encodeURIComponent(m.nickname)}">` : ''}${avatarHtml(m)} <b>${esc(m.nickname || 'Operador')}</b>${m.publico ? '</a>' : ''}
+  const linhaMembro = (m) => `<div class="item-linha"><div>${m.publico ? `<a href="/operador/${encodeURIComponent(m.nickname)}">` : ''}${avatarHtml(m)} <b>${esc(m.nickname || 'Operador')}</b>${m.publico ? '</a>' : ''}
       <p class="vazio">${CARGOS[m.cargo]}${m.squad_id && nomeSquad(m.squad_id) ? ' · Squad ' + esc(nomeSquad(m.squad_id)) : ''}${m.classe ? ' · ' + esc(m.classe) : ''}</p></div>
     ${comando && m.id !== user?.id && m.cargo !== 'comandante' && !(meu === 'subcomandante' && m.cargo === 'subcomandante') ? `<div class="acoes">
       <select data-m-cargo="${m.id}" aria-label="Cargo de ${esc(m.nickname || '')}">${Object.entries(CARGOS).filter(([k]) => k !== 'comandante' && (meu === 'comandante' || k !== 'subcomandante')).map(([k, v]) => `<option value="${k}"${k === m.cargo ? ' selected' : ''}>${v}</option>`).join('')}</select>
@@ -316,7 +316,7 @@ async function unidade(id) {
     <div id="un-form-pedido"></div>
     ${meu ? `<div class="duas"><div class="caixa"><h2>Avisos</h2>${e.avisos.length ? e.avisos.map((a) => `<div class="item-linha"><div><p class="regras">${esc(a.texto)}</p><p class="vazio">${esc(a.autor || '')} · ${dataBR(a.created_at)}</p></div></div>`).join('') : '<p class="vazio">Nenhum aviso.</p>'}
         ${lider ? '<form id="un-aviso" class="campos-form"><label>Novo aviso<input id="av-texto" required maxlength="500"></label><button class="btn sec" type="submit">Publicar aviso</button></form>' : ''}</div>
-      <div class="caixa"><h2>Calendário da unidade</h2>${e.calendario.length ? e.calendario.map((c) => `<div class="item-linha"><div><a href="#/evento/${c.id}"><b>${esc(c.titulo)}</b></a><p class="vazio">${esc(c.campo)} · ${dataBR(c.data_inicio)} · ${c.vao} ${c.vao === 1 ? 'integrante vai' : 'integrantes vão'}</p></div></div>`).join('') : '<p class="vazio">Nenhum integrante com ingresso para jogos futuros.</p>'}</div></div>` : ''}
+      <div class="caixa"><h2>Calendário da unidade</h2>${e.calendario.length ? e.calendario.map((c) => `<div class="item-linha"><div><a href="/evento/${c.id}"><b>${esc(c.titulo)}</b></a><p class="vazio">${esc(c.campo)} · ${dataBR(c.data_inicio)} · ${c.vao} ${c.vao === 1 ? 'integrante vai' : 'integrantes vão'}</p></div></div>`).join('') : '<p class="vazio">Nenhum integrante com ingresso para jogos futuros.</p>'}</div></div>` : ''}
     <div class="caixa"><h2>Integrantes</h2><div id="un-membros"></div></div>
     ${comando && e.tipo === 'equipe' ? `<div class="caixa"><h2>Squads</h2>${e.squads.length ? e.squads.map((s) => `<div class="item-linha"><div><b>${esc(s.nome)}</b></div><div class="acoes"><button class="btn sec mini" type="button" data-sq-del="${s.id}">Excluir</button></div></div>`).join('') : '<p class="vazio">Nenhum squad. Exemplos: Alpha, Bravo, Charlie.</p>'}
       <form id="un-squad" class="campos-form"><label>Novo squad<input id="sq-nome" required minlength="2" maxlength="30"></label><button class="btn sec" type="submit">Criar squad</button></form></div>` : ''}
@@ -365,7 +365,7 @@ async function conviteLink(token) {
   if (!e) { app.innerHTML = '<div class="caixa"><h2>Convite inválido</h2><p>Este convite venceu, foi revogado ou já foi usado.</p><a class="btn sec" href="#/unidades">Ver unidades</a></div>'; return; }
   app.innerHTML = `<div class="caixa identidade"><div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><span class="chip ok">Convite</span><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>
     <div class="meta"><span>${e.membros} de ${e.limite_membros} integrantes</span><span>Convite vale até ${dataBR(e.expira_em)}</span></div>
-    <div class="acoes">${user ? '<button class="btn" type="button" id="cv-aceitar">Aceitar e entrar na unidade</button>' : '<a class="btn" href="#/entrar">Entrar ou criar conta para aceitar</a>'}<a class="btn sec" href="#/unidade/${e.id}">Ver unidade</a></div></div></div></div>`;
+    <div class="acoes">${user ? '<button class="btn" type="button" id="cv-aceitar">Aceitar e entrar na unidade</button>' : '<a class="btn" href="#/entrar">Entrar ou criar conta para aceitar</a>'}<a class="btn sec" href="/unidade/${e.id}">Ver unidade</a></div></div></div></div>`;
   if (!user) sessionStorage.setItem('voltar', location.hash);
   $('#cv-aceitar')?.addEventListener('click', async () => { try { const id = await q(sb.rpc('responder_convite', { p_convite: null, p_token: token, p_aceitar: true })); aviso('Você entrou na unidade.'); ir('#/unidade/' + id); } catch (err) { falha(err); } });
 }

@@ -151,7 +151,7 @@ function linhaEvento(e) {
   const d = new Date(e.data_inicio), esgotado = e.vagas_restantes <= 0;
   const mes = d.toLocaleDateString(LOCAL.idioma, { month: 'short' }).replace('.', '');
   const local = localTxt(e.campo_cidade, e.campo_uf);
-  return `<a class="linha-evento" href="#/evento/${e.id}">
+  return `<a class="linha-evento" href="/evento/${e.id}">
     <span class="data-bloco"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>
     <span class="linha-evento-info"><b>${esc(e.titulo)}</b>
       <span class="com-ic">${icJogo(e.modalidade)}${esc(e.modalidade)} · ${esc(e.campo_nome)}${local ? ' · ' + esc(local) : ''}</span>

@@ -20,6 +20,7 @@ function doisToques(b, texto) { if (b.dataset.confirma === '1') return true; b.d
 async function evento(id) {
   const e = await q(sb.from('vitrine_eventos').select('*').eq('id', id).maybeSingle());
   if (!e) return negado('Jogo não encontrado.');
+  tituloPagina(`${e.titulo} · ${e.campo_nome}`);
   const [lotes, extra, espera] = await Promise.all([
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
     q(sb.from('eventos').select('limite_por_pessoa').eq('id', id).maybeSingle()),
@@ -65,13 +66,13 @@ async function evento(id) {
     </form>`;
   }
   const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
-  app.innerHTML = `${cabecaDetalhe({ foto: e.banner_path || e.campo_banner_path ? urlMidia(e.banner_path || e.campo_banner_path) : '', voltar: { href: '#/campo/' + e.campo_id, texto: e.campo_nome }, etiqueta: e.modalidade, titulo: e.titulo, data: e.data_inicio,
-      linhas: [`<a href="#/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
+  app.innerHTML = `${cabecaDetalhe({ foto: e.banner_path || e.campo_banner_path ? urlMidia(e.banner_path || e.campo_banner_path) : '', voltar: { href: '/campo/' + e.campo_id, texto: e.campo_nome }, etiqueta: e.modalidade, titulo: e.titulo, data: e.data_inicio,
+      linhas: [`<a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
     <div class="duas">
       <div class="caixa busca"><p class="rotulo">// Garanta sua vaga</p><div class="linha"><span class="preco grande">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
       <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
-        <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Copiar link do jogo</button></div></div>
+        <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Compartilhar o jogo</button></div></div>
     </div>
     ${(e.aceita_iniciante || e.campo_aluga_equipamento) ? `<div class="acoes">${e.aceita_iniciante ? '<span class="chip ok">Recebe iniciantes</span>' : ''}${e.campo_aluga_equipamento ? '<span class="chip ok">Campo aluga equipamento</span>' : ''}</div>` : ''}
     ${blocoLimitesCampo({ id: e.campo_id, limites_fps: e.limites_fps }, { titulo: 'Limites de FPS deste jogo', nota: e.limites_proprios ? 'Regras próprias deste jogo.' : 'Este jogo usa o padrão do campo.', link: `#/calculadora?evento=${e.id}` })}
@@ -82,7 +83,7 @@ async function evento(id) {
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
   rastrear('ver_evento', { id, nome: e.titulo, centavos: precoBase });
   $('#entrar-comprar')?.addEventListener('click', exigirLogin);
-  $('#compartilhar-evento').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/evento/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  $('#compartilhar-evento').addEventListener('click', () => compartilharLink(`/evento/${id}`, `${e.titulo} · ${e.campo_nome}`, `Bora jogar? ${e.titulo} em ${e.campo_nome}, ${dataBR(e.data_inicio)}.`));
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try { await q(sb.rpc('entrar_lista_espera', { p_evento: id, p_quantidade: parseInt($('#esp-qtd').value, 10) })); aviso('Você entrou na lista de espera.'); rotear(); } catch (err) { falha(err); }
@@ -195,10 +196,10 @@ async function ingressos() {
   const avisos = esperas.map((w) => (w.status === 'convocado' && new Date(w.expira_em) > agora
     ? `<div class="caixa destaque"><span class="chip ok">Vaga liberada</span><h3>${esc(w.evento.titulo)}</h3>
         <p>${w.quantidade} ${w.quantidade > 1 ? 'vagas reservadas' : 'vaga reservada'} para você até ${dataBR(w.expira_em)}. Depois disso, a vez passa para a próxima pessoa.</p>
-        <a class="btn" href="#/evento/${w.evento_id}">Garantir agora</a></div>`
+        <a class="btn" href="/evento/${w.evento_id}">Garantir agora</a></div>`
     : `<div class="caixa"><span class="chip alerta">Lista de espera</span><h3>${esc(w.evento.titulo)}</h3>
         <p class="vazio">${dataBR(w.evento.data_inicio)} · ${w.quantidade} ${w.quantidade > 1 ? 'vagas' : 'vaga'}. O aviso aparece aqui quando a vaga abrir.</p>
-        <a class="btn sec mini" href="#/evento/${w.evento_id}">Ver jogo</a></div>`)).join('');
+        <a class="btn sec mini" href="/evento/${w.evento_id}">Ver jogo</a></div>`)).join('');
   app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}${avisos}
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;
