@@ -1072,3 +1072,23 @@ body.modo-app:not(.app-fora) main { padding-bottom: calc(env(safe-area-inset-bot
 .app-qr { width: 112px; flex: none; background: #fff; border-radius: 10px; padding: 4px; }
 .app-qr svg { display: block; width: 100%; height: auto; }
 @media (max-width: 560px) { .app-baixar-topo img { width: 68px; } .app-baixar-topo h1 { font-size: 23px; } .app-qr { width: 96px; } }
+.app-lojas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.app-loja { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 16px 12px; border-radius: 14px; }
+.app-loja.sugerido { border-color: var(--caqui-escuro); }
+.app-loja-ic { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: var(--painel-2); border: 1px solid var(--borda-forte); color: var(--caqui-claro); margin-bottom: 4px; }
+.app-loja-ic .ic { width: 26px; height: 26px; }
+.app-loja b { font-size: 15px; }
+.app-loja > small { font-size: 11px; color: var(--texto-2); }
+.app-loja .btn { width: 100%; margin-top: 8px; }
+.app-loja small.vazio { font-size: 10.5px; }
+.guia-apple { position: fixed; inset: 0; z-index: 9000; background: rgba(0, 0, 0, .72); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 16px 16px calc(env(safe-area-inset-bottom) + 70px); }
+.guia-apple.ipad { justify-content: flex-start; padding-top: 70px; }
+.guia-caixa { position: relative; width: 100%; max-width: 360px; background: var(--painel); border: 1px solid var(--borda-forte); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 14px 40px rgba(0, 0, 0, .6); }
+.guia-caixa img { width: 48px; height: auto; }
+.guia-caixa h2 { font-size: 21px; margin: 0; }
+.guia-alerta { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(217, 184, 102, .12); color: var(--alerta); font-size: 12px; }
+.guia-seta { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px); width: 48px; height: 48px; margin-left: -24px; color: var(--caqui); animation: guia-pula 1s ease-in-out infinite; }
+.guia-apple.ipad .guia-seta { bottom: auto; top: 8px; left: auto; right: 70px; transform: rotate(180deg); animation: none; }
+.guia-seta svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes guia-pula { 50% { transform: translateY(8px); } }
+@media (max-width: 400px) { .app-lojas { gap: 8px; } .app-loja { padding: 14px 8px; } }

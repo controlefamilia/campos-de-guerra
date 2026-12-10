@@ -1021,6 +1021,7 @@ function cancelamento() {
 function renderRodape() {
   const base = AREA === 'site' ? '' : '../';
   $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de jogos de airsoft</span>
+    <a class="btn sec mini" href="${base}#/app">Baixar o app · Apple e Android</a>
     <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}</nav>`;
   let aceito = false;
   try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }

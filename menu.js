@@ -46,6 +46,7 @@ function menusLaterais() {
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
+    ...(typeof MODO_APP !== 'undefined' && MODO_APP ? [] : [{ ic: 'baixar', rot: 'Baixar o app', href: '#/app' }]),
   ] }];
   if (!user) return menus;
   // Área do Lojista: configurar a loja na vitrine (a conta de jogador continua a mesma)

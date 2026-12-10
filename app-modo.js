@@ -132,32 +132,52 @@ async function inicioApp() {
   if (typeof cartaoPush === 'function') cartaoPush($('#app-push'));
 }
 
-// Página para baixar o app: Android instala com um toque; iPhone ganha o passo a passo
+// Área de download: App Apple (guia para pôr na tela de início) e App Android (arquivo direto)
+const APK_APP = 'assets/airsoft-base-brasil.apk';
 async function baixarApp() {
   tituloPagina('Baixar o app');
-  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /android/i.test(ua);
-  const apk = await fetch('assets/airsoft-base-brasil.apk', { method: 'HEAD' }).then((r) => r.ok && !/text\/html/.test(r.headers.get('content-type') || '')).catch(() => false);
+  const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const apk = await fetch(RAIZ + APK_APP, { method: 'HEAD' }).then((r) => r.ok && !/text\/html/.test(r.headers.get('content-type') || '')).catch(() => false);
   const endereco = location.origin + '/#/app';
-  const passo = (n, t, d) => `<li><b>${n}</b><span><strong>${t}</strong>${d}</span></li>`;
-  const blocoAndroid = `<div class="caixa app-baixar"><p class="rotulo">// Android</p><h2>Instale com um toque</h2>
-      <div class="acoes"><button type="button" class="btn" id="ba-instalar"${convitePwa ? '' : ' hidden'}>${ic('baixar')} Instalar o app</button>
-      ${apk ? `<a class="btn sec" href="assets/airsoft-base-brasil.apk" download>${ic('baixar')} Baixar arquivo APK</a>` : ''}</div>
-      <ol class="app-passos">${passo(1, 'Abra este endereço no Chrome', '')}${passo(2, 'Toque em "Instalar o app"', ' ou, no menu ⋮ do Chrome, em "Instalar aplicativo".')}${passo(3, 'Pronto', ' O ícone aparece junto com os outros apps do celular.')}</ol></div>`;
-  const blocoIos = `<div class="caixa app-baixar"><p class="rotulo">// iPhone</p><h2>Coloque na tela de início</h2>
-      <ol class="app-passos">${passo(1, 'Abra este endereço no Safari', '')}${passo(2, 'Toque em Compartilhar', ' (o quadrado com a seta para cima, na barra de baixo).')}
-        ${passo(3, 'Toque em "Adicionar à Tela de Início"', ' e depois em Adicionar.')}${passo(4, 'Pronto', ' O app abre em tela cheia, pelo ícone, como qualquer outro.')}</ol></div>`;
+  const apple = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.5c-1 .1-2.2.8-2.8 1.6-.6.7-1.100 1.800-.9 2.800 1.100.1 2.200-.6 2.800-1.400.7-.8 1-1.900.9-3z"/><path d="M16.6 12.6c0-2 1.600-3 1.700-3-1-1.400-2.400-1.600-2.900-1.600-1.200-.1-2.400.7-3 .7s-1.600-.7-2.600-.7C8.400 8 7 8.800 6.300 10.100c-1.500 2.600-.4 6.400 1 8.500.7 1 1.500 2.100 2.600 2.100 1 0 1.400-.7 2.700-.7s1.600.7 2.700.7c1.100 0 1.800-1 2.500-2 .8-1.100 1.100-2.200 1.100-2.300 0 0-2.200-.8-2.300-3.800z"/></svg>';
+  const robo = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 16.500v-6a6.500 6.500 0 0 1 13 0v6z"/><path d="M7 4.500 8.500 6.800M17 4.500l-1.500 2.300M9.500 11.200h.01M14.500 11.200h.01M8 16.500v3M16 16.500v3"/></svg>';
   app.innerHTML = `<div class="app-baixar-pagina">
-    <div class="app-baixar-topo"><img src="assets/logo-360.webp" alt="Airsoft Base Brasil" width="120" height="120">
-      <div><p class="rotulo">// Aplicativo oficial</p><h1>Airsoft Base Brasil no celular</h1>
-      <p class="sub">Ingresso com QR Code, agenda dos jogos, avisos de vaga e a sua carreira de operador. Grátis, sem loja e sem ocupar espaço.</p></div></div>
+    <div class="app-baixar-topo"><img src="${RAIZ}assets/logo-360.webp" alt="Airsoft Base Brasil" width="120" height="120">
+      <div><p class="rotulo">// Aplicativo oficial</p><h1>Baixe o app</h1>
+      <p class="sub">Ingresso com QR Code, agenda dos jogos, avisos de vaga e a sua carreira de operador. Grátis e com os mesmos dados do site.</p></div></div>
     ${MODO_APP ? '<div class="caixa"><span class="chip ok">Instalado</span> Você já está usando o app. Mande o link abaixo para os amigos.</div>' : ''}
-    ${ios ? blocoIos + blocoAndroid : blocoAndroid + blocoIos}
+    <div class="app-lojas">
+      <div class="caixa app-loja${ios ? ' sugerido' : ''}"><span class="app-loja-ic">${apple}</span><b>App Apple</b><small>iPhone e iPad</small>
+        <button type="button" class="btn" id="ba-apple">Instalar no iPhone</button><small class="vazio">Abre o guia de 2 toques no Safari</small></div>
+      <div class="caixa app-loja${!ios ? ' sugerido' : ''}"><span class="app-loja-ic">${robo}</span><b>App Android</b><small>Samsung, Motorola, Xiaomi e outros</small>
+        ${apk ? `<a class="btn" href="${RAIZ + APK_APP}" download="Airsoft Base Brasil.apk" id="ba-android">Baixar o app</a>` : '<button type="button" class="btn" id="ba-android">Baixar o app</button>'}
+        <small class="vazio">${apk ? 'Na primeira vez, toque em "Permitir" para instalar' : 'Instala direto pelo Chrome'}</small></div>
+    </div>
     <div class="caixa app-baixar app-compartilhar"><div class="app-qr" data-qr-app="${esc(endereco)}"></div>
-      <div><h2>Mande para a galera</h2><p class="vazio">Aponte a câmera do celular para o código ou envie o link.</p>
+      <div><h2>Está no computador?</h2><p class="vazio">Aponte a câmera do celular para o código, ou mande o link para a galera.</p>
       <div class="acoes"><button type="button" class="btn sec mini" id="ba-copiar">Copiar link</button><a class="btn sec mini" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Baixe o app da Airsoft Base Brasil: ' + endereco)}">Enviar no WhatsApp</a></div></div></div>
   </div>`;
   $$('[data-qr-app]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qrApp); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
   $('#ba-copiar').addEventListener('click', () => navigator.clipboard?.writeText(endereco).then(() => aviso('Link copiado.')).catch(() => aviso(endereco)));
-  $('#ba-instalar')?.addEventListener('click', async () => { if (!convitePwa) return; convitePwa.prompt(); const r = await convitePwa.userChoice.catch(() => null); convitePwa = null; if (r?.outcome === 'accepted') aviso('App instalado. Procure o ícone na tela do celular.'); });
-  if (android && !convitePwa) window.addEventListener('beforeinstallprompt', () => { const b = $('#ba-instalar'); if (b) b.hidden = false; }, { once: true });
+  $('#ba-apple').addEventListener('click', guiaApple);
+  if (!apk) $('#ba-android').addEventListener('click', async () => {
+    if (convitePwa) { convitePwa.prompt(); const r = await convitePwa.userChoice.catch(() => null); convitePwa = null; if (r?.outcome === 'accepted') aviso('App instalado. Procure o ícone junto com os outros apps.'); return; }
+    abrirModal('<h2>Instalar no Android</h2><ol class="app-passos"><li><b>1</b><span><strong>Abra esta página no Chrome</strong></span></li><li><b>2</b><span><strong>Toque no menu ⋮</strong> no canto de cima</span></li><li><b>3</b><span><strong>Toque em "Instalar aplicativo"</strong> e confirme</span></li></ol>');
+  });
+}
+// Guia na tela do iPhone: seta para o Compartilhar do Safari e os toques seguintes
+function guiaApple() {
+  const ipad = /ipad/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const safari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
+  document.body.insertAdjacentHTML('beforeend', `<div class="guia-apple${ipad ? ' ipad' : ''}" role="dialog" aria-label="Instalar no iPhone"><div class="guia-caixa">
+    <button type="button" class="popup-fechar" aria-label="Fechar">×</button>
+    <img src="${RAIZ}assets/logo-360.webp" alt="" width="56" height="56"><h2>Instalar no iPhone</h2>
+    ${safari ? '' : '<p class="guia-alerta">Abra este endereço no <b>Safari</b> para instalar.</p>'}
+    <ol class="app-passos"><li><b>1</b><span><strong>Toque em Compartilhar</strong> (o quadrado com a seta para cima${ipad ? ', no alto' : ', na barra de baixo'})</span></li>
+      <li><b>2</b><span><strong>Toque em "Adicionar à Tela de Início"</strong> (role a lista para baixo, se precisar)</span></li>
+      <li><b>3</b><span><strong>Toque em Adicionar</strong>. O ícone aparece junto com os seus apps.</span></li></ol></div>
+    <div class="guia-seta" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v16M6 13l6 6 6-6"/></svg></div></div>`);
+  const g = $('.guia-apple'); const fechar = () => g.remove();
+  g.querySelector('.popup-fechar').addEventListener('click', fechar);
+  g.addEventListener('click', (ev) => { if (ev.target === g) fechar(); });
 }
