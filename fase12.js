@@ -187,7 +187,7 @@ async function guiaPagina() {
     <div class="caixa"><h2>Pronto para estrear?</h2><div class="acoes"><a class="btn" href="#/eventos">Ver próximos jogos</a>${user ? '' : '<a class="btn sec" href="#/cadastro">Criar meu cadastro</a>'}</div></div>`;
   $$('[data-ir]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); document.getElementById(a.dataset.ir)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
 }
-const cartaoCampoGuia = (c) => `<a class="cartao compacto" href="#/campo/${c.id}"><h3>${esc(c.nome)}</h3>
+const cartaoCampoGuia = (c) => `<a class="cartao compacto" href="/campo/${c.id}"><h3>${esc(c.nome)}</h3>
   <div class="meta"><span>${esc(localTxt(c.cidade, c.uf))}</span></div><div class="acoes">${chipsCampo(c)}</div></a>`;
 
 /* ---------------- Mapa da missão ---------------- */

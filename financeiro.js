@@ -102,25 +102,27 @@ async function financeiroEvento(id) {
 
 async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
   if (!exigirLogin()) return;
-  let podeEditar = false;
+  let podeEditar = false, souGerente = false;
   if (escopo === 'geral') {
     if (!ehAdmin()) return negado('Apenas o Admin Master acessa o financeiro geral.');
   } else {
-    const [ver, editar] = await Promise.all([q(sb.rpc('pode_ver_financeiro', { p_campo: campoId })), q(sb.rpc('pode_editar_financeiro', { p_campo: campoId }))]);
+    // Permissões, cadastro do campo e parcelas fixas do mês saem juntos
+    const [ver, editar, ger] = await Promise.all([q(sb.rpc('pode_ver_financeiro', { p_campo: campoId })), q(sb.rpc('pode_editar_financeiro', { p_campo: campoId })), q(sb.rpc('gerente_do_campo', { p_campo: campoId })),
+      sb.rpc('gerar_recorrencias', { p_campo: campoId })]);
     if (!ver) return negado(ehAdmin() ? 'O Comando deste campo não compartilhou o financeiro com a plataforma.' : 'O financeiro deste campo não está liberado para o seu login.');
-    podeEditar = editar;
+    podeEditar = editar; souGerente = ger;
   }
-  const souGerente = escopo === 'geral' ? false : await q(sb.rpc('gerente_do_campo', { p_campo: campoId }));
   const cs = await q(escopo === 'geral' ? sb.from('campos').select('id, nome, financeiro_visivel_plataforma').order('nome') : sb.from('campos').select('id, nome, financeiro_visivel_plataforma').eq('id', campoId));
-  await Promise.all(cs.map((c) => sb.rpc('gerar_recorrencias', { p_campo: c.id }))); // cria as parcelas do mês das despesas fixas, se faltarem
+  if (escopo === 'geral') await Promise.all(cs.map((c) => sb.rpc('gerar_recorrencias', { p_campo: c.id }))); // cria as parcelas do mês das despesas fixas, se faltarem
   const doCampo = (c) => (escopo === 'geral' ? c : c.eq('campo_id', campoId));
-  const [lancsTodos, ingsTodos, evs, catsTodas] = await Promise.all([
+  const [lancsTodos, ingsTodos, evs, catsTodas, alugs] = await Promise.all([
     q(doCampo(sb.from('lancamentos').select('*')).order('created_at', { ascending: false })),
     q(sb.rpc('financeiro_ingressos', { p_campo: escopo === 'geral' ? null : campoId })),
     q(doCampo(sb.from('eventos').select('id, titulo, campo_id, data_inicio')).order('data_inicio', { ascending: false })),
     q(sb.from('categorias_financeiras').select('*').order('nome')),
+    q(sb.rpc('financeiro_alugueis', { p_campo: escopo === 'geral' ? null : campoId })),
   ]);
-  (await q(sb.rpc('financeiro_alugueis', { p_campo: escopo === 'geral' ? null : campoId }))).forEach((a) => ingsTodos.push({ ...a, situacao: 'aluguel' }));
+  alugs.forEach((a) => ingsTodos.push({ ...a, situacao: 'aluguel' }));
   const lancs = escopo === 'evento' ? lancsTodos.filter((l) => l.evento_id === eventoId) : lancsTodos;
   const ings = escopo === 'evento' ? ingsTodos.filter((i) => i.evento_id === eventoId) : ingsTodos;
   const cats = catsTodas.filter((c) => !c.campo_id || escopo === 'geral' || c.campo_id === campoId);

@@ -29,6 +29,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Um só lugar para idioma, moeda e país: é o ponto de partida para abrir o site em outros países
 const LOCAL = { idioma: 'pt-BR', moeda: 'BRL', pais: 'BR', fuso: 'America/Sao_Paulo' };
 const ROTA_INICIAL = document.querySelector('meta[name="rota-inicial"]')?.content || '';
+// O resumo que o servidor manda para buscadores some assim que o site abre de verdade
+document.querySelector('#app > .ssr')?.setAttribute('hidden', '');
 const brl = (c) => (c / 100).toLocaleString(LOCAL.idioma, { style: 'currency', currency: LOCAL.moeda });
 const dataBR = (d) => new Date(d).toLocaleString(LOCAL.idioma, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const paraInput = (d) => { const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -72,13 +74,14 @@ async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false; ehLojista = false;
   if (user) {
-    perfil = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null);
-    const col = await q(sb.from('evento_colaboradores').select('evento_id').eq('user_id', user.id).limit(1)).catch(() => []);
-    const pm = await q(sb.from('permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
+    // As cinco consultas saem juntas (antes iam uma depois da outra)
+    const umDe = (t, col) => q(sb.from(t).select(col).eq('user_id', user.id).limit(1)).catch(() => []);
+    let col, pm, fin, loj;
+    [perfil, col, pm, fin, loj] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
+      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id')]);
     ehColaborador = col.length > 0 || pm.length > 0;
-    const fin = await q(sb.from('financeiro_permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
     ehFinanceiro = fin.length > 0;
-    ehLojista = (await q(sb.from('parceiro_usuarios').select('parceiro_id').eq('user_id', user.id).limit(1)).catch(() => [])).length > 0;
+    ehLojista = loj.length > 0;
     // Sem conexão, usa o último cadastro guardado neste aparelho para manter o login funcionando
     if (perfil) guardarCache('sessao:' + user.id, { perfil, ehColaborador, ehFinanceiro, ehLojista });
     else { const c = lerCache('sessao:' + user.id); if (c) ({ perfil, ehColaborador, ehFinanceiro } = c), ehLojista = !!c?.ehLojista; }
@@ -131,10 +134,53 @@ const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', '
 const localTxt = (cidade, uf) => (cidade ? (uf && !cidade.includes(uf) ? `${cidade} - ${uf}` : cidade) : (uf || ''));
 const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
+// Endereços públicos que o Google lê (o servidor monta título, capa e resumo de cada um)
+const TITULO_BASE = 'Airsoft Base Brasil · Jogos de Airsoft';
+const tituloPagina = (t) => { document.title = (typeof AMBIENTE_TESTE !== 'undefined' && AMBIENTE_TESTE ? 'TESTE · ' : '') + (t ? `${t} · Airsoft Base Brasil` : TITULO_BASE); };
+const CAMINHO_PUBLICO = /^\/(evento|campo|operador|unidade|campos|eventos|airsoft)(\/|$)/;
+const slug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const NOME_UF = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' };
+const linkCidade = (cidade, uf) => (cidade && uf ? `/airsoft/${uf.toLowerCase()}/${slug(String(cidade).replace(/\s*-\s*[A-Z]{2}$/, ''))}` : uf ? `/airsoft/${uf.toLowerCase()}` : '');
+// Compartilhar: no celular abre o menu do aparelho (WhatsApp, Instagram...); no computador abre o WhatsApp Web e copia o link
+async function compartilharLink(caminho, titulo, texto) {
+  const url = location.origin + caminho;
+  if (navigator.share) { try { await navigator.share({ title: titulo, text: texto, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); aviso('Link copiado. Abrindo o WhatsApp…'); } catch { /* sem área de transferência */ }
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto + ' ' + url)}`, '_blank', 'noopener');
+}
+// Clique num endereço público: troca de tela sem recarregar a página
+document.addEventListener('click', (ev) => {
+  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  const a = ev.target.closest?.('a[href]'); if (!a || a.target) return;
+  const h = a.getAttribute('href'); if (!CAMINHO_PUBLICO.test(h)) return;
+  ev.preventDefault();
+  if (CAMINHO_PUBLICO.test(location.pathname)) { history.pushState(null, '', '/#' + h); rotear(); } else ir('#' + h);
+});
+
+async function airsoftLocal(ufMin, cid) {
+  const uf = ufMin.toUpperCase();
+  if (!NOME_UF[uf]) return negado('Estado não encontrado.');
+  await carregarPrecos();
+  const [todos, evs] = await Promise.all([q(sb.from('campos').select('*').eq('ativo', true).eq('uf', uf).order('nome')),
+    q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').eq('campo_uf', uf).gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(30))]);
+  const daCidade = (x) => slug(String(x || '').replace(/\s*-\s*[A-Z]{2}$/, ''));
+  const cs = cid ? todos.filter((c) => daCidade(c.cidade) === cid) : todos;
+  const es = cid ? evs.filter((e) => daCidade(e.campo_cidade) === cid) : evs;
+  const nomeCidade = cid ? String(cs[0]?.cidade || es[0]?.campo_cidade || cid).replace(/\s*-\s*[A-Z]{2}$/, '') : '';
+  const onde = cid ? `${nomeCidade} - ${uf}` : NOME_UF[uf];
+  const cidades = [...new Map(todos.filter((c) => c.cidade).map((c) => [daCidade(c.cidade), String(c.cidade).replace(/\s*-\s*[A-Z]{2}$/, '')])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  tituloPagina(`Airsoft em ${onde} · campos e jogos`);
+  app.innerHTML = `${capaPagina('campos', 'Onde jogar', `Airsoft em ${esc(onde)}`, `Campos e próximos jogos de airsoft em ${esc(onde)}. Garanta a vaga online e entre com o QR Code.`)}
+    ${cid ? `<a class="voltar" href="/airsoft/${ufMin}">← Airsoft em ${esc(NOME_UF[uf])}</a>` : ''}
+    <h2>Próximos jogos</h2>${es.length ? `<div class="grade">${es.map(cartaoEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo marcado aqui por enquanto. Veja os campos abaixo e ative os avisos.</p>'}
+    <h2>Campos${cid ? '' : ' no estado'}</h2>${cs.length ? `<div class="campos-grade">${cs.map(cartaoCampo).join('')}</div>` : '<p class="vazio">Ainda não há campos cadastrados aqui. É dono de campo? <a href="#/beneficios">Traga o seu campo</a>.</p>'}
+    ${!cid && cidades.length ? `<div class="caixa"><h2>Cidades</h2><div class="acoes">${cidades.map(([s, n]) => `<a class="chip" href="/airsoft/${ufMin}/${s}">${esc(n)}</a>`).join('')}</div></div>` : ''}`;
+}
+
 function cartaoEvento(e) {
   const esgotado = e.vagas_restantes <= 0;
   const capa = e.banner_path || e.campo_banner_path;
-  return `<a class="cartao" href="#/evento/${e.id}">
+  return `<a class="cartao" href="/evento/${e.id}">
     ${capa ? `<img class="capa" src="${esc(urlMidia(capa))}" alt="" loading="lazy">` : ''}
     <span class="chip">${esc(e.modalidade)}</span>
     <h3>${esc(e.titulo)}</h3>
@@ -143,7 +189,7 @@ function cartaoEvento(e) {
     <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
   </a>`;
 }
-const cartaoCampo = (c) => `<a class="campo-cartao" href="#/campo/${c.id}">
+const cartaoCampo = (c) => `<a class="campo-cartao" href="/campo/${c.id}">
   ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
   <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
 
@@ -204,7 +250,9 @@ async function campos(consulta) {
     ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="campos-grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
     <div class="caixa busca campos-form"><label>Nome ou cidade<input type="search" id="bc-texto"></label><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
       <div class="filtros-campo"><label class="inline"><input type="checkbox" id="bc-ini"${pc.get('iniciante') ? ' checked' : ''}> Recebe iniciantes</label><label class="inline"><input type="checkbox" id="bc-aluga"${pc.get('aluguel') ? ' checked' : ''}> Aluga equipamento</label></div></div>
-    <div id="bc-resultado"></div>`;
+    <div id="bc-resultado"></div>
+    ${ufs.length ? `<div class="caixa"><h2>Airsoft por estado</h2><div class="acoes">${ufs.map((u) => `<a class="chip" href="/airsoft/${u.toLowerCase()}">${esc(NOME_UF[u] || u)}</a>`).join('')}</div></div>` : ''}
+    ${chamadaPlanos(true)}`;
   const sem = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const filtrar = () => {
     const t = sem($('#bc-texto').value.trim()), uf = $('#bc-uf').value;
@@ -219,14 +267,15 @@ async function campo(id) {
   await carregarPrecos();
   const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
   if (!c) return negado('Campo não encontrado.');
+  tituloPagina(`${c.nome} · campo de airsoft${localTxt(c.cidade, c.uf) ? ' em ' + localTxt(c.cidade, c.uf) : ''}`);
   const todos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
   const fotos = await q(sb.from('campo_fotos').select('path').eq('campo_id', id).order('created_at'));
   const agora = new Date();
   const futuros = todos.filter((e) => e.status === 'publicado' && new Date(e.data_inicio) > agora);
   const passados = todos.filter((e) => new Date(e.data_inicio) <= agora).reverse();
   const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
-  app.innerHTML = `${cabecaDetalhe({ foto: c.banner_path ? urlMidia(c.banner_path) : '', voltar: { href: '#/campos', texto: 'Todos os campos' }, etiqueta: 'Campo', titulo: c.nome, linhas: [esc(localTxt(c.cidade, c.uf))],
-      acoes: `<button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Copiar link do campo</button>` })}
+  app.innerHTML = `${cabecaDetalhe({ foto: c.banner_path ? urlMidia(c.banner_path) : '', voltar: { href: '#/campos', texto: 'Todos os campos' }, etiqueta: 'Campo', titulo: c.nome, linhas: [linkCidade(c.cidade, c.uf) ? `<a href="${linkCidade(c.cidade, c.uf)}">${esc(localTxt(c.cidade, c.uf))}</a>` : esc(localTxt(c.cidade, c.uf))],
+      acoes: `<button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Compartilhar o campo</button>` })}
     ${c.modalidades || c.aceita_iniciante || c.aluga_equipamento ? `<div class="acoes">${(c.modalidades || '').split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}${chipsCampo(c)}</div>` : ''}
     <div class="duas">
       <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
@@ -244,9 +293,9 @@ async function campo(id) {
     ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os jogos</a></div>'}
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Jogos anteriores</h2>
-      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="#/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
+      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
   campanhasDoCampo(id).catch(() => {});
-  $('#compartilhar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`${location.origin}/campo/${id}`); aviso('Link copiado.'); } catch { aviso('Copie o endereço na barra do navegador.', true); } });
+  $('#compartilhar').addEventListener('click', () => compartilharLink(`/campo/${id}`, c.nome, `Conhece o ${c.nome}? Campo de airsoft${localTxt(c.cidade, c.uf) ? ' em ' + localTxt(c.cidade, c.uf) : ''}.`));
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const desenharCal = (diaSel) => {
     const ano = ref.getFullYear(), mes = ref.getMonth(), dias = new Date(ano, mes + 1, 0).getDate(), vazios = new Date(ano, mes, 1).getDay();
@@ -257,7 +306,7 @@ async function campo(id) {
     for (let d = 1; d <= dias; d++) h += porDia(d).length ? `<button type="button" class="cal-dia tem${d === diaSel ? ' sel' : ''}" data-dia="${d}" aria-label="Dia ${d}, ${porDia(d).length} evento(s)">${d}</button>` : `<span class="cal-dia">${d}</span>`;
     $('#cal').innerHTML = h + '</div>';
     const lista = diaSel ? porDia(diaSel) : doMes;
-    $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="#/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
+    $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
       <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(precoDe(e))}</span></div></a>`).join('') : '<p class="vazio">Nenhum jogo neste mês.</p>';
     $$('#cal [data-dia]').forEach((b) => b.addEventListener('click', () => desenharCal(+b.dataset.dia === diaSel ? null : +b.dataset.dia)));
   };
@@ -490,11 +539,11 @@ async function painel() {
 
 async function painelCampo(id) {
   if (!exigirLogin()) return;
-  if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
-  const c = await q(sb.from('campos').select('*').eq('id', id).single());
-  const perms = await q(sb.rpc('minhas_permissoes', { p_campo: id }));
-  const orgs = ehAdmin() ? await q(sb.from('organizacoes').select('id, nome').order('nome')) : [];
-  const eventos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
+  // Tudo sai junto; a permissão continua sendo conferida antes de mostrar qualquer coisa
+  const [pode, c, perms, orgs, eventos] = await Promise.all([q(sb.rpc('gerencia_campo', { p_campo: id })), q(sb.from('campos').select('*').eq('id', id).maybeSingle()).catch(() => null),
+    q(sb.rpc('minhas_permissoes', { p_campo: id })).catch(() => []), ehAdmin() ? q(sb.from('organizacoes').select('id, nome').order('nome')) : [],
+    q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false })).catch(() => [])]);
+  if (!pode || !c) return negado('Este campo não está liberado para o seu login.');
   let gerentesHtml = '<div class="caixa" data-perm="equipe.gerenciar"><h2>Equipe e permissões</h2><div id="equipe-campo"></div></div>';
   if (false) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));
@@ -1298,7 +1347,7 @@ async function equipeDoCampo(campoId, minhas) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
@@ -1307,7 +1356,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/lojas-financeiro$/, lojasFinanceiro], [/^\/painel\/menores$/, menoresAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/lojas-financeiro$/, lojasFinanceiro], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
 ];
@@ -1330,6 +1379,7 @@ async function rotear() {
     const m = caminho.match(re);
     if (!m) continue;
     app.innerHTML = '<p class="carregando">Carregando…</p>';
+    if (AREA === 'site') tituloPagina('');
     try { await fn(...m.slice(1)); }
     catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, 0);

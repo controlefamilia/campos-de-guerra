@@ -95,7 +95,7 @@ async function plataforma() {
           <button class="btn sec" type="submit">Salvar ajustes</button></form></div>
       <h3>Histórico de cobranças</h3>${lista.length ? `<div class="tabela-box"><table><thead><tr><th>Referência</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>${lista.map((x) => `<tr><td>${x.competencia.slice(5, 7)}/${x.competencia.slice(0, 4)}</td><td>${diaBR(x.vencimento)}</td><td>${brl(x.valor_centavos)}</td>
         <td>${x.pago_em ? `<span class="chip ok">Recebido em ${diaBR(x.pago_em)}</span>` : x.vencimento < hoje ? '<span class="chip vermelho">Em atraso</span>' : '<span class="chip alerta">A receber</span>'}</td>
-        <td>${x.pago_em ? '' : `<button class="btn sec mini" type="button" data-pg-receber="${x.id}">Marcar recebido</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma cobrança lançada para este contrato.</p>'}</div>`;
+        <td>${x.pago_em ? '' : `<div class="acoes"><button class="btn mini" type="button" data-pg-asaas="${x.id}">Cobrar pelo Asaas</button><button class="btn sec mini" type="button" data-pg-receber="${x.id}">Marcar recebido</button></div>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma cobrança lançada para este contrato.</p>'}</div>`;
     $('#pc-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $$('[data-cort]').forEach((x) => x.addEventListener('click', () => { const base = c.cortesia_ate && c.cortesia_ate > hoje ? c.cortesia_ate : hoje; $('#ct-cort').value = somarMeses(base, +x.dataset.cort); }));
     $('#pg-form').addEventListener('submit', async (ev) => {
@@ -109,6 +109,8 @@ async function plataforma() {
       try { await q(sb.from('plataforma_contratos').update({ valor_centavos: Math.round(parseFloat($('#ct-valor').value || '0') * 100), periodicidade: $('#ct-per').value, cortesia_ate: $('#ct-cort').value || null, status: $('#ct-status').value, fim: $('#ct-status').value === 'encerrado' ? hoje : null, updated_at: new Date().toISOString() }).eq('id', c.id));
         aviso('Contrato atualizado.'); plataforma(); } catch (e) { falha(e); }
     });
+    $$('[data-pg-asaas]').forEach((x) => x.addEventListener('click', () => { const cob = lista.find((y) => y.id === x.dataset.pgAsaas);
+      cobrarAsaasDe('plataforma', { ...cob, categoria: c.tipo === 'patrocinador' ? 'patrocinio' : c.tipo === 'loja' ? 'loja' : 'mensalidade', rotulo: c.tipo === 'patrocinador' ? 'Patrocínio' : 'Mensalidade' }, c.nome); }));
     $$('[data-pg-receber]').forEach((x) => x.addEventListener('click', async () => {
       try { await q(sb.from('plataforma_cobrancas').update({ pago_em: new Date().toISOString(), forma: 'pix' }).eq('id', x.dataset.pgReceber)); aviso('Marcado como recebido.'); plataforma(); } catch (e) { falha(e); }
     }));

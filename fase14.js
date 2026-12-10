@@ -96,14 +96,14 @@ async function minhaLoja(idEscolhido) {
   const lojasU = await q(sb.rpc('minhas_lojas'));
   if (!lojasU.length) return negado('Este login não está ligado a nenhuma loja parceira. Fale com a plataforma.');
   const l = lojasU.find((x) => x.id === idEscolhido) || lojasU[0];
-  const [produtosL, ints] = await Promise.all([
+  const [produtosL, ints, rel] = await Promise.all([
     q(sb.from('produtos').select('*').eq('parceiro_id', l.id).eq('oculto', false).order('ativo', { ascending: false }).order('nome')),
     q(sb.from('lojas_integracoes').select('plataforma, status').eq('parceiro_id', l.id)).catch(() => []),
+    relatorioLoja(l.id),
   ]);
   const conectadas = new Set(ints.filter((i) => i.status === 'ativa').map((i) => i.plataforma));
   const vigente = l.plano && l.ativo && (!l.plano_ate || l.plano_ate >= new Date().toISOString().slice(0, 10));
   const limite = vigente ? l.limite_produtos : 0, limDest = vigente ? (l.destaques || 0) : 0;
-  const rel = await relatorioLoja(l.id);
   const aviso0 = new URLSearchParams((location.hash.split('?')[1] || ''));
   if (aviso0.get('integracao')) { aviso(aviso0.get('msg') || '', aviso0.get('integracao') !== 'ok'); history.replaceState(null, '', location.pathname + '#/minha-loja' + (idEscolhido ? '/' + idEscolhido : '')); }
   const contar = () => ({ na: produtosL.filter((p) => p.ativo).length, dest: produtosL.filter((p) => p.ativo && p.destaque).length });
@@ -333,11 +333,12 @@ async function lojasFinanceiro() {
         ${doMes.map((f) => `<tr><td data-rot="Loja"><b>${esc(nomeLoja(f.parceiro_id))}</b></td><td data-rot="Pacote">${esc(nomePlano(f.plano))}</td><td data-rot="Mensalidade">${brl(f.mensalidade_centavos)}</td>
           <td data-rot="Vendas">${brl(f.vendas_centavos)}<br><small class="vazio">${f.pedidos} ${f.pedidos === 1 ? 'pedido' : 'pedidos'}</small></td><td data-rot="Comissão">${brl(f.comissao_centavos)}</td><td data-rot="Total"><b>${brl(f.total_centavos)}</b></td>
           <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td>
-          <td>${f.pago_em ? `<button class="btn sec mini" type="button" data-lf-desfazer="${f.id}">Desfazer</button>` : `<select class="mini" data-lf-forma="${f.id}">${Object.entries(FORMAS_PG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button class="btn mini" type="button" data-lf-receber="${f.id}">Recebido</button> <button class="btn sec mini" type="button" data-lf-cancelar="${f.id}">Cancelar</button>`}</td></tr>`).join('')}
+          <td>${f.pago_em ? `<button class="btn sec mini" type="button" data-lf-desfazer="${f.id}">Desfazer</button>` : `<button class="btn mini" type="button" data-lf-asaas="${f.id}">Cobrar pelo Asaas</button> <select class="mini" data-lf-forma="${f.id}">${Object.entries(FORMAS_PG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button class="btn mini" type="button" data-lf-receber="${f.id}">Recebido</button> <button class="btn sec mini" type="button" data-lf-cancelar="${f.id}">Cancelar</button>`}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio">Nenhuma cobrança neste mês. Clique em "Gerar / atualizar cobranças".</p>'}</div>
     <div class="caixa"><h2>Em aberto de outros meses</h2>
       ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Loja</th><th>Total</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
         ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).map((f) => `<tr><td>${f.mes.slice(5, 7)}/${f.mes.slice(0, 4)}</td><td>${esc(nomeLoja(f.parceiro_id))}</td><td>${brl(f.total_centavos)}</td><td>${diaBR(f.vencimento)}</td><td>${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nada em aberto.</p>'}</div>`;
+  $$('[data-lf-asaas]').forEach((b) => b.addEventListener('click', () => { const f = faturas.find((x) => x.id === b.dataset.lfAsaas); cobrarAsaasDe('loja', f, nomeLoja(f.parceiro_id)); }));
   $('#lf-mes').addEventListener('change', () => { sessionStorage.setItem('lf-mes', $('#lf-mes').value || mesAtual); lojasFinanceiro(); });
   $('#lf-gerar').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;

@@ -103,7 +103,7 @@ async function resultadosEvento(id) {
 
 async function resultadoPublico(id) {
   const r = await q(sb.rpc('resultado_do_evento', { p_evento: id }));
-  if (!r) { app.innerHTML = `<div class="caixa"><h2>Resultado não disponível</h2><p>Este jogo ainda não tem resultado publicado.</p><a class="btn sec" href="#/evento/${id}">Ver jogo</a></div>`; return; }
+  if (!r) { app.innerHTML = `<div class="caixa"><h2>Resultado não disponível</h2><p>Este jogo ainda não tem resultado publicado.</p><a class="btn sec" href="/evento/${id}">Ver jogo</a></div>`; return; }
   const rodadas = [...new Set(r.linhas.map((l) => l.rodada))];
   const fotos = await q(sb.from('evento_fotos').select('path, legenda').eq('evento_id', id).order('created_at'));
   // Agregados por lado e por unidade: só soma o que foi apurado; sem apuração fica N/D
@@ -113,14 +113,14 @@ async function resultadoPublico(id) {
     ${linhas.map((g) => `<tr><td><b>${esc(g.nome)}</b></td><td>${g.part}</td><td>${g.vit}</td><td>${nd(g.obj)}</td></tr>`).join('')}</tbody></table></div></div>` : '');
   const temNum = (c) => r.linhas.some((l) => l[c] != null);
   const cols = COLS_NUM.filter((c) => temNum(c[0]));
-  app.innerHTML = `<a class="voltar" href="#/evento/${id}">← ${esc(r.titulo)}</a>${r.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(r.banner_path))}" alt="">` : ''}
+  app.innerHTML = `<a class="voltar" href="/evento/${id}">← ${esc(r.titulo)}</a>${r.banner_path ? `<img class="capa-campo" src="${esc(urlMidia(r.banner_path))}" alt="">` : ''}
     <span class="chip ok">${r.status === 'retificado' ? 'Resultado retificado' : 'Resultado oficial'}</span><h1>${esc(r.titulo)}</h1>
-    <div class="meta"><span><a href="#/campo/${r.campo_id}">${esc(r.campo)}</a></span><span>${dataBR(r.data_inicio)}</span><span>${esc(r.modalidade)}</span><span>Versão ${r.versao}, publicada em ${dataBR(r.publicado_em)}</span></div>
+    <div class="meta"><span><a href="/campo/${r.campo_id}">${esc(r.campo)}</a></span><span>${dataBR(r.data_inicio)}</span><span>${esc(r.modalidade)}</span><span>Versão ${r.versao}, publicada em ${dataBR(r.publicado_em)}</span></div>
     <div class="caixa"><p><b>${APURACAO[r.apuracao]}</b> · ${COBERTURA[r.cobertura]}</p>${r.regras_apuracao ? `<p class="regras">${esc(r.regras_apuracao)}</p>` : ''}
       <p class="vazio">N/D significa que o dado não foi apurado; não é zero. Quem não tem perfil público aparece sem identificação.</p>
       ${r.participei ? `<a class="btn" href="#/aar/${id}">Abrir meu relatório pós-operação</a>` : ''}</div>
     ${rodadas.map((nome) => `<div class="caixa"><h2>${esc(nome)}</h2><div class="tabela-box"><table><thead><tr><th>Operador</th><th>Facção / lado</th><th>Resultado</th>${cols.map((c) => `<th title="${c[2]}">${c[1]}</th>`).join('')}</tr></thead><tbody>
-      ${r.linhas.filter((l) => l.rodada === nome).map((l) => `<tr${l.eu ? ' class="eu-linha"' : ''}><td>${l.nickname ? `<a href="#/operador/${encodeURIComponent(l.nickname)}">${avatarHtml(l)} ${esc(l.nickname)}</a>` : '<span class="vazio">Operador reservado</span>'}${l.equipe ? ` <span class="vazio">[${esc(l.equipe)}]</span>` : ''}${l.eu ? ' <span class="chip">você</span>' : ''}</td>
+      ${r.linhas.filter((l) => l.rodada === nome).map((l) => `<tr${l.eu ? ' class="eu-linha"' : ''}><td>${l.nickname ? `<a href="/operador/${encodeURIComponent(l.nickname)}">${avatarHtml(l)} ${esc(l.nickname)}</a>` : '<span class="vazio">Operador reservado</span>'}${l.equipe ? ` <span class="vazio">[${esc(l.equipe)}]</span>` : ''}${l.eu ? ' <span class="chip">você</span>' : ''}</td>
         <td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${cols.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}
     ${tabelaAg('Por facção / lado', 'Lado', agregar('faccao'))}${tabelaAg('Por unidade', 'Unidade', agregar('equipe'))}
     ${fotos.length ? `<div class="caixa"><h2>Álbum do jogo</h2><div class="galeria">${fotos.map((f) => `<figure><img src="${esc(urlMidia(f.path))}" alt="${esc(f.legenda || 'Foto do jogo')}" loading="lazy">${f.legenda ? `<figcaption>${esc(f.legenda)}</figcaption>` : ''}</figure>`).join('')}</div></div>` : ''}`;
@@ -152,7 +152,7 @@ async function aar(id) {
         ${L.map((l) => `<tr><td>${esc(l.sumula_nome)}</td><td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${COLS_NUM.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}<td>${l.fair_play == null ? ND : l.fair_play ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
       <p class="vazio">O XP deste jogo soma presença e resultado, conforme a regra em vigor.</p>`
       : '<p class="vazio">Sua presença está registrada, mas você não aparece na súmula publicada.</p>'}
-      <div class="acoes">${L.length ? '<button class="btn" type="button" id="aar-compartilhar">Compartilhar meu resultado</button>' : ''}<a class="btn sec" href="#/resultado/${id}">Ver resultado completo e álbum</a><a class="btn sec" href="#/campo/${r.campo_id}">Avaliar o campo</a></div></div>
+      <div class="acoes">${L.length ? '<button class="btn" type="button" id="aar-compartilhar">Compartilhar meu resultado</button>' : ''}<a class="btn sec" href="#/resultado/${id}">Ver resultado completo e álbum</a><a class="btn sec" href="/campo/${r.campo_id}">Avaliar o campo</a></div></div>
     <div class="caixa"><h2>Contestação</h2>${m.contestacoes.map((c) => `<p><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> ${esc(c.texto)}${c.resposta ? `<br><span class="vazio">Resposta: ${esc(c.resposta)}</span>` : ''}</p>`).join('')}
       ${aberta ? '' : new Date() <= prazo ? `<form id="aar-ct"><label>Algo está errado? Explique o que e em qual partida (prazo até ${dataBR(prazo.toISOString())})<textarea id="aar-texto" required minlength="10" maxlength="1000"></textarea></label><button class="btn sec" type="submit">Enviar contestação</button></form>` : '<p class="vazio">O prazo de contestação deste resultado terminou.</p>'}</div>`;
   q(sb.from('xp_ledger').select('xp').eq('evento_id', id).eq('user_id', user.id)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.xp, 0) + ' XP'; }).catch(() => {});
@@ -188,7 +188,7 @@ async function comparar(a, b) {
   const [x, y] = await Promise.all([a, b].map((n) => q(sb.rpc('perfil_publico', { p_nickname: decodeURIComponent(n) }))));
   if (!x || !y) { app.innerHTML = '<div class="caixa"><h2>Comparação indisponível</h2><p>Um dos perfis não existe ou é privado.</p><a class="btn sec" href="#/operadores">Buscar operadores</a></div>'; return; }
   const ano = new Date().getFullYear();
-  app.innerHTML = `<a class="voltar" href="#/operador/${encodeURIComponent(y.nickname)}">← ${esc(y.nickname)}</a><h1>Comparação</h1>
+  app.innerHTML = `<a class="voltar" href="/operador/${encodeURIComponent(y.nickname)}">← ${esc(y.nickname)}</a><h1>Comparação</h1>
     <div class="caixa"><div class="campos-form"><label>Período<select id="cp-periodo"><option value="carreira">Carreira</option><option value="ano">Este ano</option><option value="trimestre">Últimos 3 meses</option><option value="mes">Últimos 30 dias</option><option value="datas">Entre datas</option></select></label>
       <label>De<input type="date" id="cp-de" disabled></label><label>Até<input type="date" id="cp-ate" disabled></label>
       <label>Modalidade<select id="cp-mod"><option value="">Todas</option>${opcoes(MODALIDADES)}</select></label></div>
