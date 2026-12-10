@@ -150,7 +150,7 @@ function telaBloqueio(p) {
         : `Há uma cobrança em aberto há mais de 7 dias${venc ? ` (venceu em ${venc})` : ''}. ${loja ? 'Enquanto isso, os produtos da loja ficam ocultos da vitrine.' : 'Enquanto isso, o painel do campo fica fechado para toda a equipe.'} Assim que o pagamento cair, o acesso volta sozinho.`}</p>
       ${p.valor_centavos ? `<p class="bloqueio-valor">${brl(p.valor_centavos)}</p>` : ''}
       <a class="btn" href="${link}">${p.cancelada ? 'Ver planos e reativar' : 'Pagar agora'}</a>
-      <p class="bloqueio-ajuda">Já pagou? Pode levar alguns minutos para o banco confirmar. Dúvidas: <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p>
+      <p class="bloqueio-ajuda">${p.cancelada ? '' : 'Já pagou? Pode levar alguns minutos para o banco confirmar. '}Dúvidas: <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p>
     </div></section>`;
   tituloPagina?.(p.cancelada ? 'Assinatura cancelada' : 'Pagamento pendente');
 }
