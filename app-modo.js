@@ -277,7 +277,7 @@ new MutationObserver(() => { if (!agendouCartoes) { agendouCartoes = true; reque
   .observe(document.querySelector('main') || document.body, { childList: true, subtree: true });
 
 /* iPhone: data vazia mostra "dd/mm/aaaa" (o Safari deixa o campo em branco) */
-if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+if (window.CSS && CSS.supports('-webkit-touch-callout', 'none') && !/Chrome\//.test(navigator.userAgent)) {
   document.documentElement.classList.add('ios');
   const marcarDatas = () => document.querySelectorAll('input[type=date]').forEach((i) => i.classList.toggle('vazio', !i.value));
   new MutationObserver(marcarDatas).observe(document.body, { childList: true, subtree: true });

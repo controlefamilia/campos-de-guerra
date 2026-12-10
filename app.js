@@ -231,7 +231,7 @@ async function eventosPagina() {
   app.innerHTML = `
     ${capaPagina('eventos', 'Agenda', 'Jogos', 'Todos os jogos abertos nos campos da plataforma.')}
     <div class="caixa busca busca-compacta" id="busca-eventos">
-      ${barraBusca('b', 'Buscar campo, jogo ou cidade')}
+      ${barraBusca('b', 'Buscar jogo, campo ou cidade')}
       <div class="busca-filtros" id="b-filtros"><div class="busca-filtros-dentro"><div class="campos-form">
         <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
         <label>Modalidade<select id="b-mod"><option value="">Todas</option>${opcoes(modalidades)}</select></label>
@@ -266,7 +266,7 @@ async function campos(consulta) {
   app.innerHTML = `${capaPagina('campos', 'Onde jogar', 'Campos', 'Todos os campos da plataforma. Busque pelo nome ou pela cidade.')}
     ${favoritos.length ? `<h2>Seus campos favoritos</h2><div class="campos-grade">${favoritos.map(cartaoCampo).join('')}</div><h2>Todos os campos</h2>` : ''}
     <div class="caixa busca busca-compacta">
-      ${barraBusca('bc', 'Buscar campo pelo nome ou cidade')}
+      ${barraBusca('bc', 'Buscar campo ou cidade')}
       <div class="busca-filtros" id="bc-filtros"><div class="busca-filtros-dentro"><div class="campos-form"><label>Estado<select id="bc-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label></div>
       <div class="filtros-campo"><label class="inline"><input type="checkbox" id="bc-ini"${pc.get('iniciante') ? ' checked' : ''}> Recebe iniciantes</label><label class="inline"><input type="checkbox" id="bc-aluga"${pc.get('aluguel') ? ' checked' : ''}> Aluga equipamento</label></div></div></div></div>
     <div id="bc-resultado"></div>
