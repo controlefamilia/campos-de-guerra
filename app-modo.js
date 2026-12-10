@@ -144,7 +144,7 @@ async function inicioApp() {
 }
 
 // Área de download: APP para iOS (guia para pôr na tela de início) e APP para Android (arquivo direto)
-const APK_APP = 'assets/airsoft-base-brasil.apk';
+const APK_APP = 'assets/airsoft-base-brasil-1.apk';
 async function baixarApp() {
   tituloPagina('Baixar o app');
   const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
