@@ -32,11 +32,6 @@ async function plataforma() {
     <p class="sub">Quanto os campos, as lojas e os patrocinadores pagam para estar no Airsoft Base Brasil. Só o Admin Master vê esta tela; ela não tem relação com o financeiro de cada campo.</p>
     <div class="stats">${stat(brl(mensal), 'Receita mensal recorrente')}${stat(brl(porTipo('campo')), 'Campos, por mês')}${stat(brl(porTipo('loja')), 'Lojas, por mês')}${stat(brl(porTipo('patrocinador')), 'Patrocinadores, por mês')}
       ${stat(brl(recebidoMes), 'Recebido neste mês')}${stat(brl(aReceber), `A receber${atrasadas ? ` (${atrasadas} em atraso)` : ''}`)}${stat(cortesias.length, 'Cortesias ativas')}</div>
-    <div class="caixa"><div class="linha"><h2>Lojas da vitrine (pacote + comissão)</h2><a class="btn sec mini" href="#/painel/lojas-financeiro">Abrir financeiro das lojas</a></div>
-      <div class="stats">${stat(brl(faturasLoja.filter((f) => f.mes.slice(0, 7) === mes).reduce((t, f) => t + Number(f.total_centavos), 0)), 'Cobrado das lojas neste mês')}
-        ${stat(brl(faturasLoja.filter((f) => f.pago_em && f.pago_em.slice(0, 7) === mes).reduce((t, f) => t + Number(f.total_centavos), 0)), 'Recebido das lojas neste mês')}
-        ${stat(brl(faturasLoja.filter((f) => !f.pago_em).reduce((t, f) => t + Number(f.total_centavos), 0)), 'Lojas: a receber')}</div>
-      <p class="vazio">As lojas da vitrine são cobradas pelo pacote e pela comissão, em Financeiro das lojas. Use os contratos abaixo só para acordos especiais.</p></div>
     <div class="caixa busca"><h2>Novo contrato</h2>
       <form id="pc-novo"><div class="campos-form">
         <label>Tipo<select id="pc-tipo">${Object.entries(TIPO_CONTRATO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>

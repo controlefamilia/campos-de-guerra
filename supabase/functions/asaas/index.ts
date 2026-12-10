@@ -165,7 +165,7 @@ async function criar(dados: any, user: any) {
   const origem = ["plataforma", "loja"].includes(dados?.origem) ? dados.origem : "avulsa";
   const idOrigem = UUID.test(String(dados?.id_origem ?? "")) ? dados.id_origem : null;
   if (origem !== "avulsa" && !idOrigem) return erro("Cobrança de origem não informada.");
-  const categoria = ["mensalidade", "comissao", "patrocinio", "campo", "loja", "outro"].includes(dados?.categoria) ? dados.categoria : "outro";
+  const categoria = ["mensalidade", "patrocinio", "campo", "loja", "outro"].includes(dados?.categoria) ? dados.categoria : "outro";
   // Já existe link aberto para esta mesma origem: devolve o mesmo
   if (idOrigem) {
     const col = origem === "plataforma" ? "plataforma_cobranca_id" : "loja_fatura_id";
@@ -262,39 +262,6 @@ async function assinar(d: any) {
   }
 }
 
-// Comissão das lojas: um boleto só da comissão, separado da mensalidade, e só para quem vendeu no mês
-async function boletosComissao(mes: string, user: any) {
-  if (!/^\d{4}-\d{2}$/.test(mes)) return erro("Mês inválido.");
-  const { data: fs } = await adm.from("loja_faturas").select("*, loja:parceiros(nome)").eq("mes", mes + "-01").gt("comissao_centavos", 0).is("pago_em", null).eq("cancelada", false);
-  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-  const res = { enviados: 0, ja_tinham: 0, sem_pagador: [] as string[], erros: [] as string[] };
-  for (const f of fs ?? []) {
-    const nome = f.loja?.nome ?? "Loja";
-    const { data: ja } = await adm.from("asaas_cobrancas").select("id").eq("loja_fatura_id", f.id).in("status", ["pendente", "vencido", "pago"]).maybeSingle();
-    if (ja) { res.ja_tinham++; continue; }
-    const { data: a } = await adm.from("assinaturas").select("cliente_nome, cliente_documento, cliente_email, cliente_telefone, asaas_cliente_id")
-      .eq("parceiro_id", f.parceiro_id).eq("ambiente", AMBIENTE).order("atualizado_em", { ascending: false }).limit(1).maybeSingle();
-    if (!a?.asaas_cliente_id) { res.sem_pagador.push(nome); continue; }
-    if (f.comissao_centavos < 500) { res.erros.push(`${nome}: comissão abaixo de R$ 5,00 (mínimo do Asaas)`); continue; }
-    const venc = f.vencimento < hoje ? hoje : f.vencimento;
-    const descricao = `Comissão de vendas ${mes.slice(5)}/${mes.slice(0, 4)} · ${nome}`;
-    const { data: nova, error } = await adm.from("asaas_cobrancas").insert({ origem: "loja", loja_fatura_id: f.id, categoria: "comissao", descricao, valor_centavos: Number(f.comissao_centavos),
-      vencimento: venc, cliente_nome: a.cliente_nome, cliente_documento: a.cliente_documento, cliente_email: a.cliente_email, cliente_telefone: a.cliente_telefone,
-      asaas_cliente_id: a.asaas_cliente_id, ambiente: AMBIENTE, criado_por: user.id }).select().single();
-    if (error) { res.erros.push(`${nome}: ${error.message}`); continue; }
-    try {
-      await ligarWhatsapp(a.asaas_cliente_id);
-      const p = await asaas("/payments", "POST", { customer: a.asaas_cliente_id, billingType: "BOLETO", value: Number(f.comissao_centavos) / 100, dueDate: venc, description: descricao, externalReference: nova.id });
-      await adm.from("asaas_cobrancas").update({ asaas_pagamento_id: p.id, invoice_url: p.invoiceUrl, boleto_url: p.bankSlipUrl ?? null }).eq("id", nova.id);
-      res.enviados++;
-    } catch (e) {
-      await adm.from("asaas_cobrancas").delete().eq("id", nova.id);
-      res.erros.push(`${nome}: ${(e as Error).message}`);
-    }
-  }
-  return json(res);
-}
-
 async function convite(token: string) {
   if (!UUID.test(token)) return null;
   const { data: a } = await adm.from("assinaturas").select("*, plano:planos_venda(nome, publico, loja_plano)").eq("convite_token", token).maybeSingle();
@@ -376,7 +343,6 @@ Deno.serve(async (req) => {
       const w = ja ? await asaas(`/webhooks/${ja.id}`, "PUT", corpo) : await asaas("/webhooks", "POST", corpo);
       return json({ ok: true, id: w?.id, atualizado: !!ja });
     }
-    if (dados?.acao === "boletos_comissao") return await boletosComissao(String(dados.mes ?? ""), user);
     if (dados?.acao === "simular_pago") {
       // Só no Sandbox: escolhe a forma (Pix ou boleto) e confirma o pagamento de mentira, para testar o aviso e a baixa
       if (AMBIENTE !== "sandbox") return erro("Simulação só existe no ambiente de teste.");
