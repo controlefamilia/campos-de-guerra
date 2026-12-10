@@ -967,3 +967,4 @@ textarea { min-height: 76px; }
   .co-cartao { padding: 16px; border-radius: 16px; }
   .co-passos li { font-size: 10px; padding: 7px 8px; }
 }
+.co-selos li .ck-ic, .co-selos li .ck-ic.cartao { width: 14px !important; height: 14px !important; }
