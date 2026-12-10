@@ -42,6 +42,7 @@ function menusLaterais() {
     { ic: 'evento', rot: 'Jogos', href: '#/eventos' },
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
+    { ic: 'campo', rot: 'Planos para campos e lojas', href: '#/planos' },
     { ic: 'beneficio', rot: 'Primeiro jogo', sub: [{ rot: 'Guia do iniciante', href: '#/guia' }, { rot: 'Calculadora de FPS', href: '#/calculadora' }] },
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
@@ -64,7 +65,7 @@ function menusLaterais() {
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
     { ic: 'usuarios', rot: 'Menores de idade', href: '#/painel/menores' },
-    { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Recebimentos (Asaas)', href: '#/painel/recebimentos' }, { rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro das lojas', href: '#/painel/lojas-financeiro' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
+    { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Recebimentos (Asaas)', href: '#/painel/recebimentos' }, { rot: 'Planos e assinaturas', href: '#/painel/planos' }, { rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro das lojas', href: '#/painel/lojas-financeiro' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
     { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },
     { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
@@ -263,8 +264,7 @@ async function inicio() {
       </div>
     </section>
     <section class="faixa">
-      <div class="caixa"><h2>Tem um campo de airsoft?</h2><p>O Airsoft Base Brasil também é o sistema do campo: página própria, venda de ingressos com lotes, portaria no celular, aluguel de equipamentos, financeiro do campo, súmulas e campanhas de fidelidade.</p>
-      <p class="vazio">${ORG.contato ? 'Fale com ' + esc(ORG.contato) + '.' : 'O contato comercial será publicado aqui em breve.'}</p></div>
+      ${chamadaPlanos()}
       <div id="patrocinio-home"></div>
     </section></div>`;
   faixaParceiros('home', null, '#patrocinio-home').catch(() => {});

@@ -1,6 +1,7 @@
 // Recebimentos da plataforma pelo Asaas (só o Admin Master cria cobranças).
 // POST { acao: 'status' | 'criar' | 'sincronizar' | 'cancelar' | 'ligar_avisos' } → exige login de Admin Master
 // POST { acao: 'checkout', token }                                  → público: dados da página de pagamento
+// POST { acao: 'assinar' | 'convite' | 'ativar' }                     → público: compra de plano (Comando e lojista) e cadastro liberado
 // POST /asaas/webhook                                               → avisos do Asaas (cabeçalho asaas-access-token)
 // Segredos: ASAAS_API_KEY e ASAAS_AMBIENTE (sandbox | producao; sem ele, sandbox). O token dos avisos fica em asaas_config (só o servidor lê).
 // O número do cartão nunca passa por aqui: crédito e débito são pagos na página segura do Asaas.
@@ -9,6 +10,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const AMBIENTE = (Deno.env.get("ASAAS_AMBIENTE") ?? "sandbox") === "producao" ? "producao" : "sandbox";
 const API = AMBIENTE === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
 const CHAVE = Deno.env.get("ASAAS_API_KEY") ?? "";
+const SITE = AMBIENTE === "producao" ? "https://airsoftbasebrasil.com.br" : "https://teste.airsoftbasebrasil.com.br";
 const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
 const cors = {
@@ -63,6 +65,12 @@ async function aplicar(cob: any, p: any, apagado = false) {
     if (cob.plataforma_cobranca_id) await adm.from("plataforma_cobrancas").update({ pago_em: quando, forma }).eq("id", cob.plataforma_cobranca_id).is("pago_em", null);
     if (cob.loja_fatura_id) await adm.from("loja_faturas").update({ pago_em: quando, forma }).eq("id", cob.loja_fatura_id).is("pago_em", null);
   }
+  // Assinatura: ativa, estende o prazo e, no primeiro pagamento, manda o e-mail com o cadastro liberado
+  if (cob.assinatura_id && pago && cob.status !== "pago") {
+    const { data: r } = await adm.rpc("assinatura_paga", { p_cobranca: cob.id });
+    if (r?.primeira) await boasVindas(r).catch((e) => console.error("e-mail de boas-vindas", e));
+  }
+  if (cob.assinatura_id && status === "vencido" && cob.status !== "vencido") await adm.rpc("assinatura_atrasada", { p_cobranca: cob.id });
   // Estorno: desfaz a baixa que o próprio Asaas tinha dado
   if (status === "estornado" && cob.status === "pago") {
     if (cob.plataforma_cobranca_id) await adm.from("plataforma_cobrancas").update({ pago_em: null, forma: null }).eq("id", cob.plataforma_cobranca_id);
@@ -90,9 +98,20 @@ async function webhook(req: Request) {
   const idEvento = String(corpo.id ?? `${corpo.event}:${p.id}:${p.status}`);
   const { error: dup } = await adm.from("asaas_eventos").insert({ id: idEvento, evento: corpo.event, pagamento_id: p.id, corpo });
   if (dup) return json({ ok: true, repetido: true });
-  const { data: cob } = await adm.from("asaas_cobrancas").select("*").eq("asaas_pagamento_id", p.id).maybeSingle();
+  let { data: cob } = await adm.from("asaas_cobrancas").select("*").eq("asaas_pagamento_id", p.id).maybeSingle();
+  if (!cob && p.subscription) {
+    const { data: idNova } = await adm.rpc("assinatura_cobranca", { p_assinatura_asaas: p.subscription, p_pagamento_id: p.id, p_valor: p.value, p_vencimento: p.dueDate, p_invoice: p.invoiceUrl ?? null, p_boleto: p.bankSlipUrl ?? null });
+    if (idNova) ({ data: cob } = await adm.from("asaas_cobrancas").select("*").eq("id", idNova).maybeSingle());
+  }
   if (cob) await aplicar(cob, p, corpo.event === "PAYMENT_DELETED");
   return json({ ok: true });
+}
+
+// Pagamento de plano confirmado e cadastro ainda não feito: a própria tela de pagamento já mostra o botão de cadastro
+async function linkCadastro(cob: any) {
+  if (!cob.assinatura_id || cob.status !== "pago") return null;
+  const { data: a } = await adm.from("assinaturas").select("convite_token, convite_usado_em, status").eq("id", cob.assinatura_id).maybeSingle();
+  return a && !a.convite_usado_em && ["ativa", "atrasada"].includes(a.status) ? a.convite_token : null;
 }
 
 async function checkout(token: string) {
@@ -113,7 +132,7 @@ async function checkout(token: string) {
     descricao: cob.descricao, valor_centavos: cob.valor_centavos, vencimento: cob.vencimento, status: cob.status,
     cliente: String(cob.cliente_nome).split(" ")[0], forma_paga: cob.forma_paga, pago_em: cob.pago_em,
     pagina_segura: cob.invoice_url, boleto_url: cob.boleto_url, linha_boleto: linhaBoleto, pix, comprovante: cob.comprovante_url,
-    teste: AMBIENTE === "sandbox",
+    teste: AMBIENTE === "sandbox", cadastro: await linkCadastro(cob),
   });
 }
 
@@ -163,6 +182,106 @@ async function criar(dados: any, user: any) {
   }
 }
 
+/* ---------------- Planos: compra, e-mail e cadastro liberado ---------------- */
+const escH = (t: unknown) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+async function boasVindas(r: any) {
+  const chave = Deno.env.get("RESEND_API_KEY");
+  if (!chave || !r?.email) return;
+  const link = `${SITE}/#/ativar/${r.token}`;
+  const oque = r.publico === "comando" ? "criar o seu login de Comando e cadastrar o seu campo" : "criar o seu login e a sua loja na vitrine";
+  const html = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:32px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:28px">
+    <h1 style="font-size:24px;margin:0 0 6px;color:#E0D6C4">Pagamento confirmado!</h1>
+    <p style="margin:0 0 18px;color:#A09D90">Airsoft Base Brasil · Plano ${escH(r.plano)} (${r.ciclo === "anual" ? "anual" : "mensal"})</p>
+    <p>Olá, ${escH(String(r.nome).split(" ")[0])}! Recebemos o seu pagamento. Agora é só ${oque}:</p>
+    <p style="text-align:center;margin:26px 0"><a href="${link}" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px;display:inline-block">Fazer meu cadastro</a></p>
+    <p style="font-size:13px;color:#A09D90">Se o botão não abrir, copie este endereço: ${link}<br>O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. A próxima cobrança chega por e-mail antes do vencimento.</p></div></div>`;
+  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const resp = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html }) });
+  if (!resp.ok) throw new Error(`Resend ${resp.status}: ${await resp.text()}`);
+}
+
+async function assinar(d: any) {
+  const { data: plano } = await adm.from("planos_venda").select("*").eq("codigo", String(d?.plano ?? "")).eq("ativo", true).in("publico", ["comando", "loja"]).maybeSingle();
+  if (!plano) return erro("Plano não encontrado.");
+  const ciclo = d?.ciclo === "anual" ? "anual" : "mensal";
+  const valor = ciclo === "anual" ? plano.preco_mensal_centavos * (12 - plano.meses_gratis_anual) : plano.preco_mensal_centavos;
+  const nome = String(d?.cliente?.nome ?? "").trim(), doc = soDigitos(d?.cliente?.documento), email = String(d?.cliente?.email ?? "").trim().toLowerCase();
+  const telefone = soDigitos(d?.cliente?.telefone) || null;
+  if (nome.length < 3) return erro("Informe o seu nome completo ou a razão social.");
+  if (doc.length !== 11 && doc.length !== 14) return erro("Informe um CPF (11 números) ou CNPJ (14 números) válido.");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return erro("Informe um e-mail válido: é por ele que chega o seu cadastro.");
+  if (!telefone || telefone.length < 10) return erro("Informe um WhatsApp com DDD.");
+  const busca = await asaas(`/customers?cpfCnpj=${doc}&limit=1`);
+  let cliente = busca?.data?.[0];
+  if (!cliente) cliente = await asaas("/customers", "POST", { name: nome, cpfCnpj: doc, email, mobilePhone: telefone, notificationDisabled: false });
+  const { data: a, error } = await adm.from("assinaturas").insert({ plano_codigo: plano.codigo, ciclo, valor_centavos: valor, cliente_nome: nome, cliente_documento: doc, cliente_email: email,
+    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE }).select().single();
+  if (error) return erro("Não foi possível registrar a compra: " + error.message, 500);
+  try {
+    const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const sub = await asaas("/subscriptions", "POST", { customer: cliente.id, billingType: "UNDEFINED", value: valor / 100, nextDueDate: hoje, cycle: ciclo === "anual" ? "YEARLY" : "MONTHLY",
+      description: `Airsoft Base Brasil · Plano ${plano.nome} (${ciclo})`, externalReference: a.id });
+    await adm.from("assinaturas").update({ asaas_assinatura_id: sub.id }).eq("id", a.id);
+    const pg = await asaas(`/subscriptions/${sub.id}/payments?limit=1`);
+    const p = pg?.data?.[0];
+    if (!p) return erro("O Asaas ainda não gerou a primeira cobrança. Tente de novo em instantes.", 502);
+    await adm.rpc("assinatura_cobranca", { p_assinatura_asaas: sub.id, p_pagamento_id: p.id, p_valor: p.value, p_vencimento: p.dueDate, p_invoice: p.invoiceUrl ?? null, p_boleto: p.bankSlipUrl ?? null });
+    const { data: cob } = await adm.from("asaas_cobrancas").select("token").eq("asaas_pagamento_id", p.id).single();
+    return json({ token: cob.token });
+  } catch (e) {
+    await adm.from("assinaturas").update({ status: "cancelada" }).eq("id", a.id);
+    return erro("O Asaas recusou a compra: " + (e as Error).message, 502);
+  }
+}
+
+async function convite(token: string) {
+  if (!UUID.test(token)) return null;
+  const { data: a } = await adm.from("assinaturas").select("*, plano:planos_venda(nome, publico, loja_plano)").eq("convite_token", token).maybeSingle();
+  return a;
+}
+
+async function ativar(req: Request, d: any) {
+  const a = await convite(String(d?.token ?? ""));
+  if (!a) return erro("Link de cadastro inválido.", 404);
+  if (a.convite_usado_em) return erro("Este cadastro já foi feito. Entre com o seu login.");
+  if (!["ativa", "atrasada"].includes(a.status)) return erro("O pagamento ainda não foi confirmado. Assim que o Asaas confirmar, o cadastro libera.");
+  const negocio = String(d?.negocio ?? "").trim();
+  if (negocio.length < 2 || negocio.length > 80) return erro(a.plano.publico === "comando" ? "Informe o nome da sua organização (o nome do campo ou da empresa)." : "Informe o nome da loja.");
+  let site = String(d?.site ?? "").trim();
+  if (a.plano.publico === "loja") { if (site && !/^https?:\/\//i.test(site)) site = "https://" + site; site = site.replace(/^http:/i, "https:"); if (!/^https:\/\/[^\s]+\.[^\s]+$/.test(site)) return erro("Informe o endereço do site da loja."); }
+  // Quem já está logado ativa no próprio login; quem não tem conta cria agora, com o e-mail da compra
+  let uid: string | null = null;
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (jwt) { const { data } = await adm.auth.getUser(jwt); uid = data?.user?.id ?? null; }
+  if (!uid) {
+    const senha = String(d?.senha ?? "");
+    const nome = String(d?.nome ?? a.cliente_nome).trim();
+    if (senha.length < 8) return erro("A senha precisa ter pelo menos 8 caracteres.");
+    const { data: novo, error } = await adm.auth.admin.createUser({ email: a.cliente_email, password: senha, email_confirm: true,
+      user_metadata: { nome, telefone: a.cliente_telefone, aceite_termos: d?.aceite ? "true" : "false" } });
+    if (error) return erro(/already|registered|exists/i.test(error.message) ? "Já existe uma conta com este e-mail. Entre com ela e abra este link de novo." : error.message);
+    uid = novo.user.id;
+  }
+  const mud: Record<string, unknown> = { user_id: uid, convite_usado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() };
+  if (a.plano.publico === "comando") {
+    const { data: perfil } = await adm.from("profiles").select("papel").eq("id", uid).maybeSingle();
+    if (perfil?.papel !== "admin") await adm.from("profiles").update({ papel: "gerente" }).eq("id", uid);
+    const { data: org, error } = await adm.from("organizacoes").insert({ nome: negocio, documento: a.cliente_documento, contato: a.cliente_email, plano: a.plano_codigo,
+      assinatura_status: "ativa", titular_id: uid, criado_por: uid }).select("id").single();
+    if (error) return erro("Não foi possível criar a organização: " + error.message, 500);
+    mud.organizacao_id = org.id;
+  } else {
+    const { data: loja, error } = await adm.from("parceiros").insert({ nome: negocio, tipo: "loja", site_url: site, plano: a.plano.loja_plano,
+      plano_ate: a.pago_ate ? new Date(new Date(a.pago_ate).getTime() + 5 * 86400e3).toISOString().slice(0, 10) : null, ativo: true, criado_por: uid }).select("id").single();
+    if (error) return erro("Não foi possível criar a loja: " + error.message, 500);
+    await adm.from("parceiro_usuarios").insert({ parceiro_id: loja.id, user_id: uid, criado_por: uid });
+    mud.parceiro_id = loja.id;
+  }
+  await adm.from("assinaturas").update(mud).eq("id", a.id);
+  return json({ ok: true, publico: a.plano.publico, email: a.cliente_email, novo_login: !jwt });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return erro("método não permitido", 405);
@@ -170,6 +289,13 @@ Deno.serve(async (req) => {
   try {
     if (url.pathname.endsWith("/webhook")) return await webhook(req);
     const dados = await req.json().catch(() => ({}));
+    if (dados?.acao === "assinar") { if (!CHAVE) return erro("Pagamentos ainda não configurados.", 503); return await assinar(dados); }
+    if (dados?.acao === "convite") {
+      const a = await convite(String(dados.token ?? ""));
+      if (!a) return erro("Link de cadastro inválido.", 404);
+      return json({ plano: a.plano.nome, publico: a.plano.publico, nome: a.cliente_nome, email: a.cliente_email, pago: ["ativa", "atrasada"].includes(a.status), usado: !!a.convite_usado_em });
+    }
+    if (dados?.acao === "ativar") return await ativar(req, dados);
     if (dados?.acao === "checkout") { if (!CHAVE) return erro("Pagamentos ainda não configurados.", 503); return await checkout(String(dados.token ?? "")); }
     const user = await ehAdmin(req);
     if (!user) return erro("Só o Admin Master pode fazer isso.", 403);

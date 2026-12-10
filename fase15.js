@@ -148,7 +148,8 @@ async function pagar(token) {
   if (d.status === 'pago') {
     app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar ck-ok">${faixa}<div class="ck-check" aria-hidden="true"></div><h1>Pagamento confirmado</h1>
       <p>Obrigado, ${esc(d.cliente)}! Recebemos ${valor}${d.forma_paga ? ` por ${FORMA_ASAAS[d.forma_paga] || ''}` : ''}${d.pago_em ? ` em ${diaBR(d.pago_em)}` : ''}.</p>
-      ${d.comprovante ? `<a class="btn" href="${esc(d.comprovante)}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}</section></div>`;
+      ${d.cadastro ? `<div class="ck-cadastro"><p><b>Seu acesso está liberado.</b> Também enviamos este link para o seu e-mail.</p><a class="btn grande" href="#/ativar/${esc(d.cadastro)}">Fazer meu cadastro agora</a></div>` : ''}
+      ${d.comprovante ? `<a class="btn sec" href="${esc(d.comprovante)}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}</section></div>`;
     return;
   }
   if (d.status === 'cancelado' || d.status === 'estornado') {
