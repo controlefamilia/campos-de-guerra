@@ -1346,7 +1346,7 @@ async function equipeDoCampo(campoId, minhas) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/guia$/, guiaPagina], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
@@ -1355,7 +1355,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/lojas-financeiro$/, lojasFinanceiro], [/^\/painel\/menores$/, menoresAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/lojas-financeiro$/, lojasFinanceiro], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
 ];
