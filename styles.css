@@ -862,3 +862,7 @@ form > .btn, form > button[type=submit] { min-height: 42px; }
 .planos-como .passos { margin: .4rem 0 1rem; padding-left: 1.3rem; display: grid; gap: .5rem; }
 .ck-cadastro { margin: 1.2rem 0; padding: 1rem; border-radius: 12px; border: 1px solid var(--caqui-escuro); background: rgba(181,161,129,.08); }
 @media (max-width: 640px) { .chamada-planos-caixa { padding: 1.2rem; } .chamada-planos-caixa .btn.grande { width: 100%; white-space: normal; } .planos-chave button { padding: .6rem 1rem; } }
+
+/* Menu lateral: botão verde militar dos planos, entre "Criar perfil" e "Área restrita" */
+#lateral .btn.lt-planos { display: block; margin: 10px 0 0; text-align: center; background: var(--verde); color: var(--caqui-claro); border: 1px solid #5B6651; }
+#lateral .btn.lt-planos:hover { background: #4F5948; border-color: var(--verde-claro); color: #fff; }
