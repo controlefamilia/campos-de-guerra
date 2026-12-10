@@ -1105,3 +1105,11 @@ body.modo-app #lateral .lt-planos, body.modo-app #lateral .lt-restrita { display
 .app-push-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--painel-2); border: 1px solid var(--borda-forte); color: var(--caqui); flex: none; }
 .app-push.ok .app-push-ic { color: var(--ok); }
 .app-push .btn.mini { flex: none; }
+
+/* Tela parada no celular: sem zoom ao tocar num campo (o iPhone amplia campos com letra menor que 16 px),
+   sem zoom de toque duplo e sem a página escorregar para os lados */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+html, body { overflow-x: clip; }
+@media (pointer: coarse), (max-width: 760px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+}
