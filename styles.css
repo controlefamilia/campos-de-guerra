@@ -1113,3 +1113,14 @@ html, body { overflow-x: clip; }
 @media (pointer: coarse), (max-width: 760px) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
 }
+
+/* Campos iguais em todo aparelho: o iPhone desenha data/hora mais largos, centralizados e com sombra própria */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea { -webkit-appearance: none; appearance: none; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+input[type=date], input[type=time], input[type=datetime-local], input[type=month] { display: block; width: 100%; text-align: left; line-height: 1.25; }
+input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value, input[type=datetime-local]::-webkit-date-and-time-value, input[type=month]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.25em; }
+input::-webkit-datetime-edit { padding: 0; }
+label > small.dica { font-size: 11px; font-weight: 500; color: var(--texto-2); line-height: 1.35; }
+/* Cantoneiras do quadro de acesso nunca encostam no texto */
+.acesso .caixa.estreita { padding-bottom: 26px; }
+.acesso-app .caixa.estreita { padding: 22px 20px 26px; }
