@@ -1147,3 +1147,14 @@ label.inline > select { width: auto; min-width: 130px; }
   table.cartoes-celular td:has(input, select, .acoes, textarea) { flex-direction: column !important; align-items: stretch; }
   table.cartoes-celular td .acoes { justify-content: flex-start; }
 }
+
+/* App: barra do topo mais fácil de tocar (longe do relógio do celular e botões de 44 px) */
+body.modo-app:not(.app-fora) .topo { padding: calc(env(safe-area-inset-top) + 14px) 14px 10px; gap: 12px; }
+body.modo-app #abrir-menu { width: 44px; height: 44px; min-width: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+body.modo-app .app-sino { width: 44px; height: 44px; border-radius: 12px !important; }
+body.modo-app .app-sino .ic { width: 21px; height: 21px; }
+body.modo-app #nav { gap: 8px; }
+body.modo-app #nav .nuvem { min-height: 34px; }
+body.modo-app .topo a, body.modo-app .topo button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (max-width: 380px) { body.modo-app #nav .nuvem span, body.modo-app #nav .nuvem b { display: none; } }
+@media (pointer: coarse) { #abrir-menu { width: 42px; height: 42px; } }
