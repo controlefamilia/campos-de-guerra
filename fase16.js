@@ -35,7 +35,7 @@ async function planosPagina(consulta) {
       <button class="btn grande" type="button" data-assinar="${p.codigo}">Assinar ${cicloPlanos === 'anual' ? 'anual' : 'mensal'}</button>
       <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   };
-  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', 'Escolha o plano, pague por Pix, boleto ou cartão e receba o acesso na hora por e-mail.')}
+  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', 'Escolha o plano, pague com Pix Automático, cartão recorrente ou boleto e receba o acesso por e-mail.')}
     <div class="planos-chave" role="group" aria-label="Forma de cobrança">
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
@@ -45,7 +45,7 @@ async function planosPagina(consulta) {
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
       <li><b>Escolha o plano</b> e a forma de cobrança: mensal, ou anual com ${gratis} meses grátis.</li>
-      <li><b>Pague</b> por Pix, boleto ou cartão de crédito ou débito, em página segura.</li>
+      <li><b>Escolha como pagar:</b> Pix Automático, cartão de crédito recorrente ou boleto no WhatsApp. A cobrança se repete sozinha, sem você precisar lembrar.</li>
       <li><b>Receba o acesso por e-mail</b> assim que o pagamento for confirmado e faça o seu cadastro.</li>
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
@@ -62,6 +62,10 @@ function formAssinar(p) {
       <label>CPF ou CNPJ<input id="aa-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
       <label>E-mail (o acesso chega por aqui)<input type="email" id="aa-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
       <label>WhatsApp com DDD<input id="aa-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label></div>
+      <fieldset class="aa-forma"><legend>Forma de pagamento ${ciclo === 'anual' ? '(renova todo ano)' : '(todo mês, sozinho)'}</legend>
+        <label class="inline"><input type="radio" name="aa-forma" value="pix" checked> <span><b>Pix Automático.</b> Você paga o primeiro Pix e autoriza no app do banco; ${ciclo === 'anual' ? 'a renovação sai' : 'as próximas mensalidades saem'} sozinhas da sua conta.</span></label>
+        <label class="inline"><input type="radio" name="aa-forma" value="cartao"> <span><b>Cartão de crédito recorrente.</b> Você cadastra o cartão uma vez, na página segura do Asaas, e a cobrança é feita sozinha.</span></label>
+        <label class="inline"><input type="radio" name="aa-forma" value="boleto"> <span><b>Boleto.</b> O boleto chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no seu WhatsApp e no e-mail, antes do vencimento.</span></label></fieldset>
       <label class="inline"><input type="checkbox" id="aa-aceite" required> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
       <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Ir para o pagamento</button></div></form>`);
   m.querySelector('[data-f]').addEventListener('click', fecharModal);
@@ -69,7 +73,7 @@ function formAssinar(p) {
     ev.preventDefault();
     const bt = m.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Preparando…';
     try {
-      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, cliente: { nome: $('#aa-nome', m).value.trim(), documento: $('#aa-doc', m).value, email: $('#aa-email', m).value.trim(), telefone: $('#aa-fone', m).value } });
+      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, cliente: { nome: $('#aa-nome', m).value.trim(), documento: $('#aa-doc', m).value, email: $('#aa-email', m).value.trim(), telefone: $('#aa-fone', m).value }, forma: m.querySelector('[name=aa-forma]:checked')?.value || 'pix' });
       fecharModal(); location.hash = '#/pagar/' + r.token;
     } catch (e) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; aviso(e.message, true); }
   });

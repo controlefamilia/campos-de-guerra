@@ -147,7 +147,7 @@ async function pagar(token) {
   const faixa = d.teste ? '<p class="ck-teste">Ambiente de teste do Asaas: nenhum valor real é cobrado.</p>' : '';
   if (d.status === 'pago') {
     app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar ck-ok">${faixa}<div class="ck-check" aria-hidden="true"></div><h1>Pagamento confirmado</h1>
-      <p>Obrigado, ${esc(d.cliente)}! Recebemos ${valor}${d.forma_paga ? ` por ${FORMA_ASAAS[d.forma_paga] || ''}` : ''}${d.pago_em ? ` em ${diaBR(d.pago_em)}` : ''}.</p>
+      <p>Obrigado, ${esc(d.cliente)}! Recebemos ${valor}${d.forma_paga ? ` por ${FORMA_ASAAS[d.forma_paga] || ''}` : ''}${d.pago_em ? ` em ${diaBR(d.pago_em)}` : ''}.${({ cartao: ' As próximas cobranças saem sozinhas neste mesmo cartão.', boleto: ' Os próximos boletos chegam no seu WhatsApp e no e-mail.', pix: ' Se você aceitou o Pix Automático, as próximas cobranças saem sozinhas da sua conta.' })[d.forma_assinatura] || ''}</p>
       ${d.cadastro ? `<div class="ck-cadastro"><p><b>Seu acesso está liberado.</b> Também enviamos este link para o seu e-mail.</p><a class="btn grande" href="#/ativar/${esc(d.cadastro)}">Fazer meu cadastro agora</a></div>` : ''}
       ${d.comprovante ? `<a class="btn sec" href="${esc(d.comprovante)}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}</section></div>`;
     return;
@@ -156,22 +156,25 @@ async function pagar(token) {
     app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar">${faixa}<h1>Cobrança ${d.status === 'cancelado' ? 'cancelada' : 'estornada'}</h1><p>Este link não está mais ativo. Se precisar, fale com a Airsoft Base Brasil.</p></section></div>`;
     return;
   }
-  const abas = [d.pix ? ['pix', 'Pix'] : null, ['cartao', 'Cartão'], d.boleto_url || d.linha_boleto ? ['boleto', 'Boleto'] : null].filter(Boolean);
+  const fa = d.forma_assinatura;
+  let abas = fa === 'cartao' ? [['cartao', 'Cartão de crédito']] : fa === 'pix' && d.pix ? [['pix', 'Pix Automático']] : fa === 'boleto' && (d.boleto_url || d.linha_boleto) ? [['boleto', 'Boleto']] : [];
+  if (!abas.length) abas = [d.pix ? ['pix', 'Pix'] : null, ['cartao', 'Cartão'], d.boleto_url || d.linha_boleto ? ['boleto', 'Boleto'] : null].filter(Boolean);
   app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar">${faixa}
       ${d.status === 'vencido' ? '<p class="ck-alerta">Esta cobrança está vencida, mas ainda pode ser paga.</p>' : ''}
-      <h1>Como você quer pagar?</h1>
+      <h1>${fa ? 'Pague a primeira cobrança' : 'Como você quer pagar?'}</h1>
       <div class="ck-abas" role="tablist">${abas.map(([k, r], i) => `<button type="button" role="tab" class="ck-aba${i === 0 ? ' ativa' : ''}" aria-selected="${i === 0}" data-ck="${k}"><i class="ck-ic ${k}" aria-hidden="true"></i>${r}</button>`).join('')}</div>
-      ${d.pix ? `<div class="ck-painel" data-ckp="pix"><p class="ck-passo">Abra o app do seu banco, escolha <b>Pix</b> e leia o QR Code. A confirmação aparece aqui sozinha.</p>
+      ${d.pix ? `<div class="ck-painel" data-ckp="pix"><p class="ck-passo">Abra o app do seu banco, escolha <b>Pix</b> e leia o QR Code. ${fa === 'pix' ? 'No fim do pagamento, o banco oferece o <b>Pix Automático</b>: aceite, e as próximas cobranças saem sozinhas da sua conta. ' : ''}A confirmação aparece aqui sozinha.</p>
         <div class="ck-qr"><img src="data:image/png;base64,${d.pix.imagem}" alt="QR Code Pix de ${valor}" width="220" height="220"></div>
         <label class="ck-copia">Pix copia e cola<span><input readonly value="${esc(d.pix.copiaecola)}" id="ck-pix"><button class="btn" type="button" data-copiar="ck-pix">Copiar</button></span></label>
         <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Aguardando o pagamento…</p></div>` : ''}
-      <div class="ck-painel" data-ckp="cartao"${d.pix ? ' hidden' : ''}><p class="ck-passo">Crédito ou débito, na página segura do Asaas. Você digita os dados do cartão lá, protegidos pelo Asaas.</p>
+      <div class="ck-painel" data-ckp="cartao"${d.pix ? ' hidden' : ''}><p class="ck-passo">${fa === 'cartao' ? 'Cartão de crédito <b>recorrente</b>: você cadastra o cartão uma vez, na página segura do Asaas, e as próximas cobranças são feitas sozinhas no mesmo cartão.' : 'Crédito ou débito, na página segura do Asaas. Você digita os dados do cartão lá, protegidos pelo Asaas.'}</p>
         <a class="btn grande" href="${esc(d.pagina_segura)}" target="_blank" rel="noopener">Pagar ${valor} com cartão</a>
         <p class="vazio">Depois de pagar, volte para esta página: ela mostra a confirmação.</p></div>
-      ${d.boleto_url || d.linha_boleto ? `<div class="ck-painel" data-ckp="boleto" hidden><p class="ck-passo">O boleto compensa em até 3 dias úteis depois do pagamento.</p>
+      ${d.boleto_url || d.linha_boleto ? `<div class="ck-painel" data-ckp="boleto" hidden><p class="ck-passo">O boleto compensa em até 3 dias úteis depois do pagamento.${fa === 'boleto' ? ' Os próximos boletos chegam no seu WhatsApp e no e-mail antes do vencimento.' : ''}</p>
         ${d.linha_boleto ? `<label class="ck-copia">Linha digitável<span><input readonly value="${esc(d.linha_boleto)}" id="ck-bol"><button class="btn" type="button" data-copiar="ck-bol">Copiar</button></span></label>` : ''}
         ${d.boleto_url ? `<a class="btn sec" href="${esc(d.boleto_url)}" target="_blank" rel="noopener">Abrir o boleto (PDF)</a>` : ''}</div>` : ''}
     </section></div>`;
+  $$('.ck-painel').forEach((p) => { if (!abas.some(([k]) => k === p.dataset.ckp)) p.remove(); else p.hidden = p.dataset.ckp !== abas[0][0]; });
   $$('.ck-aba').forEach((b) => b.addEventListener('click', () => {
     $$('.ck-aba').forEach((x) => { x.classList.toggle('ativa', x === b); x.setAttribute('aria-selected', String(x === b)); });
     $$('.ck-painel').forEach((p) => { p.hidden = p.dataset.ckp !== b.dataset.ck; });
@@ -196,5 +199,5 @@ function cobrarAsaasDe(tipo, x, nome) {
   if (tipo === 'plataforma') formCobrancaAsaas({ origem: 'plataforma', idOrigem: x.id, categoria: x.categoria || 'mensalidade', nome,
     descricao: `${x.rotulo || 'Mensalidade'} ${x.competencia.slice(5, 7)}/${x.competencia.slice(0, 4)} · ${nome}`, valor_centavos: x.valor_centavos, vencimento: x.vencimento, aoCriar: () => rotear() });
   else formCobrancaAsaas({ origem: 'loja', idOrigem: x.id, categoria: 'loja', nome,
-    descricao: `Pacote e comissão ${x.mes.slice(5, 7)}/${x.mes.slice(0, 4)} · ${nome}`, valor_centavos: Number(x.total_centavos), vencimento: x.vencimento, aoCriar: () => rotear() });
+    descricao: `Comissão de vendas ${x.mes.slice(5, 7)}/${x.mes.slice(0, 4)} · ${nome}`, valor_centavos: Number(x.comissao_centavos), vencimento: x.vencimento, aoCriar: () => rotear() });
 }

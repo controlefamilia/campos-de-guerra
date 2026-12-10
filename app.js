@@ -594,9 +594,9 @@ async function painelCampo(id) {
       ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>
       <label>Organização (cliente da plataforma)<select id="c-org"><option value="">Sem organização</option>${orgs.map((o) => `<option value="${o.id}"${o.id === c.organizacao_id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
-    </div>${gerentesHtml}`;
+    </div><div class="caixa" id="recebimento-asaas" data-perm="equipe.gerenciar"></div>${gerentesHtml}`;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
-  if (perms.includes('equipe.gerenciar')) equipeDoCampo(id, perms);
+  if (perms.includes('equipe.gerenciar')) { equipeDoCampo(id, perms); recebimentoAsaas(id); }
   if (perms.includes('campo.editar')) imagensDoCampo(c);
   app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div><div id="fidelidade-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
   if (perms.includes('fidelidade.gerenciar')) campanhasPainel('#fidelidade-campo', id).catch(falha);
