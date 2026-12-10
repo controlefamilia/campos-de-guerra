@@ -176,11 +176,21 @@ async function telaFinanceiro({ escopo, campoId, eventoId, evento }) {
     const lista = mov.filter((x) => (!f.de || String(x.data) >= f.de) && (!f.ate || String(x.data) <= f.ate) && (!f.campo || x.campo_id === f.campo)
       && (!f.evento || (f.evento === '-' ? !x.evento_id : x.evento_id === f.evento)) && (!f.cat || x.categoria === f.cat) && (!f.tipo || x.tipo === f.tipo) && (!f.sit || x.situacao === f.sit));
     const t = totais(lista);
-    const bloco = (v, rot) => `<div class="stat"><b>${v}</b><span>${rot}</span></div>`;
-    $('#f-stats').innerHTML = (escopo === 'evento' ? bloco(t.inscPagas, 'Inscrições pagas') + bloco(t.inscPendentes, 'Inscrições pendentes') : '')
-      + bloco(brl(t.recRecebido), 'Receitas recebidas') + bloco(brl(t.recPendente), 'A receber (pendente)') + bloco(brl(t.recPrevisto), 'Receitas previstas')
-      + bloco(brl(t.despRecebido), 'Despesas pagas') + bloco(brl(t.despPendente), 'A pagar (pendente)') + bloco(brl(t.despPrevisto), 'Despesas previstas')
-      + bloco(brl(t.lucro), 'Lucro líquido realizado') + bloco(brl(t.projetado), 'Resultado projetado');
+    const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
+    const linha = (rot, v, cls = '') => `<div class="fp-linha ${cls}"><span>${rot}</span><b>${v}</b></div>`;
+    const recTot = t.recRecebido + t.recPendente + t.recPrevisto, despTot = t.despRecebido + t.despPendente + t.despPrevisto;
+    const margem = t.recRecebido > 0 ? Math.round((t.lucro / t.recRecebido) * 100) : 0;
+    const insc = escopo === 'evento' ? `<div class="fp-insc"><span><b>${t.inscPagas}</b> inscrições pagas</span><span><b>${t.inscPendentes}</b> pendentes</span></div>` : '';
+    $('#f-stats').innerHTML = `${insc}<div class="fp">
+      <section class="fp-card fp-lucro ${t.lucro < 0 ? 'neg' : ''}"><small>Lucro líquido realizado</small><strong>${brl(t.lucro)}</strong>
+        <em>${t.recRecebido > 0 ? `Margem de ${margem}% sobre o que entrou` : 'Sem receitas recebidas no período'}</em>
+        <div class="fp-proj"><span>Resultado projetado</span><b>${brl(t.projetado)}</b></div><p>Projetado = realizado + tudo que ainda vai entrar e sair.</p></section>
+      <section class="fp-card fp-ent"><small><i></i>Entradas</small><strong>${brl(t.recRecebido)}</strong><em>recebidas</em>
+        <div class="fp-barra"><span style="width:${pct(t.recRecebido, recTot)}%"></span></div>
+        ${linha('A receber (pendente)', brl(t.recPendente))}${linha('Receitas previstas', brl(t.recPrevisto))}${linha('Total do período', brl(recTot), 'tot')}</section>
+      <section class="fp-card fp-sai"><small><i></i>Saídas</small><strong>${brl(t.despRecebido)}</strong><em>pagas</em>
+        <div class="fp-barra"><span style="width:${pct(t.despRecebido, despTot)}%"></span></div>
+        ${linha('A pagar (pendente)', brl(t.despPendente))}${linha('Despesas previstas', brl(t.despPrevisto))}${linha('Total do período', brl(despTot), 'tot')}</section></div>`;
     const meses = porMes(lista);
     $('#f-grafico').innerHTML = graficoMensal(meses);
     let acum = 0; csvFluxo = [['Mês', 'Entradas (R$)', 'Saídas (R$)', 'Saldo do mês (R$)', 'Acumulado (R$)']];
