@@ -120,7 +120,9 @@ export async function onRequest(context) {
   ({ SB, KEY } = /^teste\./.test(url.hostname) ? TESTE : OFICIAL);
   if (context.request.method !== 'GET') return context.next();
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
-  if (url.pathname === '/robots.txt') return new Response(`User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const teste = /^teste\./.test(url.hostname);
+  // O site de teste nunca entra no Google (senão concorre com o oficial)
+  if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const partes = url.pathname.split('/').slice(1);
   const tipo = TIPOS[partes[0]];
   if (!tipo) return context.next();
@@ -152,7 +154,7 @@ ${rota ? `<meta name="rota-inicial" content="${esc(rota)}">` : ''}`;
   html = html.replace(/<title>[\s\S]*?<\/title>/i, '').replace(/<meta name="description"[^>]*>/i, '').replace(/<meta (property|name)="(og|twitter):[^>]*>\s*/gi, '').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/gi, '')
     .replace(/<head>/i, `<head>\n${cabeca}`);
   if (d) html = html.replace(/(<main[^>]*id="app"[^>]*>)/i, `$1<div class="caixa ssr">${d.corpo}</div>`);
-  const resp = new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...SEGURANCA } });
+  const resp = new Response(html, { status: d ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', ...SEGURANCA, ...(teste ? { 'x-robots-tag': 'noindex, nofollow' } : {}) } });
   if (d) context.waitUntil(cache.put(chaveCache, resp.clone()).catch(() => {}));
   return resp;
 }
