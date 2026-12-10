@@ -45,7 +45,7 @@ async function planosPagina(consulta) {
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
       <li><b>Escolha o plano</b> e a forma de cobrança: mensal, ou anual com ${gratis} meses grátis.</li>
-      <li><b>Pague</b> por Pix, boleto ou cartão de crédito ou débito, em página segura.</li>
+      <li><b>Pague</b> por Pix, boleto ou cartão, em página segura. No cartão de crédito, dá para deixar a cobrança automática todo mês.</li>
       <li><b>Receba o acesso por e-mail</b> assim que o pagamento for confirmado e faça o seu cadastro.</li>
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
@@ -62,6 +62,9 @@ function formAssinar(p) {
       <label>CPF ou CNPJ<input id="aa-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
       <label>E-mail (o acesso chega por aqui)<input type="email" id="aa-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
       <label>WhatsApp com DDD<input id="aa-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label></div>
+      <fieldset class="aa-forma"><legend>Como prefere pagar ${ciclo === 'anual' ? 'a cada ano' : 'as mensalidades'}?</legend>
+        <label class="inline"><input type="radio" name="aa-forma" value="auto" checked> <span><b>Cartão de crédito, cobrança automática.</b> Você digita o cartão uma vez, na página segura do Asaas, e não precisa lembrar de pagar.</span></label>
+        <label class="inline"><input type="radio" name="aa-forma" value="manual"> <span><b>Pix, boleto ou cartão a cada ${ciclo === 'anual' ? 'ano' : 'mês'}.</b> A cobrança chega por e-mail antes do vencimento.</span></label></fieldset>
       <label class="inline"><input type="checkbox" id="aa-aceite" required> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
       <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Ir para o pagamento</button></div></form>`);
   m.querySelector('[data-f]').addEventListener('click', fecharModal);
@@ -69,7 +72,7 @@ function formAssinar(p) {
     ev.preventDefault();
     const bt = m.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Preparando…';
     try {
-      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, cliente: { nome: $('#aa-nome', m).value.trim(), documento: $('#aa-doc', m).value, email: $('#aa-email', m).value.trim(), telefone: $('#aa-fone', m).value } });
+      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, cliente: { nome: $('#aa-nome', m).value.trim(), documento: $('#aa-doc', m).value, email: $('#aa-email', m).value.trim(), telefone: $('#aa-fone', m).value }, cartao_automatico: m.querySelector('[name=aa-forma]:checked')?.value === 'auto' });
       fecharModal(); location.hash = '#/pagar/' + r.token;
     } catch (e) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; aviso(e.message, true); }
   });

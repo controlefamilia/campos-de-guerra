@@ -147,7 +147,7 @@ async function pagar(token) {
   const faixa = d.teste ? '<p class="ck-teste">Ambiente de teste do Asaas: nenhum valor real é cobrado.</p>' : '';
   if (d.status === 'pago') {
     app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar ck-ok">${faixa}<div class="ck-check" aria-hidden="true"></div><h1>Pagamento confirmado</h1>
-      <p>Obrigado, ${esc(d.cliente)}! Recebemos ${valor}${d.forma_paga ? ` por ${FORMA_ASAAS[d.forma_paga] || ''}` : ''}${d.pago_em ? ` em ${diaBR(d.pago_em)}` : ''}.</p>
+      <p>Obrigado, ${esc(d.cliente)}! Recebemos ${valor}${d.forma_paga ? ` por ${FORMA_ASAAS[d.forma_paga] || ''}` : ''}${d.pago_em ? ` em ${diaBR(d.pago_em)}` : ''}.${d.cartao_automatico ? ' As próximas mensalidades serão cobradas sozinhas neste mesmo cartão.' : ''}</p>
       ${d.cadastro ? `<div class="ck-cadastro"><p><b>Seu acesso está liberado.</b> Também enviamos este link para o seu e-mail.</p><a class="btn grande" href="#/ativar/${esc(d.cadastro)}">Fazer meu cadastro agora</a></div>` : ''}
       ${d.comprovante ? `<a class="btn sec" href="${esc(d.comprovante)}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}</section></div>`;
     return;
@@ -156,7 +156,7 @@ async function pagar(token) {
     app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar">${faixa}<h1>Cobrança ${d.status === 'cancelado' ? 'cancelada' : 'estornada'}</h1><p>Este link não está mais ativo. Se precisar, fale com a Airsoft Base Brasil.</p></section></div>`;
     return;
   }
-  const abas = [d.pix ? ['pix', 'Pix'] : null, ['cartao', 'Cartão'], d.boleto_url || d.linha_boleto ? ['boleto', 'Boleto'] : null].filter(Boolean);
+  const abas = d.cartao_automatico ? [['cartao', 'Cartão de crédito']] : [d.pix ? ['pix', 'Pix'] : null, ['cartao', 'Cartão'], d.boleto_url || d.linha_boleto ? ['boleto', 'Boleto'] : null].filter(Boolean);
   app.innerHTML = `<div class="ck">${resumo}<section class="ck-pagar">${faixa}
       ${d.status === 'vencido' ? '<p class="ck-alerta">Esta cobrança está vencida, mas ainda pode ser paga.</p>' : ''}
       <h1>Como você quer pagar?</h1>
@@ -165,7 +165,7 @@ async function pagar(token) {
         <div class="ck-qr"><img src="data:image/png;base64,${d.pix.imagem}" alt="QR Code Pix de ${valor}" width="220" height="220"></div>
         <label class="ck-copia">Pix copia e cola<span><input readonly value="${esc(d.pix.copiaecola)}" id="ck-pix"><button class="btn" type="button" data-copiar="ck-pix">Copiar</button></span></label>
         <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Aguardando o pagamento…</p></div>` : ''}
-      <div class="ck-painel" data-ckp="cartao"${d.pix ? ' hidden' : ''}><p class="ck-passo">Crédito ou débito, na página segura do Asaas. Você digita os dados do cartão lá, protegidos pelo Asaas.</p>
+      <div class="ck-painel" data-ckp="cartao"${d.pix ? ' hidden' : ''}><p class="ck-passo">${d.cartao_automatico ? 'Cartão de crédito com <b>cobrança automática</b>: você digita o cartão uma vez, na página segura do Asaas, e as próximas mensalidades são cobradas sozinhas no mesmo cartão.' : 'Crédito ou débito, na página segura do Asaas. Você digita os dados do cartão lá, protegidos pelo Asaas.'}</p>
         <a class="btn grande" href="${esc(d.pagina_segura)}" target="_blank" rel="noopener">Pagar ${valor} com cartão</a>
         <p class="vazio">Depois de pagar, volte para esta página: ela mostra a confirmação.</p></div>
       ${d.boleto_url || d.linha_boleto ? `<div class="ck-painel" data-ckp="boleto" hidden><p class="ck-passo">O boleto compensa em até 3 dias úteis depois do pagamento.</p>

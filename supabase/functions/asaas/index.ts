@@ -68,6 +68,10 @@ async function aplicar(cob: any, p: any, apagado = false) {
   // Assinatura: ativa, estende o prazo e, no primeiro pagamento, manda o e-mail com o cadastro liberado
   if (cob.assinatura_id && pago && cob.status !== "pago") {
     const { data: r } = await adm.rpc("assinatura_paga", { p_cobranca: cob.id });
+    if (r?.primeira) {
+      const { data: as } = await adm.from("assinaturas").select("cartao_automatico").eq("id", cob.assinatura_id).maybeSingle();
+      r.cartao_automatico = !!as?.cartao_automatico;
+    }
     if (r?.primeira) await boasVindas(r).catch((e) => console.error("e-mail de boas-vindas", e));
   }
   if (cob.assinatura_id && status === "vencido" && cob.status !== "vencido") await adm.rpc("assinatura_atrasada", { p_cobranca: cob.id });
@@ -122,8 +126,9 @@ async function checkout(token: string) {
   if (["pendente", "vencido"].includes(cob.status)) {
     try { cob = await aplicar(cob, await asaas(`/payments/${cob.asaas_pagamento_id}`)); } catch { /* mostra o que temos */ }
   }
-  let pix = null, linhaBoleto = null;
-  if (["pendente", "vencido"].includes(cob.status)) {
+  let pix = null, linhaBoleto = null, auto = false;
+  if (cob.assinatura_id) { const { data: as } = await adm.from("assinaturas").select("cartao_automatico").eq("id", cob.assinatura_id).maybeSingle(); auto = !!as?.cartao_automatico; }
+  if (["pendente", "vencido"].includes(cob.status) && !auto) {
     const [q, b] = await Promise.allSettled([asaas(`/payments/${cob.asaas_pagamento_id}/pixQrCode`), asaas(`/payments/${cob.asaas_pagamento_id}/identificationField`)]);
     if (q.status === "fulfilled" && q.value?.payload) pix = { imagem: q.value.encodedImage, copiaecola: q.value.payload, expira: q.value.expirationDate };
     if (b.status === "fulfilled" && b.value?.identificationField) linhaBoleto = b.value.identificationField;
@@ -132,7 +137,7 @@ async function checkout(token: string) {
     descricao: cob.descricao, valor_centavos: cob.valor_centavos, vencimento: cob.vencimento, status: cob.status,
     cliente: String(cob.cliente_nome).split(" ")[0], forma_paga: cob.forma_paga, pago_em: cob.pago_em,
     pagina_segura: cob.invoice_url, boleto_url: cob.boleto_url, linha_boleto: linhaBoleto, pix, comprovante: cob.comprovante_url,
-    teste: AMBIENTE === "sandbox", cadastro: await linkCadastro(cob),
+    teste: AMBIENTE === "sandbox", cadastro: await linkCadastro(cob), cartao_automatico: auto,
   });
 }
 
@@ -203,7 +208,7 @@ async function boasVindas(r: any) {
     : `<table style="width:100%;border-collapse:collapse;font-size:14px">
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Área do lojista</b><br>Abra <a href="${SITE}/" style="color:#B5A181">${SITE.replace("https://", "")}</a>, clique em <b>Login</b> no alto da tela e entre com o seu e-mail e a sua senha. Depois abra o menu ☰ → <b>Lojista</b> → <b>Minha loja</b>.</td></tr>
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Primeiro passo</b><br>Em Minha loja, conecte a sua loja online (Nuvemshop ou Shopify) e escolha quais produtos vão para a vitrine.</td></tr></table>`}
-    <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. A próxima cobrança chega por e-mail antes do vencimento.</p></div></div>`;
+    <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. ${r.cartao_automatico ? "A próxima cobrança é feita sozinha no mesmo cartão de crédito, na data do vencimento. Para trocar o cartão ou cancelar, é só responder este e-mail." : "A próxima cobrança chega por e-mail antes do vencimento."}</p></div></div>`;
   const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
   const resp = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html,
@@ -218,6 +223,7 @@ async function assinar(d: any) {
   const valor = ciclo === "anual" ? plano.preco_mensal_centavos * (12 - plano.meses_gratis_anual) : plano.preco_mensal_centavos;
   const nome = String(d?.cliente?.nome ?? "").trim(), doc = soDigitos(d?.cliente?.documento), email = String(d?.cliente?.email ?? "").trim().toLowerCase();
   const telefone = soDigitos(d?.cliente?.telefone) || null;
+  const auto = d?.cartao_automatico === true;
   if (nome.length < 3) return erro("Informe o seu nome completo ou a razão social.");
   if (doc.length !== 11 && doc.length !== 14) return erro("Informe um CPF (11 números) ou CNPJ (14 números) válido.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return erro("Informe um e-mail válido: é por ele que chega o seu cadastro.");
@@ -226,11 +232,11 @@ async function assinar(d: any) {
   let cliente = busca?.data?.[0];
   if (!cliente) cliente = await asaas("/customers", "POST", { name: nome, cpfCnpj: doc, email, mobilePhone: telefone, notificationDisabled: false });
   const { data: a, error } = await adm.from("assinaturas").insert({ plano_codigo: plano.codigo, ciclo, valor_centavos: valor, cliente_nome: nome, cliente_documento: doc, cliente_email: email,
-    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE }).select().single();
+    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE, cartao_automatico: auto }).select().single();
   if (error) return erro("Não foi possível registrar a compra: " + error.message, 500);
   try {
     const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-    const sub = await asaas("/subscriptions", "POST", { customer: cliente.id, billingType: "UNDEFINED", value: valor / 100, nextDueDate: hoje, cycle: ciclo === "anual" ? "YEARLY" : "MONTHLY",
+    const sub = await asaas("/subscriptions", "POST", { customer: cliente.id, billingType: auto ? "CREDIT_CARD" : "UNDEFINED", value: valor / 100, nextDueDate: hoje, cycle: ciclo === "anual" ? "YEARLY" : "MONTHLY",
       description: `Airsoft Base Brasil · Plano ${plano.nome} (${ciclo})`, externalReference: a.id });
     await adm.from("assinaturas").update({ asaas_assinatura_id: sub.id }).eq("id", a.id);
     const pg = await asaas(`/subscriptions/${sub.id}/payments?limit=1`);
