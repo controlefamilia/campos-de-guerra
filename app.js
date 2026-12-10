@@ -424,7 +424,7 @@ function cadastro() {
     <label>Telefone (WhatsApp)<input type="tel" id="telefone" required autocomplete="tel" placeholder="(34) 90000-0000"></label>
     <label>E-mail<input type="email" id="email" required autocomplete="email"></label>
     <label>Senha (mínimo 8 caracteres)<input type="password" id="senha" required minlength="8" autocomplete="new-password"></label>
-    <label>Data de nascimento (é preciso ter 18 anos ou mais; conta de menor é criada pelo responsável em Meus dependentes)<input type="date" id="nascimento" required autocomplete="bday"></label>
+    <label>Data de nascimento<input type="date" id="nascimento" required autocomplete="bday"><small class="dica">Precisa ter 18 anos ou mais. Menor de idade entra pelo responsável, em Meus dependentes.</small></label>
     <label class="inline"><input type="checkbox" id="aceite" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a>, os <a href="#/uso" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>
     <button class="btn" type="submit">Criar conta</button></form>
     <p>Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;

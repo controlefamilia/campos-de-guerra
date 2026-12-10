@@ -1113,3 +1113,37 @@ html, body { overflow-x: clip; }
 @media (pointer: coarse), (max-width: 760px) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
 }
+
+/* Campos iguais em todo aparelho: o iPhone desenha data/hora mais largos, centralizados e com sombra própria */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea { -webkit-appearance: none; appearance: none; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+input[type=date], input[type=time], input[type=datetime-local], input[type=month] { display: block; width: 100%; text-align: left; line-height: 1.25; }
+input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value, input[type=datetime-local]::-webkit-date-and-time-value, input[type=month]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.25em; }
+input::-webkit-datetime-edit { padding: 0; }
+label > small.dica { font-size: 11px; font-weight: 500; color: var(--texto-2); line-height: 1.35; }
+/* Cantoneiras do quadro de acesso nunca encostam no texto */
+.acesso .caixa.estreita { padding-bottom: 26px; }
+.acesso-app .caixa.estreita { padding: 22px 20px 26px; }
+/* Celular: cartões das tabelas com título de cada informação e campos alinhados */
+@media (max-width: 760px) {
+  .tabela-box:has(.cartoes-celular) { overflow: visible; border: 0; background: none; }
+  table.cartoes-celular tr { border-radius: 12px; background: var(--painel); box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+  table.cartoes-celular td { display: flex !important; flex-direction: column; gap: 2px; text-align: left !important; white-space: normal; }
+  table.cartoes-celular td:empty { display: none !important; }
+  table.cartoes-celular td input, table.cartoes-celular td select { width: 100%; min-width: 0 !important; }
+}
+/* Filtro em linha ao lado do título (ex.: Categoria em Benefícios) */
+.linha > label.inline { align-items: center; font-size: 12px; color: var(--texto-2); font-weight: 600; flex-wrap: nowrap; }
+label.inline > select { width: auto; min-width: 130px; }
+.caixa:has(> .banner-perfil) { overflow: hidden; }
+/* Cartões das tabelas no celular: compactos, título no alto e "rótulo · valor" na mesma linha */
+@media (max-width: 760px) {
+  table.cartoes-celular tr { padding: 10px 12px; margin-bottom: 8px; }
+  table.cartoes-celular td { flex-direction: row !important; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0 !important; background: none !important; font-size: 12.5px; border-top: 1px solid rgba(255, 255, 255, .04) !important; }
+  table.cartoes-celular td::before { margin: 0 !important; flex: none; font-size: 10px !important; }
+  table.cartoes-celular td > *:not(:first-child) { text-align: right; }
+  table.cartoes-celular td:first-child { flex-direction: column !important; align-items: flex-start; border-top: 0 !important; padding-top: 0 !important; font-size: 13.5px; font-weight: 600; }
+  table.cartoes-celular td:first-child::before { display: none; }
+  table.cartoes-celular td:has(input, select, .acoes, textarea) { flex-direction: column !important; align-items: stretch; }
+  table.cartoes-celular td .acoes { justify-content: flex-start; }
+}

@@ -254,3 +254,22 @@ navigator.serviceWorker?.addEventListener('message', (ev) => {
   if (typeof contarSino === 'function') contarSino().catch(() => {});
   if (typeof contarAvisos === 'function') contarAvisos().catch(() => {});
 });
+
+/* Celular: toda tabela vira cartões (nenhuma coluna cortada para o lado), no site e nos apps */
+let agendouCartoes = false;
+function tabelasEmCartoes() {
+  agendouCartoes = false;
+  document.querySelectorAll('main table:not(.cartoes-celular):not(.sumula):not(.manter-tabela)').forEach((t) => {
+    const rot = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!rot.length) return;
+    t.classList.add('cartoes-celular');
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.dataset.rot && rot[i]) td.dataset.rot = rot[i]; }));
+  });
+  // linhas novas em tabelas já convertidas
+  document.querySelectorAll('main table.cartoes-celular').forEach((t) => {
+    const rot = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.dataset.rot && rot[i]) td.dataset.rot = rot[i]; }));
+  });
+}
+new MutationObserver(() => { if (!agendouCartoes) { agendouCartoes = true; requestAnimationFrame(tabelasEmCartoes); } })
+  .observe(document.querySelector('main') || document.body, { childList: true, subtree: true });
