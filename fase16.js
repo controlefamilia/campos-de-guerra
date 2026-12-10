@@ -50,32 +50,70 @@ async function planosPagina(consulta) {
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
   $$('[data-ciclo]').forEach((b) => b.addEventListener('click', () => { cicloPlanos = b.dataset.ciclo; const y = window.scrollY; planosPagina(consulta).then(() => window.scrollTo(0, y)); }));
-  $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => formAssinar(planos.find((p) => p.codigo === b.dataset.assinar))));
+  $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/assinar/${b.dataset.assinar}?ciclo=${cicloPlanos}`; }));
   if (new URLSearchParams(consulta || '').get('para') === 'lojistas') setTimeout(() => $('#lojistas')?.scrollIntoView({ behavior: 'smooth' }), 60);
 }
 
-function formAssinar(p) {
-  const ciclo = cicloPlanos, v = precoCiclo(p, ciclo);
-  const m = abrirModal(`<h2>Assinar ${esc(p.nome)}</h2><p><b>${brl(v)}</b> ${ciclo === 'anual' ? 'por ano (renova em 12 meses)' : 'por mês'}</p>
-    <form id="as-assinar"><div class="campos-form">
-      <label>Nome completo ou razão social<input id="aa-nome" required minlength="3" maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
-      <label>CPF ou CNPJ<input id="aa-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
-      <label>E-mail (o acesso chega por aqui)<input type="email" id="aa-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
-      <label>WhatsApp com DDD<input id="aa-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label></div>
-      <fieldset class="aa-forma"><legend>Forma de pagamento ${ciclo === 'anual' ? '(renova todo ano)' : '(todo mês, sozinho)'}</legend>
-        <label class="inline"><input type="radio" name="aa-forma" value="pix" checked> <span><b>Pix Automático.</b> Você paga o primeiro Pix e autoriza no app do banco; ${ciclo === 'anual' ? 'a renovação sai' : 'as próximas mensalidades saem'} sozinhas da sua conta.</span></label>
-        <label class="inline"><input type="radio" name="aa-forma" value="cartao"> <span><b>Cartão de crédito recorrente.</b> Você cadastra o cartão uma vez, na página segura do Asaas, e a cobrança é feita sozinha.</span></label>
-        <label class="inline"><input type="radio" name="aa-forma" value="boleto"> <span><b>Boleto.</b> O boleto chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no seu WhatsApp e no e-mail, antes do vencimento.</span></label></fieldset>
-      <label class="inline"><input type="checkbox" id="aa-aceite" required> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
-      <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Ir para o pagamento</button></div></form>`);
-  m.querySelector('[data-f]').addEventListener('click', fecharModal);
-  m.querySelector('#as-assinar').addEventListener('submit', async (ev) => {
+/* ---------------- Checkout da assinatura (página própria) ---------------- */
+async function checkoutPagina(codigo, consulta) {
+  const ciclo = new URLSearchParams(consulta || '').get('ciclo') === 'anual' ? 'anual' : 'mensal';
+  const p = (await q(sb.from('planos_venda').select('*').eq('codigo', codigo).eq('ativo', true).in('publico', ['comando', 'loja'])))[0];
+  if (!p) { app.innerHTML = '<div class="caixa estreita"><h2>Plano não encontrado</h2><a class="btn sec" href="#/planos">Ver planos</a></div>'; return; }
+  tituloPagina(`Assinar ${p.nome}`);
+  const v = precoCiclo(p, ciclo), eco = p.preco_mensal_centavos * 12 - precoCiclo(p, 'anual');
+  const foto = p.publico === 'loja' ? FOTOS_CAPA.lojas : FOTOS_CAPA.operadores;
+  const forma = (k, ic, t, d, marcado) => `<label class="co-forma"><input type="radio" name="co-forma" value="${k}"${marcado ? ' checked' : ''}>
+      <span class="co-forma-ic"><i class="ck-ic ${ic}" aria-hidden="true"></i></span><span class="co-forma-txt"><b>${t}</b><small>${d}</small></span></label>`;
+  app.innerHTML = `<section class="co">
+    <aside class="co-foto">
+      <img src="${fotoBanco(foto.base, 1000)}" alt="" style="object-position:${foto.pos || '50% 40%'}" decoding="async" fetchpriority="high">
+      <div class="co-foto-texto">
+        <p class="rotulo">// ${p.publico === 'loja' ? 'Para lojistas' : 'Para donos de campo'}</p>
+        <h1>Plano ${esc(p.nome.replace(/^Loja /, 'Loja '))}</h1>
+        <p class="co-preco"><b>${brlInteiro(v)}</b><span>${ciclo === 'anual' ? '/ano' : '/mês'}</span></p>
+        <div class="co-ciclo" role="group" aria-label="Forma de cobrança">
+          <a class="${ciclo === 'mensal' ? 'ativa' : ''}" href="#/assinar/${p.codigo}?ciclo=mensal">Mensal</a>
+          <a class="${ciclo === 'anual' ? 'ativa' : ''}" href="#/assinar/${p.codigo}?ciclo=anual">Anual · ${p.meses_gratis_anual} meses grátis</a></div>
+        ${ciclo === 'anual' ? `<p class="co-nota">Equivale a ${brl(Math.round(v / 12))} por mês. Você economiza ${brlInteiro(eco)}.</p>` : ''}
+        <ul class="co-lista">${p.beneficios.slice(0, 6).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+      </div>
+    </aside>
+    <div class="co-lado">
+      <a class="co-voltar" href="#/planos">← Todos os planos</a>
+      <ol class="co-passos"><li class="ativo">Seus dados</li><li>Pagamento</li><li>Acesso liberado</li></ol>
+      <form id="co-form" class="co-cartao" novalidate>
+        <h2>Finalize sua assinatura</h2>
+        <div class="co-grade">
+          <label class="co-largo">Nome completo ou razão social<input id="co-nome" required minlength="3" maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
+          <label>CPF ou CNPJ<input id="co-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
+          <label>WhatsApp com DDD<input id="co-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label>
+          <label class="co-largo">E-mail (o acesso chega por aqui)<input type="email" id="co-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
+        </div>
+        <p class="co-titulo">Forma de pagamento · ${ciclo === 'anual' ? 'renova todo ano' : 'cobrança automática todo mês'}</p>
+        <div class="co-formas">
+          ${forma('pix', 'pix', 'Pix Automático', 'Autorize no app do banco uma vez', true)}
+          ${forma('cartao', 'cartao', 'Cartão de crédito', 'Recorrente, cadastrado no Asaas', false)}
+          ${forma('boleto', 'boleto', 'Boleto', `Chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no WhatsApp`, false)}
+        </div>
+        <div class="co-total"><span>Total ${ciclo === 'anual' ? 'por ano' : 'por mês'}</span><b>${brl(v)}</b></div>
+        <label class="inline co-aceite"><input type="checkbox" id="co-aceite"> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
+        <button class="btn grande" type="submit">Continuar para o pagamento</button>
+        <ul class="co-selos"><li><i class="ck-ic cadeado" aria-hidden="true"></i>Conexão protegida</li><li><i class="ck-ic escudo" aria-hidden="true"></i>Processado pelo Asaas</li><li><i class="ck-ic cartao" aria-hidden="true"></i>Cartão não passa pelo site</li></ul>
+      </form>
+    </div></section>`;
+  $('#co-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const bt = m.querySelector('[type=submit]'); bt.disabled = true; bt.textContent = 'Preparando…';
+    const f = ev.currentTarget, bt = $('[type=submit]', f);
+    const falta = [['#co-nome', (x) => x.length >= 3, 'Informe o seu nome completo ou a razão social.'], ['#co-doc', (x) => [11, 14].includes(x.replace(/\D/g, '').length), 'Informe um CPF (11 números) ou CNPJ (14 números).'],
+      ['#co-fone', (x) => x.replace(/\D/g, '').length >= 10, 'Informe um WhatsApp com DDD.'], ['#co-email', (x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x), 'Informe um e-mail válido.']].find(([s, ok]) => !ok($(s, f).value.trim()));
+    if (falta) { $(falta[0], f).focus(); aviso(falta[2], true); return; }
+    if (!$('#co-aceite', f).checked) { aviso('Marque que leu e aceita os termos para continuar.', true); return; }
+    bt.disabled = true; bt.textContent = 'Preparando o pagamento…';
     try {
-      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, cliente: { nome: $('#aa-nome', m).value.trim(), documento: $('#aa-doc', m).value, email: $('#aa-email', m).value.trim(), telefone: $('#aa-fone', m).value }, forma: m.querySelector('[name=aa-forma]:checked')?.value || 'pix' });
-      fecharModal(); location.hash = '#/pagar/' + r.token;
-    } catch (e) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; aviso(e.message, true); }
+      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, forma: $('[name=co-forma]:checked', f)?.value || 'pix',
+        cliente: { nome: $('#co-nome', f).value.trim(), documento: $('#co-doc', f).value, email: $('#co-email', f).value.trim(), telefone: $('#co-fone', f).value } });
+      location.hash = '#/pagar/' + r.token;
+    } catch (e) { bt.disabled = false; bt.textContent = 'Continuar para o pagamento'; aviso(e.message, true); }
   });
 }
 
