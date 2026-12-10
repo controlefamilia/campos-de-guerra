@@ -744,3 +744,28 @@ img.mini-foto{width:48px;height:48px;object-fit:cover;border-radius:6px;display:
 @media (max-width: 959px), (prefers-reduced-motion: reduce) {
   .hero-foto, .capa-pagina img, .cabeca-detalhe > img, .acesso > img { animation: none !important; }
 }
+
+/* Financeiro: painel de números */
+#f-stats{display:block}
+.fp{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:14px}
+.fp-card{background:var(--painel);border:1px solid var(--borda);border-radius:var(--r-g);padding:20px 22px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.fp-card small{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--texto-2);display:flex;align-items:center;gap:8px}
+.fp-card small i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.fp-card strong{font-family:var(--titulo);font-weight:400;font-size:clamp(30px,3.2vw,44px);line-height:1.05;color:#F4F1E8;white-space:nowrap}
+.fp-card em{font-style:normal;font-size:12.5px;color:var(--texto-2);margin-bottom:8px}
+.fp-lucro{background:linear-gradient(160deg,#1d2a1c,#151a14);border-color:#2f4a32}
+.fp-lucro strong{color:var(--ok);font-size:clamp(38px,4.2vw,58px)}
+.fp-lucro.neg{background:linear-gradient(160deg,#2c1b17,#18130f);border-color:#5a3328}.fp-lucro.neg strong{color:var(--perigo)}
+.fp-proj{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-top:1px solid var(--borda);padding-top:12px}
+.fp-proj span{font-size:12.5px;color:var(--texto-2)}.fp-proj b{font-family:var(--titulo);font-weight:400;font-size:26px;color:var(--caqui-claro)}
+.fp-lucro p{margin:4px 0 0;font-size:11.5px;color:var(--texto-2)}
+.fp-ent small i{background:var(--ok)}.fp-sai small i{background:var(--alerta)}
+.fp-barra{height:6px;border-radius:3px;background:var(--painel-2);overflow:hidden;margin:2px 0 10px}
+.fp-barra span{display:block;height:100%;border-radius:3px}
+.fp-ent .fp-barra span{background:var(--ok)}.fp-sai .fp-barra span{background:var(--alerta)}
+.fp-linha{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:7px 0;border-top:1px solid var(--borda)}
+.fp-linha span{color:var(--texto-2)}.fp-linha b{font-weight:600;white-space:nowrap}
+.fp-linha.tot b{color:#F4F1E8}
+.fp-insc{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.fp-insc span{background:var(--painel);border:1px solid var(--borda);border-radius:20px;padding:6px 14px;font-size:13px;color:var(--texto-2)}.fp-insc b{color:#F4F1E8}
+@media (max-width:900px){.fp{grid-template-columns:1fr}}
