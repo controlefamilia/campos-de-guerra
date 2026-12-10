@@ -248,6 +248,7 @@ async function anuncios() {
   let mostradoNestaVisita = false;
   const tentar = () => {
     const rota = location.hash.slice(1) || '/';
+    if (typeof MODO_APP !== 'undefined' && MODO_APP) return;
     if (mostradoNestaVisita || rota !== '/' || !noCelular() || instalado() || document.querySelector('.convite-app')) return;
     const e = ler();
     if ((e.n || 0) >= MAXIMO || e.instalou || (e.ultimo && Date.now() - e.ultimo < INTERVALO_H * 3600 * 1000)) return;

@@ -46,6 +46,7 @@ function menusLaterais() {
     ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
+    ...(typeof MODO_APP !== 'undefined' && MODO_APP ? [] : [{ ic: 'baixar', rot: 'Baixar o app', href: '#/app' }]),
   ] }];
   if (!user) return menus;
   // Área do Lojista: configurar a loja na vitrine (a conta de jogador continua a mesma)
@@ -94,7 +95,7 @@ function renderLateral() {
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fechar(); });
     window.addEventListener('hashchange', fechar);
   }
-  const menus = menusLaterais();
+  const menus = typeof MODO_APP !== 'undefined' && MODO_APP ? menusDoApp(menusLaterais()) : menusLaterais();
   if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
   const h = location.hash || '#/';
@@ -128,6 +129,7 @@ function renderNav() {
   if (user && AREA === 'site') contarAvisos().catch(() => {});
   document.body.classList.toggle('sem-lateral', AREA !== 'site' && !user);
   if (AREA === 'site' || user) renderLateral();
+  if (typeof renderApp === 'function') renderApp();
 }
 
 /* ---------------- Página inicial: o que é o Airsoft Base Brasil ---------------- */
@@ -195,6 +197,7 @@ function vestirAcesso() {
   tela.innerHTML = `<img src="${fotoBanco(f.base, 1280)}" srcset="${fotoBanco(f.base, 720)} 720w, ${fotoBanco(f.base, 1280)} 1280w" sizes="100vw" alt="" decoding="async" fetchpriority="high"><div class="acesso-form"><p class="rotulo">// ${f.rotulo}</p></div>`;
   caixa.replaceWith(tela);
   tela.querySelector('.acesso-form').appendChild(caixa);
+  if (typeof vestirApp === 'function') vestirApp(tela);
 }
 
 // Cabeçalho das páginas de campo e de evento: usa a foto cadastrada (quando existe) como fundo
@@ -222,6 +225,7 @@ function capaPagina(chave, rotulo, titulo, apoio) {
 }
 
 async function inicio() {
+  if (typeof MODO_APP !== 'undefined' && MODO_APP && user) return inicioApp();
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
