@@ -194,10 +194,20 @@ async function boasVindas(r: any) {
     <p style="margin:0 0 18px;color:#A09D90">Airsoft Base Brasil · Plano ${escH(r.plano)} (${r.ciclo === "anual" ? "anual" : "mensal"})</p>
     <p>Olá, ${escH(String(r.nome).split(" ")[0])}! Recebemos o seu pagamento. Agora é só ${oque}:</p>
     <p style="text-align:center;margin:26px 0"><a href="${link}" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px;display:inline-block">Fazer meu cadastro</a></p>
-    <p style="font-size:13px;color:#A09D90">Se o botão não abrir, copie este endereço: ${link}<br>O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. A próxima cobrança chega por e-mail antes do vencimento.</p></div></div>`;
+    <p style="font-size:13px;color:#A09D90">Se o botão não abrir, copie este endereço: ${link}</p>
+    <h2 style="font-size:18px;margin:26px 0 8px;color:#E0D6C4">Depois do cadastro, onde entrar</h2>
+    ${r.publico === "comando" ? `<table style="width:100%;border-collapse:collapse;font-size:14px">
+      <tr><td style="padding:10px;border:1px solid #3A4234;border-radius:8px"><b style="color:#E0D6C4">Comando e equipe do campo</b><br>Abra <a href="${SITE}/equipe/" style="color:#B5A181">${SITE.replace("https://", "")}/equipe</a> e entre com o seu e-mail e a sua senha. Portaria, árbitros, financeiro e suporte entram no mesmo endereço, cada um com o próprio login.</td></tr>
+      <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Primeiro passo</b><br>No painel da equipe, em "Cadastrar novo campo", digite o nome do campo. Ele já entra aprovado. Depois complete a página do campo e crie o primeiro jogo.</td></tr>
+      <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Folheto em anexo</b><br>Mandamos junto o Guia do Comando e da Equipe (PDF), com o passo a passo de tudo.</td></tr></table>`
+    : `<table style="width:100%;border-collapse:collapse;font-size:14px">
+      <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Área do lojista</b><br>Abra <a href="${SITE}/" style="color:#B5A181">${SITE.replace("https://", "")}</a>, clique em <b>Login</b> no alto da tela e entre com o seu e-mail e a sua senha. Depois abra o menu ☰ → <b>Lojista</b> → <b>Minha loja</b>.</td></tr>
+      <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Primeiro passo</b><br>Em Minha loja, conecte a sua loja online (Nuvemshop ou Shopify) e escolha quais produtos vão para a vitrine.</td></tr></table>`}
+    <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. A próxima cobrança chega por e-mail antes do vencimento.</p></div></div>`;
   const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
   const resp = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html }) });
+    body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html,
+      ...(r.publico === "comando" ? { attachments: [{ path: `${SITE}/assets/guia-comando-equipe.pdf`, filename: "Guia do Comando e da Equipe - Airsoft Base Brasil.pdf" }] } : {}) }) });
   if (!resp.ok) throw new Error(`Resend ${resp.status}: ${await resp.text()}`);
 }
 
