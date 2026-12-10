@@ -5,6 +5,13 @@
    - Admin Master: preços, benefícios e cotas de patrocínio (com link de pagamento), e a lista de assinaturas. */
 
 let cicloPlanos = 'mensal';
+const ROT_FORMA = { pix: 'Pix Automático', cartao: 'cartão de crédito recorrente', boleto: 'boleto no WhatsApp' };
+async function formasAtivas() {
+  const l = await q(sb.from('formas_pagamento_planos').select('forma, ativo').order('ordem')).catch(() => []);
+  const a = l.filter((x) => x.ativo).map((x) => x.forma);
+  return a.length ? a : ['pix', 'cartao'];
+}
+const listaFormas = (fs) => { const r = fs.map((f) => ROT_FORMA[f]); return r.length > 1 ? `${r.slice(0, -1).join(', ')} ou ${r.at(-1)}` : r[0]; };
 const precoCiclo = (p, ciclo) => (ciclo === 'anual' ? p.preco_mensal_centavos * (12 - p.meses_gratis_anual) : p.preco_mensal_centavos);
 const brlInteiro = (c) => brl(c).replace(/,00$/, '');
 
@@ -22,7 +29,7 @@ function chamadaPlanos(soCampo = false) {
 
 async function planosPagina(consulta) {
   tituloPagina('Planos para campos e lojas');
-  const planos = await q(sb.from('planos_venda').select('*').eq('ativo', true).in('publico', ['comando', 'loja']).order('ordem'));
+  const [planos, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('ativo', true).in('publico', ['comando', 'loja']).order('ordem')), formasAtivas()]);
   const comando = planos.filter((p) => p.publico === 'comando'), lojas = planos.filter((p) => p.publico === 'loja');
   const gratis = Math.max(0, ...planos.map((p) => p.meses_gratis_anual));
   const cartao = (p) => {
@@ -35,7 +42,7 @@ async function planosPagina(consulta) {
       <button class="btn grande" type="button" data-assinar="${p.codigo}">Assinar ${cicloPlanos === 'anual' ? 'anual' : 'mensal'}</button>
       <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   };
-  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', 'Escolha o plano, pague com Pix Automático, cartão recorrente ou boleto e receba o acesso por e-mail.')}
+  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', `Escolha o plano, pague com ${listaFormas(formas)} e receba o acesso por e-mail.`)}
     <div class="planos-chave" role="group" aria-label="Forma de cobrança">
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
@@ -45,7 +52,7 @@ async function planosPagina(consulta) {
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
       <li><b>Escolha o plano</b> e a forma de cobrança: mensal, ou anual com ${gratis} meses grátis.</li>
-      <li><b>Escolha como pagar:</b> Pix Automático, cartão de crédito recorrente ou boleto no WhatsApp. A cobrança se repete sozinha, sem você precisar lembrar.</li>
+      <li><b>Escolha como pagar:</b> ${listaFormas(formas)}. A cobrança se repete sozinha, sem você precisar lembrar.</li>
       <li><b>Receba o acesso por e-mail</b> assim que o pagamento for confirmado e faça o seu cadastro.</li>
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
@@ -57,7 +64,8 @@ async function planosPagina(consulta) {
 /* ---------------- Checkout da assinatura (página própria) ---------------- */
 async function checkoutPagina(codigo, consulta) {
   const ciclo = new URLSearchParams(consulta || '').get('ciclo') === 'anual' ? 'anual' : 'mensal';
-  const p = (await q(sb.from('planos_venda').select('*').eq('codigo', codigo).eq('ativo', true).in('publico', ['comando', 'loja'])))[0];
+  const [lista, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('codigo', codigo).eq('ativo', true).in('publico', ['comando', 'loja'])), formasAtivas()]);
+  const p = lista[0];
   if (!p) { app.innerHTML = '<div class="caixa estreita"><h2>Plano não encontrado</h2><a class="btn sec" href="#/planos">Ver planos</a></div>'; return; }
   tituloPagina(`Assinar ${p.nome}`);
   const v = precoCiclo(p, ciclo), eco = p.preco_mensal_centavos * 12 - precoCiclo(p, 'anual');
@@ -90,10 +98,10 @@ async function checkoutPagina(codigo, consulta) {
           <label class="co-largo">E-mail (o acesso chega por aqui)<input type="email" id="co-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
         </div>
         <p class="co-titulo">Forma de pagamento · ${ciclo === 'anual' ? 'renova todo ano' : 'cobrança automática todo mês'}</p>
-        <div class="co-formas">
-          ${forma('pix', 'pix', 'Pix Automático', 'Autorize no app do banco uma vez', true)}
-          ${forma('cartao', 'cartao', 'Cartão de crédito', 'Recorrente, cadastrado no Asaas', false)}
-          ${forma('boleto', 'boleto', 'Boleto', `Chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no WhatsApp`, false)}
+        <div class="co-formas" style="--n:${formas.length}">
+          ${formas.map((k, i) => ({ pix: () => forma('pix', 'pix', 'Pix Automático', 'Autorize no app do banco uma vez', !i),
+            cartao: () => forma('cartao', 'cartao', 'Cartão de crédito', 'Recorrente, cadastrado no Asaas', !i),
+            boleto: () => forma('boleto', 'boleto', 'Boleto', `Chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no WhatsApp`, !i) })[k]()).join('')}
         </div>
         <div class="co-total"><span>Total ${ciclo === 'anual' ? 'por ano' : 'por mês'}</span><b>${brl(v)}</b></div>
         <label class="inline co-aceite"><input type="checkbox" id="co-aceite"> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
@@ -110,7 +118,7 @@ async function checkoutPagina(codigo, consulta) {
     if (!$('#co-aceite', f).checked) { aviso('Marque que leu e aceita os termos para continuar.', true); return; }
     bt.disabled = true; bt.textContent = 'Preparando o pagamento…';
     try {
-      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, forma: $('[name=co-forma]:checked', f)?.value || 'pix',
+      const r = await chamarAsaas({ acao: 'assinar', plano: p.codigo, ciclo, forma: $('[name=co-forma]:checked', f)?.value || formas[0],
         cliente: { nome: $('#co-nome', f).value.trim(), documento: $('#co-doc', f).value, email: $('#co-email', f).value.trim(), telefone: $('#co-fone', f).value } });
       location.hash = '#/pagar/' + r.token;
     } catch (e) { bt.disabled = false; bt.textContent = 'Continuar para o pagamento'; aviso(e.message, true); }
@@ -159,7 +167,8 @@ const SITUACAO_ASSINATURA = { aguardando: ['Aguardando 1º pagamento', 'alerta']
 async function planosAdmin() {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Esta área é só do Admin Master.');
-  const [planos, assin] = await Promise.all([q(sb.from('planos_venda').select('*').order('publico').order('ordem')), q(sb.from('assinaturas').select('*').order('created_at', { ascending: false }).limit(300))]);
+  const [planos, assin, formasCfg] = await Promise.all([q(sb.from('planos_venda').select('*').order('publico').order('ordem')), q(sb.from('assinaturas').select('*').order('created_at', { ascending: false }).limit(300)),
+    q(sb.from('formas_pagamento_planos').select('*').order('ordem')).catch(() => [])]);
   const nomePlano = (c) => planos.find((p) => p.codigo === c)?.nome || c;
   const linha = (p) => `<tr><td data-rot="Plano"><b>${esc(p.nome)}</b><br><small class="vazio">${PUBLICO_PLANO[p.publico]}${p.ativo ? '' : ' · desativado'}</small></td>
     <td data-rot="Mensal">${brl(p.preco_mensal_centavos)}</td><td data-rot="Anual">${brl(precoCiclo(p, 'anual'))}<br><small class="vazio">${p.meses_gratis_anual} meses grátis</small></td>
@@ -171,6 +180,9 @@ async function planosAdmin() {
     <div class="acoes"><a class="btn sec mini" href="${RAIZ}#/planos" target="_blank" rel="noopener">Ver a página de Planos</a><a class="btn sec mini" href="#/painel/recebimentos">Recebimentos (Asaas)</a></div>
     <div class="stats"><div class="stat"><b>${ativas.length}</b><span>Assinaturas ativas</span></div><div class="stat"><b>${brl(mrr)}</b><span>Receita recorrente por mês</span></div>
       <div class="stat"><b>${assin.filter((a) => a.status === 'atrasada').length}</b><span>Com pagamento atrasado</span></div></div>
+    <div class="caixa"><h2>Formas de pagamento das assinaturas</h2>
+      <p class="vazio">O que estiver ligado aparece no checkout. Desligar não afeta quem já assinou.</p>
+      <div class="formas-cfg">${formasCfg.map((x) => `<label class="chave-liga"><input type="checkbox" data-forma-cfg="${x.forma}"${x.ativo ? ' checked' : ''}><span class="chave-trilho" aria-hidden="true"></span><span><b>${({ pix: 'Pix Automático', cartao: 'Cartão de crédito recorrente', boleto: 'Boleto (WhatsApp e e-mail)' })[x.forma]}</b><small>${x.ativo ? 'Ligado' : 'Desligado'}</small></span></label>`).join('')}</div></div>
     <div class="caixa"><h2>Planos à venda</h2><div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Plano</th><th>Mensal</th><th>Anual</th><th></th></tr></thead>
       <tbody>${planos.filter((p) => p.publico !== 'patrocinio').map(linha).join('')}</tbody></table></div></div>
     <div class="caixa"><div class="linha"><h2>Cotas de patrocínio</h2><button class="btn sec mini" type="button" id="pl-nova-cota">Nova cota</button></div>
@@ -181,6 +193,11 @@ async function planosAdmin() {
         <td data-rot="Valor">${brl(a.valor_centavos)}<br><small class="vazio">${a.ciclo}</small></td><td data-rot="Situação"><span class="chip ${SITUACAO_ASSINATURA[a.status][1]}">${SITUACAO_ASSINATURA[a.status][0]}</span></td>
         <td data-rot="Pago até">${a.pago_ate ? diaBR(a.pago_ate) : '—'}</td><td data-rot="Cadastro">${a.convite_usado_em ? `<span class="chip ok">Feito em ${diaBR(a.convite_usado_em)}</span>` : a.status === 'ativa' ? `<button class="btn sec mini" type="button" data-pl-convite="${a.convite_token}" data-email="${esc(a.cliente_email)}" data-fone="${esc(a.cliente_telefone || '')}">Reenviar link</button>` : '—'}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio">Nenhuma assinatura ainda.</p>'}</div>`;
+  $$('[data-forma-cfg]').forEach((c) => c.addEventListener('change', async () => {
+    if (!c.checked && $$('[data-forma-cfg]').every((x) => !x.checked)) { c.checked = true; return aviso('Deixe pelo menos uma forma de pagamento ligada.', true); }
+    try { await q(sb.from('formas_pagamento_planos').update({ ativo: c.checked, atualizado_em: new Date().toISOString() }).eq('forma', c.dataset.formaCfg)); c.closest('label').querySelector('small').textContent = c.checked ? 'Ligado' : 'Desligado'; aviso('Formas de pagamento atualizadas.'); }
+    catch (e) { c.checked = !c.checked; falha(e); }
+  }));
   $$('[data-pl-editar]').forEach((b) => b.addEventListener('click', () => editarPlano(planos.find((p) => p.codigo === b.dataset.plEditar))));
   $('#pl-nova-cota').addEventListener('click', () => editarPlano({ publico: 'patrocinio', nome: '', preco_mensal_centavos: 0, meses_gratis_anual: 2, beneficios: [], ativo: true, ordem: 50 }));
   $$('[data-pl-link]').forEach((b) => b.addEventListener('click', () => { const p = planos.find((x) => x.codigo === b.dataset.plLink);
