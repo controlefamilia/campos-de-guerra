@@ -40,6 +40,16 @@ async function asaas(caminho: string, metodo = "GET", corpo?: unknown) {
   return dados;
 }
 
+// Liga o aviso de cobrança por WhatsApp (além do e-mail) para um cliente do Asaas. Tarifa do Asaas por envio.
+async function ligarWhatsapp(clienteId: string) {
+  try {
+    const n = await asaas(`/customers/${clienteId}/notifications`);
+    const lista = (n?.data ?? []).map((x: any) => ({ id: x.id, enabled: true, emailEnabledForCustomer: true, whatsappEnabledForCustomer: true }));
+    if (lista.length) await asaas("/notifications/batch", "PUT", { customer: clienteId, notifications: lista });
+  } catch (e) { console.error("WhatsApp", (e as Error).message); }
+}
+const BILLING: Record<string, string> = { pix: "PIX", boleto: "BOLETO", cartao: "CREDIT_CARD" };
+
 const STATUS: Record<string, string> = {
   PENDING: "pendente", AWAITING_RISK_ANALYSIS: "pendente", AUTHORIZED: "pendente",
   RECEIVED: "pago", CONFIRMED: "pago", RECEIVED_IN_CASH: "pago",
@@ -69,8 +79,8 @@ async function aplicar(cob: any, p: any, apagado = false) {
   if (cob.assinatura_id && pago && cob.status !== "pago") {
     const { data: r } = await adm.rpc("assinatura_paga", { p_cobranca: cob.id });
     if (r?.primeira) {
-      const { data: as } = await adm.from("assinaturas").select("cartao_automatico").eq("id", cob.assinatura_id).maybeSingle();
-      r.cartao_automatico = !!as?.cartao_automatico;
+      const { data: as } = await adm.from("assinaturas").select("forma_pagamento").eq("id", cob.assinatura_id).maybeSingle();
+      r.forma = as?.forma_pagamento ?? null;
     }
     if (r?.primeira) await boasVindas(r).catch((e) => console.error("e-mail de boas-vindas", e));
   }
@@ -126,10 +136,10 @@ async function checkout(token: string) {
   if (["pendente", "vencido"].includes(cob.status)) {
     try { cob = await aplicar(cob, await asaas(`/payments/${cob.asaas_pagamento_id}`)); } catch { /* mostra o que temos */ }
   }
-  let pix = null, linhaBoleto = null, auto = false;
-  if (cob.assinatura_id) { const { data: as } = await adm.from("assinaturas").select("cartao_automatico").eq("id", cob.assinatura_id).maybeSingle(); auto = !!as?.cartao_automatico; }
-  if (["pendente", "vencido"].includes(cob.status) && !auto) {
-    const [q, b] = await Promise.allSettled([asaas(`/payments/${cob.asaas_pagamento_id}/pixQrCode`), asaas(`/payments/${cob.asaas_pagamento_id}/identificationField`)]);
+  let pix = null, linhaBoleto = null, forma: string | null = null;
+  if (cob.assinatura_id) { const { data: as } = await adm.from("assinaturas").select("forma_pagamento, cartao_automatico").eq("id", cob.assinatura_id).maybeSingle(); forma = as?.forma_pagamento ?? (as?.cartao_automatico ? "cartao" : null); }
+  if (["pendente", "vencido"].includes(cob.status) && forma !== "cartao") {
+    const [q, b] = await Promise.allSettled([forma === "boleto" ? Promise.reject() : asaas(`/payments/${cob.asaas_pagamento_id}/pixQrCode`), forma === "pix" ? Promise.reject() : asaas(`/payments/${cob.asaas_pagamento_id}/identificationField`)]);
     if (q.status === "fulfilled" && q.value?.payload) pix = { imagem: q.value.encodedImage, copiaecola: q.value.payload, expira: q.value.expirationDate };
     if (b.status === "fulfilled" && b.value?.identificationField) linhaBoleto = b.value.identificationField;
   }
@@ -137,7 +147,7 @@ async function checkout(token: string) {
     descricao: cob.descricao, valor_centavos: cob.valor_centavos, vencimento: cob.vencimento, status: cob.status,
     cliente: String(cob.cliente_nome).split(" ")[0], forma_paga: cob.forma_paga, pago_em: cob.pago_em,
     pagina_segura: cob.invoice_url, boleto_url: cob.boleto_url, linha_boleto: linhaBoleto, pix, comprovante: cob.comprovante_url,
-    teste: AMBIENTE === "sandbox", cadastro: await linkCadastro(cob), cartao_automatico: auto,
+    teste: AMBIENTE === "sandbox", cadastro: await linkCadastro(cob), forma_assinatura: forma, cartao_automatico: forma === "cartao",
   });
 }
 
@@ -208,7 +218,7 @@ async function boasVindas(r: any) {
     : `<table style="width:100%;border-collapse:collapse;font-size:14px">
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Área do lojista</b><br>Abra <a href="${SITE}/" style="color:#B5A181">${SITE.replace("https://", "")}</a>, clique em <b>Login</b> no alto da tela e entre com o seu e-mail e a sua senha. Depois abra o menu ☰ → <b>Lojista</b> → <b>Minha loja</b>.</td></tr>
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Primeiro passo</b><br>Em Minha loja, conecte a sua loja online (Nuvemshop ou Shopify) e escolha quais produtos vão para a vitrine.</td></tr></table>`}
-    <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. ${r.cartao_automatico ? "A próxima cobrança é feita sozinha no mesmo cartão de crédito, na data do vencimento. Para trocar o cartão ou cancelar, é só responder este e-mail." : "A próxima cobrança chega por e-mail antes do vencimento."}</p></div></div>`;
+    <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. ${({ cartao: "A próxima cobrança é feita sozinha no mesmo cartão de crédito, na data do vencimento.", pix: "Se você aceitou o Pix Automático no app do banco, a próxima mensalidade sai sozinha da sua conta no vencimento. Se não aceitou, o Pix da próxima chega por e-mail.", boleto: "O boleto da próxima mensalidade chega por e-mail e WhatsApp antes do vencimento." } as Record<string, string>)[r.forma] ?? "A próxima cobrança chega por e-mail antes do vencimento."} Para trocar a forma de pagamento ou cancelar, é só responder este e-mail.</p></div></div>`;
   const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
   const resp = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html,
@@ -223,7 +233,7 @@ async function assinar(d: any) {
   const valor = ciclo === "anual" ? plano.preco_mensal_centavos * (12 - plano.meses_gratis_anual) : plano.preco_mensal_centavos;
   const nome = String(d?.cliente?.nome ?? "").trim(), doc = soDigitos(d?.cliente?.documento), email = String(d?.cliente?.email ?? "").trim().toLowerCase();
   const telefone = soDigitos(d?.cliente?.telefone) || null;
-  const auto = d?.cartao_automatico === true;
+  const forma = ["pix", "boleto", "cartao"].includes(d?.forma) ? d.forma : "pix";
   if (nome.length < 3) return erro("Informe o seu nome completo ou a razão social.");
   if (doc.length !== 11 && doc.length !== 14) return erro("Informe um CPF (11 números) ou CNPJ (14 números) válido.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return erro("Informe um e-mail válido: é por ele que chega o seu cadastro.");
@@ -232,13 +242,14 @@ async function assinar(d: any) {
   let cliente = busca?.data?.[0];
   if (!cliente) cliente = await asaas("/customers", "POST", { name: nome, cpfCnpj: doc, email, mobilePhone: telefone, notificationDisabled: false });
   const { data: a, error } = await adm.from("assinaturas").insert({ plano_codigo: plano.codigo, ciclo, valor_centavos: valor, cliente_nome: nome, cliente_documento: doc, cliente_email: email,
-    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE, cartao_automatico: auto }).select().single();
+    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE, forma_pagamento: forma, cartao_automatico: forma === "cartao" }).select().single();
   if (error) return erro("Não foi possível registrar a compra: " + error.message, 500);
   try {
     const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-    const sub = await asaas("/subscriptions", "POST", { customer: cliente.id, billingType: auto ? "CREDIT_CARD" : "UNDEFINED", value: valor / 100, nextDueDate: hoje, cycle: ciclo === "anual" ? "YEARLY" : "MONTHLY",
+    const sub = await asaas("/subscriptions", "POST", { customer: cliente.id, billingType: BILLING[forma], value: valor / 100, nextDueDate: hoje, cycle: ciclo === "anual" ? "YEARLY" : "MONTHLY",
       description: `Airsoft Base Brasil · Plano ${plano.nome} (${ciclo})`, externalReference: a.id });
     await adm.from("assinaturas").update({ asaas_assinatura_id: sub.id }).eq("id", a.id);
+    if (forma === "boleto") await ligarWhatsapp(cliente.id);
     const pg = await asaas(`/subscriptions/${sub.id}/payments?limit=1`);
     const p = pg?.data?.[0];
     if (!p) return erro("O Asaas ainda não gerou a primeira cobrança. Tente de novo em instantes.", 502);
@@ -249,6 +260,39 @@ async function assinar(d: any) {
     await adm.from("assinaturas").update({ status: "cancelada" }).eq("id", a.id);
     return erro("O Asaas recusou a compra: " + (e as Error).message, 502);
   }
+}
+
+// Comissão das lojas: um boleto só da comissão, separado da mensalidade, e só para quem vendeu no mês
+async function boletosComissao(mes: string, user: any) {
+  if (!/^\d{4}-\d{2}$/.test(mes)) return erro("Mês inválido.");
+  const { data: fs } = await adm.from("loja_faturas").select("*, loja:parceiros(nome)").eq("mes", mes + "-01").gt("comissao_centavos", 0).is("pago_em", null).eq("cancelada", false);
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const res = { enviados: 0, ja_tinham: 0, sem_pagador: [] as string[], erros: [] as string[] };
+  for (const f of fs ?? []) {
+    const nome = f.loja?.nome ?? "Loja";
+    const { data: ja } = await adm.from("asaas_cobrancas").select("id").eq("loja_fatura_id", f.id).in("status", ["pendente", "vencido", "pago"]).maybeSingle();
+    if (ja) { res.ja_tinham++; continue; }
+    const { data: a } = await adm.from("assinaturas").select("cliente_nome, cliente_documento, cliente_email, cliente_telefone, asaas_cliente_id")
+      .eq("parceiro_id", f.parceiro_id).eq("ambiente", AMBIENTE).order("atualizado_em", { ascending: false }).limit(1).maybeSingle();
+    if (!a?.asaas_cliente_id) { res.sem_pagador.push(nome); continue; }
+    if (f.comissao_centavos < 500) { res.erros.push(`${nome}: comissão abaixo de R$ 5,00 (mínimo do Asaas)`); continue; }
+    const venc = f.vencimento < hoje ? hoje : f.vencimento;
+    const descricao = `Comissão de vendas ${mes.slice(5)}/${mes.slice(0, 4)} · ${nome}`;
+    const { data: nova, error } = await adm.from("asaas_cobrancas").insert({ origem: "loja", loja_fatura_id: f.id, categoria: "comissao", descricao, valor_centavos: Number(f.comissao_centavos),
+      vencimento: venc, cliente_nome: a.cliente_nome, cliente_documento: a.cliente_documento, cliente_email: a.cliente_email, cliente_telefone: a.cliente_telefone,
+      asaas_cliente_id: a.asaas_cliente_id, ambiente: AMBIENTE, criado_por: user.id }).select().single();
+    if (error) { res.erros.push(`${nome}: ${error.message}`); continue; }
+    try {
+      await ligarWhatsapp(a.asaas_cliente_id);
+      const p = await asaas("/payments", "POST", { customer: a.asaas_cliente_id, billingType: "BOLETO", value: Number(f.comissao_centavos) / 100, dueDate: venc, description: descricao, externalReference: nova.id });
+      await adm.from("asaas_cobrancas").update({ asaas_pagamento_id: p.id, invoice_url: p.invoiceUrl, boleto_url: p.bankSlipUrl ?? null }).eq("id", nova.id);
+      res.enviados++;
+    } catch (e) {
+      await adm.from("asaas_cobrancas").delete().eq("id", nova.id);
+      res.erros.push(`${nome}: ${(e as Error).message}`);
+    }
+  }
+  return json(res);
 }
 
 async function convite(token: string) {
@@ -332,6 +376,7 @@ Deno.serve(async (req) => {
       const w = ja ? await asaas(`/webhooks/${ja.id}`, "PUT", corpo) : await asaas("/webhooks", "POST", corpo);
       return json({ ok: true, id: w?.id, atualizado: !!ja });
     }
+    if (dados?.acao === "boletos_comissao") return await boletosComissao(String(dados.mes ?? ""), user);
     if (dados?.acao === "simular_pago") {
       // Só no Sandbox: escolhe a forma (Pix ou boleto) e confirma o pagamento de mentira, para testar o aviso e a baixa
       if (AMBIENTE !== "sandbox") return erro("Simulação só existe no ambiente de teste.");

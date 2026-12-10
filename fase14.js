@@ -321,16 +321,16 @@ async function lojasFinanceiro() {
   const abertas = faturas.filter((f) => !f.pago_em && !f.cancelada);
   const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Financeiro das lojas</h1>
-    <p class="sub">Cada loja paga por mês a mensalidade do pacote mais a comissão sobre as vendas que vieram da plataforma (reconhecidas sozinhas pela integração). Gere o mês, confira e marque o recebimento.</p>
+    <p class="sub">A mensalidade do pacote é cobrada sozinha pela assinatura (Pix Automático, cartão recorrente ou boleto). Aqui fica só a <b>comissão</b> sobre as vendas que vieram da plataforma: um boleto separado, e só para a loja que vendeu no mês.</p>
     <div class="caixa busca"><div class="campos-form"><label>Mês<input type="month" id="lf-mes" value="${mesSel}"></label></div>
-      <div class="acoes"><button class="btn" type="button" id="lf-gerar">Gerar / atualizar cobranças de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</button></div>
-      <p class="vazio">Cobrança já recebida não muda. As outras são recalculadas com o pacote e as vendas atuais.</p></div>
-    <div class="stats">${stat(brl(soma(doMes, 'mensalidade_centavos')), 'Mensalidades do mês')}${stat(brl(soma(doMes, 'vendas_centavos')), 'Vendas vindas da plataforma')}
+      <div class="acoes"><button class="btn" type="button" id="lf-gerar">1. Calcular comissões de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</button> <button class="btn" type="button" id="lf-boletos">2. Enviar boletos das comissões</button></div>
+      <p class="vazio">Comissão já paga não muda. O boleto vai por e-mail e WhatsApp pelo Asaas, só da comissão. Loja sem venda no mês não recebe nada.</p></div>
+    <div class="stats">${stat(brl(soma(doMes, 'vendas_centavos')), 'Vendas vindas da plataforma')}
       ${stat(brl(soma(doMes, 'comissao_centavos')), 'Comissão do mês')}${stat(brl(soma(doMes, 'total_centavos')), 'Total do mês')}
       ${stat(brl(soma(doMes.filter((f) => f.pago_em), 'total_centavos')), 'Recebido do mês')}${stat(brl(soma(abertas, 'total_centavos')), `A receber (todos os meses)${abertas.filter((f) => f.vencimento < hoje).length ? ` · ${abertas.filter((f) => f.vencimento < hoje).length} em atraso` : ''}`)}</div>
-    <div class="caixa"><h2>Cobranças de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</h2>
-      ${doMes.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Loja</th><th>Pacote</th><th>Mensalidade</th><th>Vendas</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead><tbody>
-        ${doMes.map((f) => `<tr><td data-rot="Loja"><b>${esc(nomeLoja(f.parceiro_id))}</b></td><td data-rot="Pacote">${esc(nomePlano(f.plano))}</td><td data-rot="Mensalidade">${brl(f.mensalidade_centavos)}</td>
+    <div class="caixa"><h2>Comissões de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</h2>
+      ${doMes.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Loja</th><th>Pacote</th><th>Vendas</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${doMes.map((f) => `<tr><td data-rot="Loja"><b>${esc(nomeLoja(f.parceiro_id))}</b></td><td data-rot="Pacote">${esc(nomePlano(f.plano))}</td>
           <td data-rot="Vendas">${brl(f.vendas_centavos)}<br><small class="vazio">${f.pedidos} ${f.pedidos === 1 ? 'pedido' : 'pedidos'}</small></td><td data-rot="Comissão">${brl(f.comissao_centavos)}</td><td data-rot="Total"><b>${brl(f.total_centavos)}</b></td>
           <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td>
           <td>${f.pago_em ? `<button class="btn sec mini" type="button" data-lf-desfazer="${f.id}">Desfazer</button>` : `<button class="btn mini" type="button" data-lf-asaas="${f.id}">Cobrar pelo Asaas</button> <select class="mini" data-lf-forma="${f.id}">${Object.entries(FORMAS_PG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button class="btn mini" type="button" data-lf-receber="${f.id}">Recebido</button> <button class="btn sec mini" type="button" data-lf-cancelar="${f.id}">Cancelar</button>`}</td></tr>`).join('')}
@@ -340,6 +340,17 @@ async function lojasFinanceiro() {
         ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).map((f) => `<tr><td>${f.mes.slice(5, 7)}/${f.mes.slice(0, 4)}</td><td>${esc(nomeLoja(f.parceiro_id))}</td><td>${brl(f.total_centavos)}</td><td>${diaBR(f.vencimento)}</td><td>${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nada em aberto.</p>'}</div>`;
   $$('[data-lf-asaas]').forEach((b) => b.addEventListener('click', () => { const f = faturas.find((x) => x.id === b.dataset.lfAsaas); cobrarAsaasDe('loja', f, nomeLoja(f.parceiro_id)); }));
   $('#lf-mes').addEventListener('change', () => { sessionStorage.setItem('lf-mes', $('#lf-mes').value || mesAtual); lojasFinanceiro(); });
+  $('#lf-boletos').addEventListener('click', async (e) => {
+    const bt = e.currentTarget; bt.disabled = true; bt.textContent = 'Enviando…';
+    try {
+      const r = await chamarAsaas({ acao: 'boletos_comissao', mes: mesSel });
+      const partes = [`${r.enviados} ${r.enviados === 1 ? 'boleto enviado' : 'boletos enviados'}`];
+      if (r.ja_tinham) partes.push(`${r.ja_tinham} já tinham boleto`);
+      if (r.sem_pagador.length) partes.push(`sem dados de pagador: ${r.sem_pagador.join(', ')}`);
+      if (r.erros.length) partes.push(`não enviados: ${r.erros.join('; ')}`);
+      aviso(partes.join(' · ') + '.', r.erros.length > 0); lojasFinanceiro();
+    } catch (err) { bt.disabled = false; bt.textContent = '2. Enviar boletos das comissões'; falha(err); }
+  });
   $('#lf-gerar').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     try { const n = await q(sb.rpc('lojas_gerar_faturas', { p_mes: mesSel + '-01' })); aviso(`${n} ${n === 1 ? 'cobrança gerada ou atualizada' : 'cobranças geradas ou atualizadas'}.`); lojasFinanceiro(); } catch (err) { e.currentTarget.disabled = false; falha(err); }
@@ -362,8 +373,9 @@ async function blocoCobrancasLoja(parceiroId) {
   const box = $('#cobrancas-loja'); if (!box) return;
   const fs = await q(sb.from('loja_faturas').select('*').eq('parceiro_id', parceiroId).eq('cancelada', false).order('mes', { ascending: false }).limit(12)).catch(() => []);
   const hoje = hojeISO();
-  box.innerHTML = `<h2>Suas cobranças</h2>${fs.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Mês</th><th>Mensalidade</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
-    ${fs.map((f) => `<tr><td data-rot="Mês">${mesLoja(f.mes)}</td><td data-rot="Mensalidade">${brl(f.mensalidade_centavos)}</td><td data-rot="Comissão">${brl(f.comissao_centavos)}<br><small class="vazio">sobre ${brl(f.vendas_centavos)} em vendas</small></td>
-      <td data-rot="Total"><b>${brl(f.total_centavos)}</b></td><td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="vazio">Nenhuma cobrança ainda. Todo mês aparece aqui a mensalidade do pacote mais a comissão das vendas que vieram da plataforma.</p>'}`;
+  box.innerHTML = `<h2>Comissões sobre vendas</h2><p class="vazio">A mensalidade do pacote é cobrada à parte, pela forma que você escolheu na assinatura. Aqui aparece só a comissão das vendas que vieram da plataforma, com boleto próprio. Mês sem venda não tem cobrança.</p>
+    ${fs.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Mês</th><th>Vendas</th><th>Comissão</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
+    ${fs.map((f) => `<tr><td data-rot="Mês">${mesLoja(f.mes)}</td><td data-rot="Vendas">${brl(f.vendas_centavos)}</td><td data-rot="Comissão"><b>${brl(f.comissao_centavos)}</b></td>
+      <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="vazio">Nenhuma comissão até agora.</p>'}`;
 }
