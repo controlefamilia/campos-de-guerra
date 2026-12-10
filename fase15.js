@@ -35,7 +35,7 @@ async function recebimentos() {
     <p class="sub">Tudo o que a plataforma recebe (mensalidades, comissões, patrocínios e cobranças avulsas) pelo Asaas, direto na sua conta. Pix, boleto e cartão de crédito ou débito. A baixa é automática.</p>
     <div class="caixa"><div class="linha"><h2>Conta Asaas</h2>${st.ambiente ? amb : ''}</div>
       ${st.conectado ? `<p><span class="chip ok">Conectada</span> ${st.saldo != null ? `Saldo disponível no Asaas: <b>${brl(Math.round(st.saldo * 100))}</b>` : ''}</p>
-        <div class="acoes"><button class="btn sec mini" type="button" id="as-avisos">Ligar (ou religar) aviso automático de pagamento</button><button class="btn mini" type="button" id="as-nova">Nova cobrança</button></div>
+        <div class="acoes"><button class="btn sec mini" type="button" id="as-avisos">Ligar aviso automático</button><button class="btn mini" type="button" id="as-nova">Nova cobrança</button></div>
         <p class="vazio">O aviso automático faz o Asaas contar para o sistema, na hora, quando alguém paga. Ligue uma vez depois de conectar a conta.</p>`
       : `<p><span class="chip vermelho">Não conectada</span> ${st.erro ? esc(st.erro) : 'Falta a chave da API do Asaas no servidor.'}</p>
         <p class="vazio">No Asaas: Menu do usuário → Integrações → Chaves de API → Gerar chave. A chave é colada direto no cofre seguro do servidor, nunca aqui na tela.</p>`}</div>
