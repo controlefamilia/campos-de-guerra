@@ -81,7 +81,7 @@ const taxa = (c, v) => (v ? (100 * c / v).toLocaleString('pt-BR', { maximumFract
 const htmlRelatorio = (r) => `<div class="stats"><div class="stat"><b>${r.tv}</b><span>Vistas na vitrine (${r.dias} dias)</span></div>
     <div class="stat"><b>${r.tc}</b><span>Cliques para a loja</span></div><div class="stat"><b>${taxa(r.tc, r.tv)}</b><span>Cliques por vista</span></div>
     <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + Number(v.valor_centavos), 0))}</b><span>Vendas vindas da plataforma (12 meses)</span></div>
-    <div class="stat"><b>${brl(r.vendas.reduce((s, v) => s + Number(v.comissao_centavos), 0))}</b><span>Comissão da plataforma</span></div></div>
+</div>
   ${r.linhas.length ? `<div class="tabela-box"><table><thead><tr><th>Produto</th><th>Vistas</th><th>Cliques</th><th>Cliques por vista</th></tr></thead><tbody>
     ${r.linhas.map((l) => `<tr><td>${esc(l.nome)}${l.ativo ? '' : ' <span class="chip cinza">fora da vitrine</span>'}</td><td>${l.vistas}</td><td>${l.cliques}</td><td>${taxa(l.cliques, l.vistas)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda sem vistas nem cliques.</p>'}`;
 const mesLoja = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -120,8 +120,7 @@ async function minhaLoja(idEscolhido) {
       <div class="campos-form busca"><label>Buscar<input type="search" id="esc-busca" placeholder="Nome do produto"></label>
         <label>Mostrar<select id="esc-filtro"><option value="">Todos</option><option value="sim">Na vitrine</option><option value="nao">Fora da vitrine</option></select></label></div>
       <div class="tabela-box"><table class="cartoes-celular"><thead><tr><th></th><th>Produto</th><th>Preço</th><th>Na vitrine</th>${limDest ? '<th>Destaque</th>' : ''}<th></th></tr></thead><tbody id="esc-lista"></tbody></table></div>`}</div>
-    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>
-    <div class="caixa" id="cobrancas-loja"><h2>Suas cobranças</h2><p class="vazio">Carregando…</p></div>`;
+    <div class="caixa"><h2>Relatório dos últimos 30 dias</h2>${htmlRelatorio(rel)}</div>`;
 
   const desenhar = () => {
     const corpo = $('#esc-lista'); if (!corpo) return;
@@ -159,7 +158,6 @@ async function minhaLoja(idEscolhido) {
     desenhar();
   } else if (vigente) { $('#esc-cont').textContent = `0 de ${limite} na vitrine`; }
   blocoIntegracoes(l.id).catch(() => {});
-  blocoCobrancasLoja(l.id).catch(() => {});
 }
 
 /* ---------------- Admin Master: vitrine e pacotes ---------------- */
@@ -180,10 +178,10 @@ async function vitrineAdmin() {
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Vitrine de lojas</h1>
     ${VITRINE_LIGADA ? '' : '<p><span class="chip alerta">EM BREVE</span> A vitrine está desligada no site: os visitantes veem a página "Em breve". Esta tela já pode ser usada para preparar pacotes e lojas.</p>'}
     <p class="sub">Pacotes, lojas na vitrine, logins das lojas e resultado dos últimos 30 dias. Cadastre a loja primeiro em Comercial → Patrocínio, lojas e fidelidade, com o tipo "loja".</p>
-    <div class="caixa"><h2>Pacotes</h2><form id="planos-form"><div class="tabela-box"><table><thead><tr><th>Pacote</th><th>Produtos</th><th>Destaques</th><th>Mensalidade (R$)</th><th>Comissão sobre vendas (%)</th></tr></thead><tbody>
-      ${planos.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.limite_produtos}</td><td>${p.destaques || '—'}</td><td><input type="number" min="0" step="0.01" data-preco="${p.codigo}" value="${(p.preco_centavos / 100).toFixed(2)}"></td><td><input type="number" min="0" max="100" step="0.1" data-com="${p.codigo}" value="${Number(p.comissao_pct || 0)}"></td></tr>`).join('')}
+    <div class="caixa"><h2>Pacotes</h2><form id="planos-form"><div class="tabela-box"><table><thead><tr><th>Pacote</th><th>Produtos</th><th>Destaques</th><th>Mensalidade (R$)</th></tr></thead><tbody>
+      ${planos.map((p) => `<tr><td>${esc(p.nome)}</td><td>${p.limite_produtos}</td><td>${p.destaques || '—'}</td><td><input type="number" min="0" step="0.01" data-preco="${p.codigo}" value="${(p.preco_centavos / 100).toFixed(2)}"></td></tr>`).join('')}
     </tbody></table></div><button class="btn sec" type="submit">Salvar pacotes</button></form>
-    <p class="vazio">Cada loja paga a mensalidade do pacote mais a % sobre as vendas que vieram da plataforma (cupom). Cada mês guarda a % do pacote daquele mês. O valor é a referência comercial. A cobrança de cada loja continua em Financeiro → Receita da plataforma, no contrato da loja.</p></div>
+    <p class="vazio">Cada loja paga só a mensalidade do pacote, cobrada sozinha pela assinatura. Não há cobrança por venda.</p></div>
     <div class="caixa"><h2>Lojas</h2>${lojasA.length ? lojasA.map((l) => {
       const us = vinc.filter((v) => v.parceiro_id === l.id), ativosL = prods.filter((p) => p.parceiro_id === l.id && p.ativo).length;
       const vd = rastreadas.filter((m) => m.parceiro_id === l.id), conect = integs.filter((i) => i.parceiro_id === l.id && i.status === 'ativa');
@@ -194,8 +192,7 @@ async function vitrineAdmin() {
           <label>Cupom da plataforma<input name="cupom" maxlength="30" value="${esc(l.cupom || '')}" placeholder="Ex.: BASE10" autocapitalize="characters"></label>
           <button class="btn sec" type="submit">Salvar</button></form>
         <div class="stats"><div class="stat"><b>${soma(l.id, 'vistas')}</b><span>Vistas (30 dias)</span></div><div class="stat"><b>${soma(l.id, 'cliques')}</b><span>Cliques (30 dias)</span></div>
-          <div class="stat"><b>${brl(vd.reduce((a, m) => a + Number(m.valor_centavos), 0))}</b><span>Vendas vindas da plataforma</span></div>
-          <div class="stat"><b>${brl(vd.reduce((a, m) => a + Number(m.comissao_centavos), 0))}</b><span>Comissão das vendas</span></div></div>
+          <div class="stat"><b>${brl(vd.reduce((a, m) => a + Number(m.valor_centavos), 0))}</b><span>Vendas vindas da plataforma</span></div></div>
         <p>${conect.length ? `Loja online: <b>${conect.map((i) => ROT_PLAT[i.plataforma] || i.plataforma).join(', ')}</b> conectada.` : '<span class="chip alerta">Sem loja online conectada</span> A loja não aparece na vitrine até conectar a loja online em "Minha loja".'}</p>
         <h3>Logins da loja</h3>${us.length ? `<ul class="lista-guia">${us.map((u) => `<li>${esc(u.user?.nome || '')} · ${esc(u.user?.email || '')} <button class="btn sec mini" type="button" data-desvincular="${l.id}|${u.user_id}">Remover acesso</button></li>`).join('')}</ul>` : '<p class="vazio">Nenhum login ligado a esta loja.</p>'}
         <form class="campos-form" data-vincular="${l.id}"><label>E-mail de uma conta já cadastrada no site<input type="email" name="email" required></label><button class="btn sec" type="submit">Dar acesso à loja</button></form>
@@ -203,7 +200,7 @@ async function vitrineAdmin() {
     }).join('') : '<p class="vazio">Nenhuma loja cadastrada. Cadastre em Comercial → Patrocínio, lojas e fidelidade.</p>'}</div>`;
   $('#planos-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { for (const i of $$('[data-preco]')) { const pct = Number($(`[data-com="${i.dataset.preco}"]`).value || 0); if (!(pct >= 0 && pct <= 100)) throw new Error('A comissão precisa ficar entre 0% e 100%.'); await q(sb.from('loja_planos').update({ preco_centavos: Math.round(Number(i.value || 0) * 100), comissao_pct: pct }).eq('codigo', i.dataset.preco)); } aviso('Pacotes salvos.'); rotear(); } catch (err) { falha(err); }
+    try { for (const i of $$('[data-preco]')) { await q(sb.from('loja_planos').update({ preco_centavos: Math.round(Number(i.value || 0) * 100) }).eq('codigo', i.dataset.preco)); } aviso('Pacotes salvos.'); rotear(); } catch (err) { falha(err); }
   });
   $$('form[data-loja]').forEach((f) => f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -281,8 +278,8 @@ async function blocoIntegracoes(parceiroId) {
         : `${p.pedeLoja ? `<input class="mini" data-loja-de="${p.k}" placeholder="sualoja.myshopify.com" autocapitalize="none">` : ''}<button class="btn mini" type="button" data-conectar="${p.k}">Conectar</button>`}</td></tr>`; }).join('')}
     </tbody></table></div>
     <h3>Vendas reconhecidas automaticamente</h3>
-    ${meses.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th><th>Comissão</th><th>Cancelados</th></tr></thead><tbody>
-      ${meses.map((m) => `<tr><td>${mesLoja(m.mes)}</td><td>${m.pedidos}</td><td>${brl(m.valor_centavos)}</td><td>${brl(m.comissao_centavos)}</td><td>${m.cancelados}</td></tr>`).join('')}</tbody></table></div>`
+    ${meses.length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Pedidos</th><th>Valor</th><th>Cancelados</th></tr></thead><tbody>
+      ${meses.map((m) => `<tr><td>${mesLoja(m.mes)}</td><td>${m.pedidos}</td><td>${brl(m.valor_centavos)}</td><td>${m.cancelados}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="vazio">Ainda não há vendas reconhecidas. Elas aparecem aqui assim que um pedido vindo da vitrine for pago na sua loja.</p>'}`;
   $$('[data-conectar]', box).forEach((b) => b.addEventListener('click', async () => {
     const k = b.dataset.conectar, loja = $(`[data-loja-de="${k}"]`, box)?.value.trim().toLowerCase();
@@ -301,81 +298,3 @@ async function blocoIntegracoes(parceiroId) {
   }));
 }
 
-/* ---------------- Admin Master: financeiro das lojas (pacote + comissão) ---------------- */
-const FORMAS_PG = { pix: 'Pix', transferencia: 'Transferência', boleto: 'Boleto', cartao: 'Cartão', dinheiro: 'Dinheiro', outro: 'Outro' };
-const situacaoFatura = (f, hoje) => (f.cancelada ? '<span class="chip cinza">Cancelada</span>' : f.pago_em ? `<span class="chip ok">Recebida em ${diaBR(f.pago_em)}</span>`
-  : f.vencimento < hoje ? '<span class="chip vermelho">Em atraso</span>' : '<span class="chip alerta">A receber</span>');
-
-async function lojasFinanceiro() {
-  if (!ehAdmin()) return negado('Só o Admin Master vê o financeiro das lojas.');
-  const hoje = hojeISO(), mesAtual = hoje.slice(0, 7);
-  const mesSel = sessionStorage.getItem('lf-mes') || mesAtual;
-  const [faturas, lojasA, planos] = await Promise.all([
-    q(sb.from('loja_faturas').select('*').order('mes', { ascending: false }).limit(1000)),
-    q(sb.from('parceiros').select('id, nome, plano, ativo').eq('tipo', 'loja').order('nome')),
-    q(sb.from('loja_planos').select('codigo, nome')),
-  ]);
-  const nomeLoja = (id) => lojasA.find((l) => l.id === id)?.nome || '—', nomePlano = (c) => planos.find((p) => p.codigo === c)?.nome || 'Sem pacote';
-  const doMes = faturas.filter((f) => f.mes.slice(0, 7) === mesSel && !f.cancelada);
-  const soma = (l, k) => l.reduce((s, f) => s + Number(f[k]), 0);
-  const abertas = faturas.filter((f) => !f.pago_em && !f.cancelada);
-  const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
-  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Financeiro das lojas</h1>
-    <p class="sub">A mensalidade do pacote é cobrada sozinha pela assinatura (Pix Automático, cartão recorrente ou boleto). Aqui fica só a <b>comissão</b> sobre as vendas que vieram da plataforma: um boleto separado, e só para a loja que vendeu no mês.</p>
-    <div class="caixa busca"><div class="campos-form"><label>Mês<input type="month" id="lf-mes" value="${mesSel}"></label></div>
-      <div class="acoes"><button class="btn" type="button" id="lf-gerar">1. Calcular comissões de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</button> <button class="btn" type="button" id="lf-boletos">2. Enviar boletos das comissões</button></div>
-      <p class="vazio">Comissão já paga não muda. O boleto vai por e-mail e WhatsApp pelo Asaas, só da comissão. Loja sem venda no mês não recebe nada.</p></div>
-    <div class="stats">${stat(brl(soma(doMes, 'vendas_centavos')), 'Vendas vindas da plataforma')}
-      ${stat(brl(soma(doMes, 'comissao_centavos')), 'Comissão do mês')}${stat(brl(soma(doMes, 'total_centavos')), 'Total do mês')}
-      ${stat(brl(soma(doMes.filter((f) => f.pago_em), 'total_centavos')), 'Recebido do mês')}${stat(brl(soma(abertas, 'total_centavos')), `A receber (todos os meses)${abertas.filter((f) => f.vencimento < hoje).length ? ` · ${abertas.filter((f) => f.vencimento < hoje).length} em atraso` : ''}`)}</div>
-    <div class="caixa"><h2>Comissões de ${mesSel.slice(5)}/${mesSel.slice(0, 4)}</h2>
-      ${doMes.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Loja</th><th>Pacote</th><th>Vendas</th><th>Comissão</th><th>Total</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead><tbody>
-        ${doMes.map((f) => `<tr><td data-rot="Loja"><b>${esc(nomeLoja(f.parceiro_id))}</b></td><td data-rot="Pacote">${esc(nomePlano(f.plano))}</td>
-          <td data-rot="Vendas">${brl(f.vendas_centavos)}<br><small class="vazio">${f.pedidos} ${f.pedidos === 1 ? 'pedido' : 'pedidos'}</small></td><td data-rot="Comissão">${brl(f.comissao_centavos)}</td><td data-rot="Total"><b>${brl(f.total_centavos)}</b></td>
-          <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td>
-          <td>${f.pago_em ? `<button class="btn sec mini" type="button" data-lf-desfazer="${f.id}">Desfazer</button>` : `<button class="btn mini" type="button" data-lf-asaas="${f.id}">Cobrar pelo Asaas</button> <select class="mini" data-lf-forma="${f.id}">${Object.entries(FORMAS_PG).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button class="btn mini" type="button" data-lf-receber="${f.id}">Recebido</button> <button class="btn sec mini" type="button" data-lf-cancelar="${f.id}">Cancelar</button>`}</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="vazio">Nenhuma cobrança neste mês. Clique em "Gerar / atualizar cobranças".</p>'}</div>
-    <div class="caixa"><h2>Em aberto de outros meses</h2>
-      ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).length ? `<div class="tabela-box"><table><thead><tr><th>Mês</th><th>Loja</th><th>Total</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
-        ${abertas.filter((f) => f.mes.slice(0, 7) !== mesSel).map((f) => `<tr><td>${f.mes.slice(5, 7)}/${f.mes.slice(0, 4)}</td><td>${esc(nomeLoja(f.parceiro_id))}</td><td>${brl(f.total_centavos)}</td><td>${diaBR(f.vencimento)}</td><td>${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nada em aberto.</p>'}</div>`;
-  $$('[data-lf-asaas]').forEach((b) => b.addEventListener('click', () => { const f = faturas.find((x) => x.id === b.dataset.lfAsaas); cobrarAsaasDe('loja', f, nomeLoja(f.parceiro_id)); }));
-  $('#lf-mes').addEventListener('change', () => { sessionStorage.setItem('lf-mes', $('#lf-mes').value || mesAtual); lojasFinanceiro(); });
-  $('#lf-boletos').addEventListener('click', async (e) => {
-    const bt = e.currentTarget; bt.disabled = true; bt.textContent = 'Enviando…';
-    try {
-      const r = await chamarAsaas({ acao: 'boletos_comissao', mes: mesSel });
-      const partes = [`${r.enviados} ${r.enviados === 1 ? 'boleto enviado' : 'boletos enviados'}`];
-      if (r.ja_tinham) partes.push(`${r.ja_tinham} já tinham boleto`);
-      if (r.sem_pagador.length) partes.push(`sem dados de pagador: ${r.sem_pagador.join(', ')}`);
-      if (r.erros.length) partes.push(`não enviados: ${r.erros.join('; ')}`);
-      aviso(partes.join(' · ') + '.', r.erros.length > 0); lojasFinanceiro();
-    } catch (err) { bt.disabled = false; bt.textContent = '2. Enviar boletos das comissões'; falha(err); }
-  });
-  $('#lf-gerar').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
-    try { const n = await q(sb.rpc('lojas_gerar_faturas', { p_mes: mesSel + '-01' })); aviso(`${n} ${n === 1 ? 'cobrança gerada ou atualizada' : 'cobranças geradas ou atualizadas'}.`); lojasFinanceiro(); } catch (err) { e.currentTarget.disabled = false; falha(err); }
-  });
-  $$('[data-lf-receber]').forEach((b) => b.addEventListener('click', async () => {
-    try { await q(sb.from('loja_faturas').update({ pago_em: new Date().toISOString(), forma: $(`[data-lf-forma="${b.dataset.lfReceber}"]`).value }).eq('id', b.dataset.lfReceber)); aviso('Marcado como recebido.'); lojasFinanceiro(); } catch (err) { falha(err); }
-  }));
-  $$('[data-lf-desfazer]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desfazer'; return; }
-    try { await q(sb.from('loja_faturas').update({ pago_em: null, forma: null }).eq('id', b.dataset.lfDesfazer)); aviso('Recebimento desfeito.'); lojasFinanceiro(); } catch (err) { falha(err); }
-  }));
-  $$('[data-lf-cancelar]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: cancelar'; return; }
-    try { await q(sb.from('loja_faturas').update({ cancelada: true }).eq('id', b.dataset.lfCancelar)); aviso('Cobrança cancelada.'); lojasFinanceiro(); } catch (err) { falha(err); }
-  }));
-}
-
-// Minha loja: cobranças da loja (só leitura)
-async function blocoCobrancasLoja(parceiroId) {
-  const box = $('#cobrancas-loja'); if (!box) return;
-  const fs = await q(sb.from('loja_faturas').select('*').eq('parceiro_id', parceiroId).eq('cancelada', false).order('mes', { ascending: false }).limit(12)).catch(() => []);
-  const hoje = hojeISO();
-  box.innerHTML = `<h2>Comissões sobre vendas</h2><p class="vazio">A mensalidade do pacote é cobrada à parte, pela forma que você escolheu na assinatura. Aqui aparece só a comissão das vendas que vieram da plataforma, com boleto próprio. Mês sem venda não tem cobrança.</p>
-    ${fs.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Mês</th><th>Vendas</th><th>Comissão</th><th>Vencimento</th><th>Situação</th></tr></thead><tbody>
-    ${fs.map((f) => `<tr><td data-rot="Mês">${mesLoja(f.mes)}</td><td data-rot="Vendas">${brl(f.vendas_centavos)}</td><td data-rot="Comissão"><b>${brl(f.comissao_centavos)}</b></td>
-      <td data-rot="Vencimento">${diaBR(f.vencimento)}</td><td data-rot="Situação">${situacaoFatura(f, hoje)}</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="vazio">Nenhuma comissão até agora.</p>'}`;
-}

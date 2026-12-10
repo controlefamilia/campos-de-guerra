@@ -3,7 +3,7 @@
    - O pagador abre /#/pagar/<token>: Pix com QR Code na hora, boleto, e crédito ou débito na página segura do Asaas.
    - O número do cartão nunca passa pelo nosso site. A baixa é automática pelo aviso do Asaas. */
 
-const CATEGORIA_ASAAS = { mensalidade: 'Mensalidade', comissao: 'Comissão', patrocinio: 'Patrocínio', campo: 'Campo', loja: 'Loja', outro: 'Outro' };
+const CATEGORIA_ASAAS = { mensalidade: 'Mensalidade', patrocinio: 'Patrocínio', campo: 'Campo', loja: 'Loja', outro: 'Outro' };
 const SITUACAO_ASAAS = { pendente: ['Aguardando pagamento', 'alerta'], pago: ['Pago', 'ok'], vencido: ['Vencida', 'vermelho'], cancelado: ['Cancelada', 'cinza'], estornado: ['Estornada', 'cinza'] };
 const FORMA_ASAAS = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão', outro: 'Outro' };
 const linkPagamento = (token) => `${location.origin}/#/pagar/${token}`;
@@ -32,7 +32,7 @@ async function recebimentos() {
   const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
   const amb = st.ambiente === 'producao' ? '<span class="chip ok">Produção · dinheiro real</span>' : '<span class="chip alerta">Sandbox · ambiente de teste do Asaas</span>';
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Recebimentos</h1>
-    <p class="sub">Tudo o que a plataforma recebe (mensalidades, comissões, patrocínios e cobranças avulsas) pelo Asaas, direto na sua conta. Pix, boleto e cartão de crédito ou débito. A baixa é automática.</p>
+    <p class="sub">Tudo o que a plataforma recebe (mensalidades, patrocínios e cobranças avulsas) pelo Asaas, direto na sua conta. Pix, boleto e cartão de crédito ou débito. A baixa é automática.</p>
     <div class="caixa"><div class="linha"><h2>Conta Asaas</h2>${st.ambiente ? amb : ''}</div>
       ${st.conectado ? `<p><span class="chip ok">Conectada</span> ${st.saldo != null ? `Saldo disponível no Asaas: <b>${brl(Math.round(st.saldo * 100))}</b>` : ''}</p>
         <div class="acoes"><button class="btn sec mini" type="button" id="as-avisos">Ligar aviso automático</button><button class="btn mini" type="button" id="as-nova">Nova cobrança</button></div>
@@ -199,5 +199,5 @@ function cobrarAsaasDe(tipo, x, nome) {
   if (tipo === 'plataforma') formCobrancaAsaas({ origem: 'plataforma', idOrigem: x.id, categoria: x.categoria || 'mensalidade', nome,
     descricao: `${x.rotulo || 'Mensalidade'} ${x.competencia.slice(5, 7)}/${x.competencia.slice(0, 4)} · ${nome}`, valor_centavos: x.valor_centavos, vencimento: x.vencimento, aoCriar: () => rotear() });
   else formCobrancaAsaas({ origem: 'loja', idOrigem: x.id, categoria: 'loja', nome,
-    descricao: `Comissão de vendas ${x.mes.slice(5, 7)}/${x.mes.slice(0, 4)} · ${nome}`, valor_centavos: Number(x.comissao_centavos), vencimento: x.vencimento, aoCriar: () => rotear() });
+    descricao: `Pacote da loja ${x.mes.slice(5, 7)}/${x.mes.slice(0, 4)} · ${nome}`, valor_centavos: Number(x.total_centavos), vencimento: x.vencimento, aoCriar: () => rotear() });
 }

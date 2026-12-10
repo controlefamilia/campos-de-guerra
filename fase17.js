@@ -118,3 +118,39 @@ async function pixAutomatico(ingressoId, total) {
   try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId })); }
   catch (e) { if (/CPF/i.test(e.message)) pedirCpf(); else corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
 }
+
+/* ---------------- Central de bloqueio por pagamento ----------------
+   7 dias com cobrança vencida (ou assinatura cancelada): o Comando e a equipe (área da equipe) e o lojista (Minha loja)
+   veem só o aviso com o link do pagamento. Pagou, libera sozinho. */
+let pendenciaCache = { uid: null, quando: 0, lista: [] };
+async function bloqueadoPorPagamento(caminho) {
+  if (/^\/(senha|entrar|recuperar)$/.test(caminho)) return false;
+  if (pendenciaCache.uid !== user.id || Date.now() - pendenciaCache.quando > 60000) {
+    try { pendenciaCache = { uid: user.id, quando: Date.now(), lista: (await q(sb.rpc('minha_pendencia'))) || [] }; }
+    catch { return false; }
+  }
+  const tipo = AREA === 'equipe' ? 'comando' : 'loja';
+  const p = pendenciaCache.lista.find((x) => x.tipo === tipo);
+  if (!p) return false;
+  telaBloqueio(p);
+  return true;
+}
+
+function telaBloqueio(p) {
+  const loja = p.tipo === 'loja';
+  const link = p.token ? `/#/pagar/${p.token}` : '/#/planos';
+  const venc = p.vencimento ? String(p.vencimento).split('-').reverse().join('/') : '';
+  app.innerHTML = `<section class="bloqueio">
+    <div class="bloqueio-cartao">
+      <span class="bloqueio-ic" aria-hidden="true"><i class="ck-ic cadeado"></i></span>
+      <p class="bloqueio-olho">${loja ? 'Loja' : 'Comando'} · ${esc(p.nome)}</p>
+      <h1>${p.cancelada ? 'Assinatura cancelada' : 'Efetue seu pagamento para continuar acessando'}</h1>
+      <p>${p.cancelada
+        ? `A assinatura ${loja ? 'da loja' : 'do Comando'} foi cancelada. ${loja ? 'Os produtos saíram da vitrine.' : 'O painel do campo fica fechado.'} Escolha um plano para voltar.`
+        : `Há uma cobrança em aberto há mais de 7 dias${venc ? ` (venceu em ${venc})` : ''}. ${loja ? 'Enquanto isso, os produtos da loja ficam ocultos da vitrine.' : 'Enquanto isso, o painel do campo fica fechado para toda a equipe.'} Assim que o pagamento cair, o acesso volta sozinho.`}</p>
+      ${p.valor_centavos ? `<p class="bloqueio-valor">${brl(p.valor_centavos)}</p>` : ''}
+      <a class="btn" href="${link}">${p.cancelada ? 'Ver planos e reativar' : 'Pagar agora'}</a>
+      <p class="bloqueio-ajuda">Já pagou? Pode levar alguns minutos para o banco confirmar. Dúvidas: <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p>
+    </div></section>`;
+  tituloPagina?.(p.cancelada ? 'Assinatura cancelada' : 'Pagamento pendente');
+}
