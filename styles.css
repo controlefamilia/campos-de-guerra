@@ -996,7 +996,7 @@ body.app-fora .topo, body.app-fora #lateral, body.app-fora #lateral-fundo, body.
 .acesso-app::before { background: linear-gradient(180deg, rgba(16, 18, 15, .55) 0%, rgba(16, 18, 15, .8) 40%, rgba(16, 18, 15, .96) 100%) !important; }
 .acesso-app .acesso-form { max-width: 360px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; gap: 8px;
   padding: calc(env(safe-area-inset-top) + 26px) 18px calc(env(safe-area-inset-bottom) + 16px); }
-.app-logo { width: 150px; height: auto; margin: 0 auto; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .6)); }
+.app-logo { width: 138px; height: auto; margin: 0 auto; filter: drop-shadow(0 6px 22px rgba(0, 0, 0, .6)); }
 .acesso-app .rotulo { margin: auto 0 0; font-size: 11px; }
 .acesso-app .caixa.estreita { padding: 16px; border-radius: 14px; gap: 8px; }
 .acesso-app .caixa.estreita h1 { font-size: 24px; margin: 0; }
@@ -1092,3 +1092,6 @@ body.modo-app:not(.app-fora) main { padding-bottom: calc(env(safe-area-inset-bot
 .guia-seta svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes guia-pula { 50% { transform: translateY(8px); } }
 @media (max-width: 400px) { .app-lojas { gap: 8px; } .app-loja { padding: 14px 8px; } }
+body.app-fora .faixa-teste { position: fixed; left: 0; right: 0; top: 0; font-size: 10px; padding: 2px 6px; opacity: .9; }
+.acesso-app .caixa.estreita input { min-height: 36px; }
+@media (max-height: 760px) { .app-logo { width: 116px; } .acesso-app .acesso-form { padding-top: calc(env(safe-area-inset-top) + 18px); } }

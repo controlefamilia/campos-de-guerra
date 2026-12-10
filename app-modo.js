@@ -132,7 +132,7 @@ async function inicioApp() {
   if (typeof cartaoPush === 'function') cartaoPush($('#app-push'));
 }
 
-// Área de download: App Apple (guia para pôr na tela de início) e App Android (arquivo direto)
+// Área de download: APP para iOS (guia para pôr na tela de início) e APP para Android (arquivo direto)
 const APK_APP = 'assets/airsoft-base-brasil.apk';
 async function baixarApp() {
   tituloPagina('Baixar o app');
@@ -147,9 +147,9 @@ async function baixarApp() {
       <p class="sub">Ingresso com QR Code, agenda dos jogos, avisos de vaga e a sua carreira de operador. Grátis e com os mesmos dados do site.</p></div></div>
     ${MODO_APP ? '<div class="caixa"><span class="chip ok">Instalado</span> Você já está usando o app. Mande o link abaixo para os amigos.</div>' : ''}
     <div class="app-lojas">
-      <div class="caixa app-loja${ios ? ' sugerido' : ''}"><span class="app-loja-ic">${apple}</span><b>App Apple</b><small>iPhone e iPad</small>
+      <div class="caixa app-loja${ios ? ' sugerido' : ''}"><span class="app-loja-ic">${apple}</span><b>APP para iOS</b><small>iPhone e iPad</small>
         <button type="button" class="btn" id="ba-apple">Instalar no iPhone</button><small class="vazio">Abre o guia de 2 toques no Safari</small></div>
-      <div class="caixa app-loja${!ios ? ' sugerido' : ''}"><span class="app-loja-ic">${robo}</span><b>App Android</b><small>Samsung, Motorola, Xiaomi e outros</small>
+      <div class="caixa app-loja${!ios ? ' sugerido' : ''}"><span class="app-loja-ic">${robo}</span><b>APP para Android</b><small>Samsung, Motorola, Xiaomi e outros</small>
         ${apk ? `<a class="btn" href="${RAIZ + APK_APP}" download="Airsoft Base Brasil.apk" id="ba-android">Baixar o app</a>` : '<button type="button" class="btn" id="ba-android">Baixar o app</button>'}
         <small class="vazio">${apk ? 'Na primeira vez, toque em "Permitir" para instalar' : 'Instala direto pelo Chrome'}</small></div>
     </div>
