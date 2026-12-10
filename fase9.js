@@ -235,10 +235,14 @@ async function anuncios() {
   window.addEventListener('hashchange', () => { const app = document.getElementById('app'); if (app) delete app.dataset.vagas; });
 })();
 
-/* ---------------- Convite para baixar o aplicativo: só no celular, na tela principal, até 5 vezes por aparelho ---------------- */
+/* ---------------- Convite para baixar o aplicativo: só no celular, depois de 2 minutos navegando, até 5 vezes por aparelho ---------------- */
 (() => {
   if (document.body.dataset.area && document.body.dataset.area !== 'site') return;
-  const CHAVE = 'cb-convite-app', MAXIMO = 5, INTERVALO_H = 3;
+  const CHAVE = 'cb-convite-app', MAXIMO = 5, INTERVALO_H = 3, ESPERA_MS = 2 * 60 * 1000;
+  // Telas em que o convite atrapalha (pagamento, cadastro, a própria página de download)
+  const FORA = /^\/(app|pagar|assinar|entrar|cadastro|recuperar|evento\/[^/]+\/comprar)/;
+  let inicio = Date.now();
+  try { inicio = Number(sessionStorage.getItem('cb-convite-inicio')) || Date.now(); sessionStorage.setItem('cb-convite-inicio', String(inicio)); } catch { /* conta só esta página */ }
   // Foto provisória: troque FOTO_CONVITE_APP pela foto do operador com o telefone na mão quando ela chegar.
   const FOTO_CONVITE_APP = 'https://images.unsplash.com/photo-1716191751554-5f1d628b0fac?auto=format&fit=crop&q=70&w=800';
   const instalado = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -249,30 +253,25 @@ async function anuncios() {
   const tentar = () => {
     const rota = location.hash.slice(1) || '/';
     if (typeof MODO_APP !== 'undefined' && MODO_APP) return;
-    if (mostradoNestaVisita || rota !== '/' || !noCelular() || instalado() || document.querySelector('.convite-app')) return;
+    if (mostradoNestaVisita || Date.now() - inicio < ESPERA_MS || FORA.test(rota) || !noCelular() || instalado()) return;
+    if (document.querySelector('.convite-app, .modal, .guia-apple, .popup, dialog[open]')) return;
     const e = ler();
     if ((e.n || 0) >= MAXIMO || e.instalou || (e.ultimo && Date.now() - e.ultimo < INTERVALO_H * 3600 * 1000)) return;
     mostradoNestaVisita = true; gravar({ ...e, n: (e.n || 0) + 1, ultimo: Date.now() });
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     document.body.insertAdjacentHTML('beforeend', `<div class="convite-app" role="dialog" aria-modal="true" aria-label="Baixe nosso aplicativo"><div class="convite-caixa">
       <button type="button" class="popup-fechar" aria-label="Fechar">×</button>
       <img src="${FOTO_CONVITE_APP}" alt="">
       <div class="convite-texto"><p class="rotulo">// No seu bolso</p><h2>Airsoft Base Brasil no celular</h2>
         <p>Ingresso com QR Code, agenda dos jogos e sua carreira de operador, direto da tela inicial.</p>
-        <button type="button" class="btn grande convite-botao" id="convite-baixar">Baixe nosso aplicativo</button>
-        <p class="vazio" id="convite-ajuda" hidden></p></div></div></div>`);
+        <a class="btn grande convite-botao" id="convite-baixar" href="#/app">Baixe nosso aplicativo</a></div></div></div>`);
     const caixa = document.querySelector('.convite-app'), fechar = () => caixa.remove();
     caixa.querySelector('.popup-fechar').addEventListener('click', fechar);
     caixa.addEventListener('click', (ev) => { if (ev.target === caixa) fechar(); });
-    document.getElementById('convite-baixar').addEventListener('click', async () => {
-      const convite = typeof convitePwa !== 'undefined' ? convitePwa : null;
-      if (convite) { convite.prompt(); const r = await convite.userChoice.catch(() => null); if (r && r.outcome === 'accepted') { gravar({ ...ler(), instalou: true }); fechar(); } return; }
-      const ajuda = document.getElementById('convite-ajuda'); ajuda.hidden = false;
-      ajuda.textContent = ios ? 'No iPhone: toque em Compartilhar (o quadrado com a seta) e depois em "Adicionar à Tela de Início".' : 'Abra o menu do navegador (os três pontos) e toque em "Instalar aplicativo" ou "Adicionar à tela inicial".';
-    });
+    document.getElementById('convite-baixar').addEventListener('click', fechar); // leva para a página de download
   };
   window.addEventListener('appinstalled', () => gravar({ ...ler(), instalou: true }));
-  window.addEventListener('load', () => setTimeout(tentar, 1500));
+  // Confere a cada 15 s e a cada troca de tela; só aparece quando já passaram 2 minutos de navegação
+  setInterval(tentar, 15000);
   window.addEventListener('hashchange', () => setTimeout(tentar, 1200));
 })();
 
