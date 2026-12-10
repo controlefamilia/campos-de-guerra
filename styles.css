@@ -836,14 +836,15 @@ form > .btn, form > button[type=submit] { min-height: 42px; }
 .chamada-planos-caixa h2 { margin: .1rem 0 .35rem; font-size: clamp(1.5rem, 3.4vw, 2.2rem); text-transform: uppercase; }
 .chamada-planos-caixa p { margin: 0; color: var(--texto-2); max-width: 560px; }
 .chamada-planos-caixa .btn.grande { white-space: nowrap; }
-.planos-chave { display: inline-flex; margin: 1.2rem auto .4rem; padding: 4px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--painel); position: relative; left: 50%; transform: translateX(-50%); }
-.planos-chave button { border: 0; background: transparent; color: var(--texto-2); font: inherit; font-weight: 700; padding: .65rem 1.4rem; border-radius: 999px; cursor: pointer; }
+.planos-chave { display: flex; width: max-content; max-width: 100%; margin: 1.4rem auto .4rem; padding: 4px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--painel); }
+.planos-chave button { white-space: nowrap; border: 0; background: transparent; color: var(--texto-2); font: inherit; font-weight: 700; padding: .65rem 1.4rem; border-radius: 999px; cursor: pointer; }
 .planos-chave button.ativa { background: var(--caqui); color: #10120F; }
 .planos-chave small { display: inline-block; margin-left: .35rem; padding: .1rem .45rem; border-radius: 999px; background: #3f7d3a; color: #fff; font-size: .72rem; font-weight: 700; }
 .planos-chave button.ativa small { background: #10120F; color: var(--caqui-claro); }
-.planos-bloco { margin: 1.6rem 0; }
+.planos-bloco { margin: 1.8rem 0; }
+.planos-bloco > h2 { margin-bottom: 1.4rem; }
 .planos-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: stretch; }
-.planos-grade.um { grid-template-columns: minmax(0, 560px); }
+.planos-grade.um { grid-template-columns: minmax(0, 620px); justify-content: center; }
 .plano { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: 1.5rem 1.3rem; border-radius: var(--r-g); border: 1px solid var(--borda-forte); background: var(--painel); }
 .plano.destaque { border-color: var(--caqui); box-shadow: 0 0 0 1px var(--caqui), 0 18px 40px rgba(0,0,0,.35); background: linear-gradient(170deg, rgba(181,161,129,.12), rgba(0,0,0,0) 45%), var(--painel); }
 .plano-selo { position: absolute; top: -12px; left: 1.3rem; background: var(--caqui); color: #10120F; font-weight: 800; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; padding: .25rem .7rem; border-radius: 999px; }
