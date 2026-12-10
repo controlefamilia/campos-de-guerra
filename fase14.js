@@ -96,14 +96,14 @@ async function minhaLoja(idEscolhido) {
   const lojasU = await q(sb.rpc('minhas_lojas'));
   if (!lojasU.length) return negado('Este login não está ligado a nenhuma loja parceira. Fale com a plataforma.');
   const l = lojasU.find((x) => x.id === idEscolhido) || lojasU[0];
-  const [produtosL, ints] = await Promise.all([
+  const [produtosL, ints, rel] = await Promise.all([
     q(sb.from('produtos').select('*').eq('parceiro_id', l.id).eq('oculto', false).order('ativo', { ascending: false }).order('nome')),
     q(sb.from('lojas_integracoes').select('plataforma, status').eq('parceiro_id', l.id)).catch(() => []),
+    relatorioLoja(l.id),
   ]);
   const conectadas = new Set(ints.filter((i) => i.status === 'ativa').map((i) => i.plataforma));
   const vigente = l.plano && l.ativo && (!l.plano_ate || l.plano_ate >= new Date().toISOString().slice(0, 10));
   const limite = vigente ? l.limite_produtos : 0, limDest = vigente ? (l.destaques || 0) : 0;
-  const rel = await relatorioLoja(l.id);
   const aviso0 = new URLSearchParams((location.hash.split('?')[1] || ''));
   if (aviso0.get('integracao')) { aviso(aviso0.get('msg') || '', aviso0.get('integracao') !== 'ok'); history.replaceState(null, '', location.pathname + '#/minha-loja' + (idEscolhido ? '/' + idEscolhido : '')); }
   const contar = () => ({ na: produtosL.filter((p) => p.ativo).length, dest: produtosL.filter((p) => p.ativo && p.destaque).length });

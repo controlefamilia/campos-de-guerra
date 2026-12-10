@@ -72,13 +72,14 @@ async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false; ehLojista = false;
   if (user) {
-    perfil = await q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null);
-    const col = await q(sb.from('evento_colaboradores').select('evento_id').eq('user_id', user.id).limit(1)).catch(() => []);
-    const pm = await q(sb.from('permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
+    // As cinco consultas saem juntas (antes iam uma depois da outra)
+    const umDe = (t, col) => q(sb.from(t).select(col).eq('user_id', user.id).limit(1)).catch(() => []);
+    let col, pm, fin, loj;
+    [perfil, col, pm, fin, loj] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
+      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id')]);
     ehColaborador = col.length > 0 || pm.length > 0;
-    const fin = await q(sb.from('financeiro_permissoes').select('campo_id').eq('user_id', user.id).limit(1)).catch(() => []);
     ehFinanceiro = fin.length > 0;
-    ehLojista = (await q(sb.from('parceiro_usuarios').select('parceiro_id').eq('user_id', user.id).limit(1)).catch(() => [])).length > 0;
+    ehLojista = loj.length > 0;
     // Sem conexão, usa o último cadastro guardado neste aparelho para manter o login funcionando
     if (perfil) guardarCache('sessao:' + user.id, { perfil, ehColaborador, ehFinanceiro, ehLojista });
     else { const c = lerCache('sessao:' + user.id); if (c) ({ perfil, ehColaborador, ehFinanceiro } = c), ehLojista = !!c?.ehLojista; }
@@ -490,11 +491,11 @@ async function painel() {
 
 async function painelCampo(id) {
   if (!exigirLogin()) return;
-  if (!(await q(sb.rpc('gerencia_campo', { p_campo: id })))) return negado('Este campo não está liberado para o seu login.');
-  const c = await q(sb.from('campos').select('*').eq('id', id).single());
-  const perms = await q(sb.rpc('minhas_permissoes', { p_campo: id }));
-  const orgs = ehAdmin() ? await q(sb.from('organizacoes').select('id, nome').order('nome')) : [];
-  const eventos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false }));
+  // Tudo sai junto; a permissão continua sendo conferida antes de mostrar qualquer coisa
+  const [pode, c, perms, orgs, eventos] = await Promise.all([q(sb.rpc('gerencia_campo', { p_campo: id })), q(sb.from('campos').select('*').eq('id', id).maybeSingle()).catch(() => null),
+    q(sb.rpc('minhas_permissoes', { p_campo: id })).catch(() => []), ehAdmin() ? q(sb.from('organizacoes').select('id, nome').order('nome')) : [],
+    q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).order('data_inicio', { ascending: false })).catch(() => [])]);
+  if (!pode || !c) return negado('Este campo não está liberado para o seu login.');
   let gerentesHtml = '<div class="caixa" data-perm="equipe.gerenciar"><h2>Equipe e permissões</h2><div id="equipe-campo"></div></div>';
   if (false) {
     const gs = await q(sb.from('campo_gerentes').select('user_id, user:profiles(nome, email)').eq('campo_id', id));

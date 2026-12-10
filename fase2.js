@@ -186,11 +186,11 @@ const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D
 
 async function ingressos() {
   if (!exigirLogin()) return;
-  const [lista, esperas] = await Promise.all([
+  const [lista, esperas, classesJogo] = await Promise.all([
     q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
+    q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem')),
   ]);
-  const classesJogo = await q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem'));
   const agora = new Date();
   const avisos = esperas.map((w) => (w.status === 'convocado' && new Date(w.expira_em) > agora
     ? `<div class="caixa destaque"><span class="chip ok">Vaga liberada</span><h3>${esc(w.evento.titulo)}</h3>
