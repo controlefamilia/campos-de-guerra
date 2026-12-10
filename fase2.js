@@ -188,7 +188,7 @@ const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D
 async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas, classesJogo] = await Promise.all([
-    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
+    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp, pix_automatico))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
     q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem')),
   ]);
@@ -226,7 +226,11 @@ async function ingressos() {
         const msg = `Olá! Paguei o Pix da reserva ${codigoCompra}: ${i.evento.titulo} (${dataBR(i.evento.data_inicio)}). ${compra.length > 1 ? 'Participantes' : 'Participante'}: ${nomes}. Valor: ${brl(total)}. Segue o comprovante.`;
         const whats = c.whatsapp ? `<a class="btn" href="${esc(linkWhats(c.whatsapp, msg))}" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>` : '<span>Envie o comprovante ao organizador do campo.</span>';
         if (compra[0].id !== i.id) pagamento = `<div class="pix"><span>Pagamento feito junto com a reserva ${codigoCompra}, no total de ${brl(total)}.</span></div>`;
-        else if (c.pix_chave) {
+        else if (c.pix_automatico) {
+          pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
+             <span>Confirmação automática: assim que o Pix cair, o QR de entrada aparece aqui e chega no seu e-mail. Não precisa mandar comprovante.</span>
+             <button class="btn" type="button" data-pix-auto="${i.id}" data-total="${total}">Gerar Pix de ${brl(total)}</button></div>`;
+        } else if (c.pix_chave) {
           const copia = pixBrCode({ chave: c.pix_chave, nome: c.pix_favorecido || c.nome, cidade: c.cidade, centavos: total, txid: codigoCompra });
           pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
              <span>Pix copia e cola:</span><code class="pix-copia">${esc(copia)}</code>
@@ -257,6 +261,7 @@ async function ingressos() {
     }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver jogos</a>')}`;
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
   $$('[data-pix-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.pixQr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
+  $$('[data-pix-auto]').forEach((b) => b.addEventListener('click', () => pixAutomatico(b.dataset.pixAuto, Number(b.dataset.total))));
   $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Código Pix copiado. Cole no app do seu banco, na opção Pix copia e cola.'); } catch { aviso('Não foi possível copiar. Selecione o código e copie manualmente.', true); }
   }));
