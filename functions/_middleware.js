@@ -122,7 +122,7 @@ export async function onRequest(context) {
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
   const teste = /^teste\./.test(url.hostname);
   // O site de teste nunca entra no Google (senão concorre com o oficial)
-  if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   const partes = url.pathname.split('/').slice(1);
   const tipo = TIPOS[partes[0]];
   if (!tipo) return context.next();
@@ -131,14 +131,15 @@ export async function onRequest(context) {
   else if (['inicio', 'eventos', 'campos'].includes(tipo)) { if (partes.length !== 1) return context.next(); }
   else { if (partes.length !== 2 || !partes[1]) return context.next(); chave = partes[1]; try { chave = decodeURIComponent(chave); } catch { /* mantém */ } }
   // Cache na borda da Cloudflare: a mesma página volta pronta por 5 minutos (cai sozinho a cada nova publicação do site)
-  const versao = context.env.CF_PAGES_COMMIT_SHA || 'dev';
-  const chaveCache = new Request(`${url.origin}${url.pathname}?__v=${versao}`);
-  const cache = caches.default;
-  const guardada = await cache.match(chaveCache).catch(() => null);
-  if (guardada) return guardada;
   const base = await context.env.ASSETS.fetch(new URL('/', url.origin));
   if (!base.ok) return context.next();
   let html = await base.text();
+  // A chave muda sozinha a cada publicação (vem do próprio index.html publicado)
+  let versao = 0; for (let i = 0; i < html.length; i++) versao = (versao * 31 + html.charCodeAt(i)) | 0;
+  const chaveCache = new Request(`${url.origin}${url.pathname}?__v=${versao >>> 0}`);
+  const cache = caches.default;
+  const guardada = await cache.match(chaveCache).catch(() => null);
+  if (guardada) return guardada;
   const d = await dados(tipo, chave, url.origin);
   const rota = tipo === 'inicio' ? '' : url.pathname.replace(/\/$/, '');
   const canonica = `${url.origin}${tipo === 'inicio' ? '/' : rota}`;
