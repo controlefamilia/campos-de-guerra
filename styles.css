@@ -1487,3 +1487,18 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .gps-erro { color: #F76B15 !important; }
 #sancoes-campo td .chip { white-space: normal; text-align: left; }
 #sancoes-campo td .cod { margin-left: 4px; }
+/* Montar times: quem entrou e ainda está sem time */
+.tm-espera { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.tm-espera h3 { margin: 0; font-size: 13px; }
+.tm-linha-op { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: var(--painel); border: 1px solid var(--borda); }
+.tm-linha-op .pessoa-txt { flex: 1; min-width: 0; }
+.tm-botoes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.tm-por { min-width: 64px; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--cor); background: color-mix(in srgb, var(--cor) 18%, transparent); color: var(--texto); font: 600 12px var(--corpo); cursor: pointer; }
+.tm-por:hover:not(:disabled) { background: var(--cor); color: #fff; }
+.tm-por:disabled { opacity: .4; cursor: not-allowed; }
+.jg-times-caixa > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.jg-times-caixa > summary::-webkit-details-marker { display: none; }
+.jg-times-caixa > summary h2 { margin: 0; }
+.jg-times-caixa > summary h2::after { content: ' ▾'; font-size: .7em; opacity: .6; }
+.jg-times-caixa[open] > summary h2::after { content: ' ▴'; }
+@media (max-width: 700px) { .tm-linha-op { flex-wrap: wrap; } .tm-botoes { width: 100%; justify-content: stretch; } .tm-por { flex: 1; } }

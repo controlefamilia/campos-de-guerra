@@ -16,7 +16,7 @@ async function jogoAoVivo(id) {
   if (!exigirLogin()) return;
   pararJogo();
   const [e, perms] = await comCache('jogo-base:' + id, async () => {
-    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, limites_fps, campo:campos(id, nome, limites_fps)').eq('id', id).maybeSingle());
+    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, limites_fps, escolha_time, campo:campos(id, nome, limites_fps)').eq('id', id).maybeSingle());
     return [ev, ev?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: ev.campo.id })) : []];
   });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
@@ -32,9 +32,16 @@ async function jogoAoVivo(id) {
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
     ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
       return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
+    ${conduz ? '<details class="caixa jg-times-caixa"><summary><h2>Montar os times</h2><span class="vazio">Quem já entrou pela portaria: toque no time de cada um</span></summary><div id="times-jogo"><p class="carregando">Carregando…</p></div></details>' : ''}
     <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="jg-mapa"></div>`;
   blocoMapaMissao('#jg-mapa', id).catch(() => {});
   if (typeof mapaAoVivoNoJogo === 'function') mapaAoVivoNoJogo(id).catch(() => {});
+  if (conduz && typeof timesDoJogoPainel === 'function') {
+    const caixaTimes = $('.jg-times-caixa');
+    const abrirTimes = () => timesDoJogoPainel({ id, modalidade: e.modalidade, escolha_time: e.escolha_time, podeModo: false }).catch(falha);
+    caixaTimes?.addEventListener('toggle', () => { if (caixaTimes.open) abrirTimes(); });
+    if (e.escolha_time !== 'online') { caixaTimes.open = true; }
+  }
 
   // Aplica por cima dos dados o que este aparelho fez sem internet e ainda não enviou
   const segundosEm = (p, quando) => (p.iniciada_em ? Math.max(0, Math.floor((Math.min(new Date(p.encerrada_em || p.pausada_em || quando), new Date(quando)) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);

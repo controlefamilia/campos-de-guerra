@@ -490,27 +490,11 @@ async function leitor(id) {
   const painelRes = $('#resultado');
   let ocupado = false, ultimo = '', ultimoEm = 0, termoAtual = null;
   // Times do jogo (da última partida criada; sem partida, os times padrão da modalidade)
-  const faccoesJogo = await comCache('portaria-times:' + id, async () => {
-    const ts = await q(sb.from('jogo_times').select('nome').eq('evento_id', id).order('ordem')).catch(() => []);
-    if (ts.length) return ts.map((t) => t.nome);
-    const ps = await q(sb.from('partidas').select('faccoes').eq('evento_id', id).order('ordem', { ascending: false }).limit(1)).catch(() => []);
-    if (ps[0]?.faccoes?.length) return ps[0].faccoes;
-    const ev = await q(sb.from('eventos').select('modalidade').eq('id', id).maybeSingle()).catch(() => null);
-    const rg = ev ? await q(sb.from('modalidade_regras').select('faccoes').eq('modalidade', ev.modalidade).maybeSingle()).catch(() => null) : null;
-    return rg?.faccoes?.length ? rg.faccoes : ['Alfa', 'Bravo'];
-  }).catch(() => ['Alfa', 'Bravo']);
-  // Na entrada, a portaria escolhe o time; o sistema dá o número do operador neste jogo
-  const blocoTime = (ingressoId, atual, numero) => `<div class="pt-time" data-pt-ing="${ingressoId}"><b>Time do operador neste jogo</b>
-    <div class="pt-times">${faccoesJogo.map((f) => `<button type="button" class="btn sec${f === atual ? ' ativo' : ''}" data-pt-time="${esc(f)}">${esc(f)}</button>`).join('')}</div>
-    <p class="vazio pt-num">${numero ? `Operador <b>#${numero}</b>${atual ? ' · ' + esc(atual) : ''}` : 'Escolha o time: o número sai na hora.'}</p></div>`;
-  const ligarTime = () => $$('[data-pt-time]', painelRes).forEach((b) => b.addEventListener('click', async () => {
-    const caixa = b.closest('[data-pt-ing]'), ing = caixa.dataset.ptIng;
-    $$('[data-pt-time]', caixa).forEach((x) => x.classList.toggle('ativo', x === b));
-    try {
-      const x = await acaoOuFila(() => q(sb.rpc('definir_time', { p_ingresso: ing, p_faccao: b.dataset.ptTime })), 'time', { evento: id, ingresso: ing, faccao: b.dataset.ptTime }, 'Time ' + b.dataset.ptTime);
-      $('.pt-num', caixa).innerHTML = x.offline ? `Time <b>${esc(b.dataset.ptTime)}</b> guardado neste aparelho. O número sai quando a conexão voltar.` : `Operador <b>#${x.dado?.jogo_numero || '?'}</b> · ${esc(b.dataset.ptTime)}`;
-    } catch (err) { falha(err); }
-  }));
+  // A portaria não escolhe time: quem monta os times é a arbitragem ou o responsável pelo jogo, depois da entrada.
+  // Aqui só mostra o time (se já foi escolhido online ou pela arbitragem) e o número.
+  const blocoTime = (ingressoId, atual, numero) => atual ? `<div class="pt-time"><p class="vazio pt-num">Time <b>${esc(atual)}</b>${numero ? ` · operador <b>#${numero}</b>` : ''}</p></div>`
+    : '<div class="pt-time"><p class="vazio pt-num">O time é definido pela arbitragem depois da entrada.</p></div>';
+  const ligarTime = () => {};
   const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}${extra}`; };
   const vivo = () => location.hash === `#/painel/evento/${id}/qr`;
 

@@ -2,31 +2,39 @@
    Escolha online: o Comando cadastra os times (nome, vagas, cor) e o jogador escolhe num popup depois de pagar.
    Escolha no campo: a equipe do jogo cria os times e põe neles quem passou pela portaria. */
 
-const MODOS_TIME = [['nenhuma', 'Sem escolha de time'], ['online', 'Escolha de time online'], ['campo', 'Escolha de time no campo']];
+const MODOS_TIME = [['online', 'Escolha de time online'], ['campo', 'Escolha de time no campo']];
 const PALETA_NOVO_TIME = ['#E5484D', '#3E8ED0', '#46A758', '#F5C542', '#A970FF', '#F76B15', '#E93D82', '#12A594'];
 
+/* Times do jogo
+   Online: o Comando cadastra os times (nome, vagas, cor) e o jogador escolhe numa janela depois de pagar.
+   No campo: depois que a pessoa entra pela portaria, a arbitragem (ou quem responde pelo jogo) põe cada uma num time.
+   O número do operador e a cor do time saem nessa hora e já valem para o mapa ao vivo. */
 async function timesDoJogoPainel(e) {
   const alvo = $('#times-jogo'); if (!alvo) return;
-  const [times, ings] = await Promise.all([
+  const podeModo = e.podeModo !== false;
+  const [times, ops] = await Promise.all([
     q(sb.rpc('times_do_jogo', { p_evento: e.id })),
-    q(sb.from('ingressos').select('id, participante_nome, jogo_faccao, jogo_numero, checkin_em, checkout_em, status, cliente:profiles!ingressos_cliente_id_fkey(nome, usuario, codigo, avatar_path)')
-      .eq('evento_id', e.id).in('status', ['pago', 'utilizado']).order('jogo_numero', { ascending: true, nullsFirst: false })),
+    q(sb.rpc('operadores_do_jogo', { p_evento: e.id })).catch(() => []),
   ]);
-  const modo = e.escolha_time || 'nenhuma';
-  const pessoa = (i) => ({ ...(i.cliente || {}), nome: i.participante_nome || i.cliente?.nome || 'Operador' });
-  const semTime = ings.filter((i) => !i.jogo_faccao || !times.some((t) => t.nome === i.jogo_faccao));
-  const podeEntrar = (i) => modo !== 'campo' || (i.checkin_em && !i.checkout_em);
-  const membro = (i) => `<div class="tm-membro">${fotoPessoa(pessoa(i), 'mini')}<span class="pessoa-txt"><b>${i.jogo_numero ? '#' + i.jogo_numero + ' · ' : ''}${esc(pessoa(i).nome)}</b>
-      <span>${i.cliente?.codigo ? nomeId(i.cliente) : ''}${modo === 'campo' && !i.checkin_em ? ' · sem entrada na portaria' : ''}</span></span>
-      <button type="button" class="btn sec mini" data-tm-tirar="${i.id}" aria-label="Tirar do time">Tirar</button></div>`;
-  alvo.innerHTML = `<div class="jg-tipos tm-modos" role="tablist">${MODOS_TIME.map(([k, r]) => `<button type="button" data-tm-modo="${k}" class="${k === modo ? 'ativa' : ''}">${r}</button>`).join('')}</div>
-    <p class="sub">${modo === 'online' ? 'Depois que o pagamento é confirmado, o jogador escolhe o time numa janela no site e no app. Times completos ficam bloqueados.'
-      : modo === 'campo' ? 'A equipe do jogo cria os times e põe em cada um quem já passou pela portaria.'
-      : 'Os times são definidos na portaria ou no jogo ao vivo, como antes.'}</p>
-    ${modo === 'nenhuma' ? '' : `
+  const modo = e.escolha_time === 'online' ? 'online' : 'campo';
+  const dentro = (o) => o.checkin_em && !o.checkout_em;
+  const semTime = ops.filter((o) => !o.jogo_faccao || !times.some((t) => t.nome === o.jogo_faccao));
+  const aguardando = semTime.filter(dentro), foraAinda = semTime.filter((o) => !dentro(o));
+  const nomeOp = (o) => `${o.jogo_numero ? '#' + o.jogo_numero + ' · ' : ''}${esc(o.nome || 'Operador')}`;
+  const membro = (o) => `<div class="tm-membro">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b>
+      <span>${o.codigo ? '#' + o.codigo : ''}${!o.checkin_em ? ' · ainda não entrou' : o.checkout_em ? ' · saiu do campo' : ''}</span></span>
+      <button type="button" class="btn sec mini" data-tm-tirar="${o.id}" aria-label="Tirar do time">Tirar</button></div>`;
+  const botoesTime = (o) => times.map((t) => { const cheio = t.vagas && t.ocupadas >= t.vagas;
+    return `<button type="button" class="tm-por" style="--cor:${esc(t.cor)}" data-tm-por="${o.id}" data-nome="${esc(t.nome)}" ${cheio ? 'disabled title="Time completo"' : ''}>${esc(t.nome)}</button>`; }).join('');
+  alvo.innerHTML = `${podeModo ? `<div class="jg-tipos tm-modos" role="tablist">${MODOS_TIME.map(([k, r]) => `<button type="button" data-tm-modo="${k}" class="${k === modo ? 'ativa' : ''}">${r}</button>`).join('')}</div>` : ''}
+    <p class="sub">${modo === 'online' ? 'Depois que o pagamento é confirmado, o jogador escolhe o time numa janela no site e no app. Times completos ficam bloqueados. A arbitragem ainda pode trocar alguém de time no dia.'
+      : 'Depois que a pessoa entra pela portaria, ela aparece em "Esperando time". Toque no time de cada uma: o número e a cor saem na hora e já valem para o mapa ao vivo.'}</p>
+    ${times.length ? `<div class="tm-espera"><h3>Esperando time (${aguardando.length})</h3>
+      ${aguardando.length ? aguardando.map((o) => `<div class="tm-linha-op">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b><span>${o.codigo ? '#' + o.codigo : ''}</span></span>
+        <div class="tm-botoes">${botoesTime(o)}</div></div>`).join('') : '<p class="vazio">Ninguém esperando. Quem passar pela portaria aparece aqui.</p>'}
+      ${foraAinda.length ? `<p class="vazio">Ainda não entraram (${foraAinda.length}): ${foraAinda.slice(0, 40).map((o) => esc(o.nome || 'Operador')).join(' · ')}${foraAinda.length > 40 ? '…' : ''}</p>` : ''}</div>` : ''}
     <div class="tm-grade">${times.map((t) => {
-      const ms = ings.filter((i) => i.jogo_faccao === t.nome), cheio = t.vagas && ms.length >= t.vagas;
-      const livres = ings.filter((i) => i.jogo_faccao !== t.nome && podeEntrar(i));
+      const ms = ops.filter((o) => o.jogo_faccao === t.nome), cheio = t.vagas && ms.length >= t.vagas;
       return `<article class="tm-time" style="--cor:${esc(t.cor)}">
         <div class="tm-topo"><input type="color" value="${esc(t.cor)}" data-tm-cor="${t.id}" aria-label="Cor do time">
           <input class="tm-nome" value="${esc(t.nome)}" maxlength="40" data-tm-nome="${t.id}" aria-label="Nome do time">
@@ -34,17 +42,13 @@ async function timesDoJogoPainel(e) {
         <div class="tm-linha"><label>Vagas<input type="number" min="1" max="500" value="${t.vagas || ''}" placeholder="Livre" data-tm-vagas="${t.id}"></label>
           <button type="button" class="btn mini" data-tm-salvar="${t.id}">Salvar</button><button type="button" class="btn sec mini perigo" data-tm-apagar="${t.id}">Apagar</button></div>
         <div class="tm-membros">${ms.length ? ms.map(membro).join('') : '<p class="vazio">Ninguém neste time ainda.</p>'}</div>
-        ${livres.length && !cheio ? `<div class="tm-linha"><select data-tm-pessoa="${t.id}" aria-label="Quem vai para este time"><option value="">Pôr alguém neste time…</option>
-          ${livres.map((i) => `<option value="${i.id}">${i.jogo_numero ? '#' + i.jogo_numero + ' · ' : ''}${esc(pessoa(i).nome)}${i.jogo_faccao ? ' (' + esc(i.jogo_faccao) + ')' : ''}</option>`).join('')}</select>
-          <button type="button" class="btn mini" data-tm-por="${t.id}" data-nome="${esc(t.nome)}">Pôr no time</button></div>` : ''}
       </article>`;
     }).join('')}
       <form class="tm-time tm-novo" id="tm-novo"><h3>Novo time</h3>
         <div class="tm-topo"><input type="color" id="tm-cor" value="${PALETA_NOVO_TIME[times.length % PALETA_NOVO_TIME.length]}" aria-label="Cor do time">
           <input class="tm-nome" id="tm-nome" required maxlength="40" placeholder="Nome do time" value="${times.length ? '' : 'Alfa'}"></div>
         <label>Quantidade de pessoas<input type="number" id="tm-vagas" min="1" max="500" placeholder="Sem limite"></label>
-        <button class="btn" type="submit">Criar time</button></form></div>
-    ${semTime.length ? `<div class="tm-sem"><h3>Sem time (${semTime.length})</h3><p class="vazio">${semTime.map((i) => esc(pessoa(i).nome) + (modo === 'campo' && !i.checkin_em ? ' (sem entrada)' : '')).join(' · ')}</p></div>` : ''}`}`;
+        <button class="btn" type="submit">Criar time</button></form></div>`;
 
   const recarregar = () => timesDoJogoPainel({ ...e }).catch(falha);
   $$('[data-tm-modo]', alvo).forEach((b) => b.addEventListener('click', async () => {
@@ -52,14 +56,18 @@ async function timesDoJogoPainel(e) {
     try {
       await q(sb.from('eventos').update({ escolha_time: b.dataset.tmModo }).eq('id', e.id));
       e.escolha_time = b.dataset.tmModo;
-      if (b.dataset.tmModo !== 'nenhuma' && !times.length) {
-        const base = (await q(sb.from('modalidade_regras').select('faccoes').eq('modalidade', e.modalidade).maybeSingle()).catch(() => null))?.faccoes || ['Alfa', 'Bravo'];
-        await q(sb.from('jogo_times').insert(base.slice(0, 6).map((nome, k) => ({ evento_id: e.id, nome, cor: PALETA_NOVO_TIME[k % PALETA_NOVO_TIME.length], ordem: k + 1 }))));
-      }
-      aviso(b.dataset.tmModo === 'online' ? 'Escolha de time online ligada. Confira os times e as vagas.' : b.dataset.tmModo === 'campo' ? 'Escolha de time no campo ligada.' : 'Escolha de time desligada.');
+      aviso(b.dataset.tmModo === 'online' ? 'Escolha de time online ligada. Confira os times e as vagas.' : 'Escolha de time no campo: a arbitragem monta os times depois da entrada.');
       recarregar();
     } catch (err) { falha(err); }
   }));
+  // Sem times ainda: cria os da modalidade para começar
+  if (!times.length && (e.criarPadrao !== false)) {
+    try {
+      const base = (await q(sb.from('modalidade_regras').select('faccoes').eq('modalidade', e.modalidade).maybeSingle()).catch(() => null))?.faccoes || ['Alfa', 'Bravo'];
+      await q(sb.from('jogo_times').insert(base.slice(0, 6).map((nome, k) => ({ evento_id: e.id, nome, cor: PALETA_NOVO_TIME[k % PALETA_NOVO_TIME.length], ordem: k + 1 }))));
+      return timesDoJogoPainel({ ...e, criarPadrao: false });
+    } catch { /* sem permissão para criar: fica o formulário */ }
+  }
   $('#tm-novo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -78,12 +86,14 @@ async function timesDoJogoPainel(e) {
   $$('[data-tm-apagar]', alvo).forEach((b) => b.addEventListener('click', async () => {
     const t = times.find((x) => x.id === b.dataset.tmApagar);
     if (b.dataset.certeza !== '1') { b.dataset.certeza = '1'; b.textContent = `Apagar ${t.nome}?`; return; }
-    try { await q(sb.from('jogo_times').delete().eq('id', t.id)); aviso('Time apagado. Quem estava nele ficou sem time.'); recarregar(); } catch (err) { falha(err); }
+    try { await q(sb.from('jogo_times').delete().eq('id', t.id)); aviso('Time apagado. Quem estava nele voltou para "Esperando time".'); recarregar(); } catch (err) { falha(err); }
   }));
   $$('[data-tm-por]', alvo).forEach((b) => b.addEventListener('click', async () => {
-    const ing = $(`[data-tm-pessoa="${b.dataset.tmPor}"]`).value;
-    if (!ing) return aviso('Escolha quem vai para este time.', true);
-    try { await q(sb.rpc('definir_time', { p_ingresso: ing, p_faccao: b.dataset.nome })); recarregar(); } catch (err) { falha(err); }
+    $$(`[data-tm-por="${b.dataset.tmPor}"]`, alvo).forEach((x) => { x.disabled = true; }); b.classList.add('salvando');
+    try {
+      const r = await q(sb.rpc('definir_time', { p_ingresso: b.dataset.tmPor, p_faccao: b.dataset.nome }));
+      aviso(`Operador #${r.jogo_numero} no time ${r.jogo_faccao}.`); recarregar();
+    } catch (err) { falha(err); recarregar(); }
   }));
   $$('[data-tm-tirar]', alvo).forEach((b) => b.addEventListener('click', async () => {
     try { await q(sb.rpc('definir_time', { p_ingresso: b.dataset.tmTirar, p_faccao: '' })); recarregar(); } catch (err) { falha(err); }
