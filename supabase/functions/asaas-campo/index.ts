@@ -147,6 +147,16 @@ async function compraDoUsuario(uid: string, ingressoId: string) {
 
 const STATUS_PAGO = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 
+// Taxa Administrativa do Site: o que o Asaas desconta de cada forma de pagamento.
+// O operador paga ingresso + taxa; depois do desconto do Asaas, o campo fica com o valor do ingresso.
+const TAXAS: Record<string, { fixo: number; pct: number }> = { pix: { fixo: 215, pct: 0 }, debito: { fixo: 35, pct: 0.0189 }, credito: { fixo: 49, pct: 0.0299 } };
+function comTaxa(centavos: number, metodo: string) {
+  const t = TAXAS[metodo] ?? TAXAS.pix;
+  const total = Math.ceil((centavos + t.fixo) / (1 - t.pct));
+  return { ingressos: centavos, taxa: total - centavos, total };
+}
+const NOMES_METODO: Record<string, string> = { pix: "Pix", debito: "cartão de débito", credito: "cartão de crédito" };
+
 async function pagar(u: any, d: any) {
   if (!UUID.test(String(d?.ingresso_id ?? ""))) return erro("Ingresso inválido.");
   const c = await compraDoUsuario(u.user.id, d.ingresso_id);
@@ -157,43 +167,48 @@ async function pagar(u: any, d: any) {
     configCampo(campo).then((data) => ({ data })),
     adm.from("campos").select("nome, pix_automatico").eq("id", campo).maybeSingle(),
   ]);
-  if (!cfg || !cp?.pix_automatico) return erro("Este campo não usa o Pix automático. Pague pela chave Pix do campo e envie o comprovante.");
+  if (!cfg || !cp?.pix_automatico) return erro("Este campo não usa o pagamento automático. Pague pela chave Pix do campo e envie o comprovante.");
+  const metodo = ["pix", "debito", "credito"].includes(d?.metodo) ? d.metodo : "pix";
   // Cobrança já criada para esta compra: devolve a mesma (e confere se já foi paga)
   const { data: ja } = await adm.from("ingresso_cobrancas").select("*").eq("compra_id", c.chave).eq("status", "pendente").order("criado_em", { ascending: false }).limit(1).maybeSingle();
   if (ja) {
     const r = await conferir(ja, cfg);
     if (r.status !== "pendente") return json(await resposta(r));
-    const total = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
-    if (total === ja.valor_centavos) return json(await resposta(r));
+    const soma = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
+    if (comTaxa(soma, metodo).total === ja.valor_centavos && (ja.metodo || "pix") === metodo) return json(await resposta(r));
     try { await asaas(cfg.ambiente, cfg.chave_api, `/payments/${ja.asaas_pagamento_id}`, "DELETE"); } catch { /* segue */ }
     await adm.from("ingresso_cobrancas").update({ status: "cancelado" }).eq("id", ja.id);
   }
   if (!c.pendentes.length) return erro("Não há ingresso aguardando pagamento nesta compra.");
-  const total = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
-  if (total < 500) return erro("O valor mínimo para Pix automático é R$ 5,00. Pague pela chave Pix do campo.");
+  const soma = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
+  if (soma < 500) return erro("O valor mínimo para pagamento online é R$ 5,00. Pague pela chave Pix do campo.");
+  const conta = comTaxa(soma, metodo), total = conta.total;
   const cpf = soDigitos(d?.cpf);
-  if (cpf.length !== 11 && cpf.length !== 14) return erro("Informe o CPF de quem está pagando (o Asaas exige para gerar o Pix).", 422);
+  if (cpf.length !== 11 && cpf.length !== 14) return erro(`Informe o CPF de quem está pagando (o Asaas exige para gerar o pagamento por ${NOMES_METODO[metodo]}).`, 422);
   const { data: perfil } = await adm.from("profiles").select("nome, email, telefone").eq("id", u.user.id).maybeSingle();
   try {
     const busca = await asaas(cfg.ambiente, cfg.chave_api, `/customers?cpfCnpj=${cpf}&limit=1`);
     const cliente = busca?.data?.[0] ?? await asaas(cfg.ambiente, cfg.chave_api, "/customers", "POST", {
       name: perfil?.nome || u.user.email, cpfCnpj: cpf, email: perfil?.email || u.user.email, mobilePhone: soDigitos(perfil?.telefone) || undefined, notificationDisabled: true });
     const n = c.pendentes.length;
+    const reais = (x: number) => "R$ " + (x / 100).toFixed(2).replace(".", ",");
     const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", {
-      customer: cliente.id, billingType: "PIX", value: total / 100, dueDate: hoje(), externalReference: c.chave,
-      description: `${n} ${n > 1 ? "ingressos" : "ingresso"} · ${c.i.evento.titulo} · Airsoft Base Brasil`.slice(0, 500) });
-    const q = await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`);
+      customer: cliente.id, billingType: metodo === "pix" ? "PIX" : "CREDIT_CARD", value: total / 100, dueDate: hoje(), externalReference: c.chave,
+      description: `${n} ${n > 1 ? "ingressos" : "ingresso"} ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${c.i.evento.titulo} · Airsoft Base Brasil`.slice(0, 500) });
+    const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
     const { data: nova, error } = await adm.from("ingresso_cobrancas").insert({ compra_id: c.chave, campo_id: campo, evento_id: c.i.evento_id, asaas_pagamento_id: p.id,
-      valor_centavos: total, pix_copiaecola: q?.payload ?? null, pix_imagem: q?.encodedImage ?? null, invoice_url: p.invoiceUrl ?? null, ambiente: cfg.ambiente, criado_por: u.user.id }).select().single();
+      valor_centavos: total, ingressos_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
+      pix_copiaecola: q?.payload ?? null, pix_imagem: q?.encodedImage ?? null, invoice_url: p.invoiceUrl ?? null, ambiente: cfg.ambiente, criado_por: u.user.id }).select().single();
     if (error) throw new Error(error.message);
     return json(await resposta(nova));
   } catch (e) {
-    return erro("O Asaas do campo recusou o Pix: " + (e as Error).message, 502);
+    return erro(`O Asaas do campo recusou o pagamento por ${NOMES_METODO[metodo]}: ` + (e as Error).message, 502);
   }
 }
 
 async function resposta(cob: any) {
-  return { status: cob.status, valor_centavos: cob.valor_centavos, pix: cob.pix_copiaecola ? { copiaecola: cob.pix_copiaecola, imagem: cob.pix_imagem } : null,
+  return { status: cob.status, valor_centavos: cob.valor_centavos, ingressos_centavos: cob.ingressos_centavos ?? cob.valor_centavos, taxa_centavos: cob.taxa_centavos ?? 0,
+    metodo: cob.metodo || "pix", pix: cob.pix_copiaecola ? { copiaecola: cob.pix_copiaecola, imagem: cob.pix_imagem } : null,
     teste: cob.ambiente === "sandbox", pagina: cob.invoice_url };
 }
 

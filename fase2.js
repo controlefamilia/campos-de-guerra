@@ -23,10 +23,11 @@ async function evento(id) {
   tituloPagina(`${e.titulo} · ${e.campo_nome}`);
   const [lotes, extra, espera] = await Promise.all([
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
-    q(sb.from('eventos').select('limite_por_pessoa').eq('id', id).maybeSingle()),
+    q(sb.from('eventos').select('limite_por_pessoa, campo:campos(pix_automatico)').eq('id', id).maybeSingle()),
     user ? q(sb.from('lista_espera').select('*').eq('evento_id', id).eq('cliente_id', user.id).in('status', ['aguardando', 'convocado'])) : [],
   ]);
   const limite = extra?.limite_por_pessoa || 4;
+  const online = !!extra?.campo?.pix_automatico && typeof comTaxa === 'function';
   const minha = espera[0];
   const chamado = !!minha && minha.status === 'convocado' && new Date(minha.expira_em) > new Date();
   const naFila = !!minha && !chamado;
@@ -58,8 +59,14 @@ async function evento(id) {
       <div class="operadores-compra"><b>Quem vai jogar</b><div id="lista-op"></div>
         <div class="busca-op"><label>Comprar também para outro operador cadastrado<input id="op-termo" placeholder="nickname ou e-mail" autocomplete="off" autocapitalize="none"></label><button class="btn sec mini" type="button" id="op-add">Adicionar</button></div>
         <div class="acoes" id="op-deps"></div></div>
-      <label class="inline"><input type="radio" name="forma" value="pix" checked> Pix (pague agora, o organizador confirma)</label>
-      <label class="inline"><input type="radio" name="forma" value="dinheiro"> Dinheiro (pague na portaria)</label>
+      ${online ? `<div class="grupo-radio formas-online"><b>Como você vai pagar</b>
+        <label class="inline"><input type="radio" name="metodo" value="pix" checked> Pix</label>
+        <label class="inline"><input type="radio" name="metodo" value="debito"> Cartão de débito</label>
+        <label class="inline"><input type="radio" name="metodo" value="credito"> Cartão de crédito</label>
+        <label class="inline"><input type="radio" name="metodo" value="dinheiro"> Dinheiro (pague na portaria, sem taxa)</label></div>
+        <div id="conta-compra"></div>`
+      : `<label class="inline"><input type="radio" name="forma" value="pix" checked> Pix (pague agora, o organizador confirma)</label>
+      <label class="inline"><input type="radio" name="forma" value="dinheiro"> Dinheiro (pague na portaria)</label>`}
       <p class="total-compra">Total: <b id="total"></b></p>
       <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a>, e confirmo que os participantes conhecem e aceitam o termo; menores de idade só com o responsável legal cadastrado no site</span></label>
       <button class="btn grande" type="submit">Garantir ${'vaga'}</button>
@@ -105,7 +112,12 @@ async function evento(id) {
     const livresDeps = deps.filter((d) => !ops.some((o) => o.id === d.id));
     $('#op-deps').innerHTML = (ops.some((o) => o.eu) ? '' : '<button class="btn sec mini" type="button" data-op-eu>+ Eu também vou jogar</button>')
       + livresDeps.map((d) => `<button class="btn sec mini" type="button" data-op-dep="${d.id}">+ ${esc(d.nome)} (dependente)</button>`).join('');
-    $('#total').textContent = brl(precoAtual() * ops.length);
+    const metodo = $('input[name=metodo]:checked')?.value;
+    if (online && metodo && metodo !== 'dinheiro') {
+      const c = comTaxa(precoAtual() * ops.length, metodo);
+      $('#conta-compra').innerHTML = contaTaxa(precoAtual() * ops.length, metodo, ops.length);
+      $('#total').textContent = brl(c.total);
+    } else { if ($('#conta-compra')) $('#conta-compra').innerHTML = ''; $('#total').textContent = brl(precoAtual() * ops.length); }
     $('button[type=submit]', form).textContent = ops.length > 1 ? `Garantir ${ops.length} vagas` : 'Garantir a vaga';
     $$('[data-op-tirar]').forEach((b) => b.addEventListener('click', () => { ops.splice(+b.dataset.opTirar, 1); desenhar(); }));
     $('[data-op-eu]')?.addEventListener('click', () => { if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true); ops.unshift({ id: user.id, nome: perfil?.nome || 'Você', eu: true }); desenhar(); });
@@ -130,7 +142,7 @@ async function evento(id) {
   $('#op-add').addEventListener('click', adicionar);
   $('#op-termo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
   desenhar();
-  $$('input[name=lote]').forEach((r) => r.addEventListener('change', desenhar));
+  $$('input[name=lote], input[name=metodo]').forEach((r) => r.addEventListener('change', desenhar));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!ops.length) return aviso('Adicione ao menos um operador.', true);
@@ -138,7 +150,10 @@ async function evento(id) {
     const precoSel = Number($('input[name=lote]:checked')?.dataset.preco ?? precoBase);
     rastrear('iniciar_compra', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length });
     try {
-      await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: $('input[name=forma]:checked').value, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
+      const metodo = $('input[name=metodo]:checked')?.value;
+      const forma = online ? (metodo === 'dinheiro' ? 'dinheiro' : 'pix') : $('input[name=forma]:checked').value;
+      if (online && metodo !== 'dinheiro') { try { sessionStorage.setItem('pagar-agora', JSON.stringify({ evento: id, metodo, em: Date.now() })); } catch { /* segue */ } }
+      await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: forma, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
       rastrear('reservar', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length, transacao: id + ':' + Date.now() });
       aviso(ops.length > 1 ? 'Vagas reservadas. Veja o pagamento em Meus ingressos.' : 'Vaga reservada. Veja o pagamento em Meus ingressos.');
       ir('#/ingressos');
@@ -229,9 +244,9 @@ async function ingressos() {
         const whats = c.whatsapp ? `<a class="btn" href="${esc(linkWhats(c.whatsapp, msg))}" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>` : '<span>Envie o comprovante ao organizador do campo.</span>';
         if (compra[0].id !== i.id) pagamento = `<div class="pix"><span>Pagamento feito junto com a reserva ${codigoCompra}, no total de ${brl(total)}.</span></div>`;
         else if (c.pix_automatico) {
-          pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
-             <span>Confirmação automática: assim que o Pix cair, o QR de entrada aparece aqui e chega no seu e-mail. Não precisa mandar comprovante.</span>
-             <button class="btn" type="button" data-pix-auto="${i.id}" data-total="${total}">Gerar Pix de ${brl(total)}</button></div>`;
+          pagamento = `<div class="pix"><b>Pague online: ${compra.length > 1 ? compra.length + ' ingressos' : 'ingresso'} de ${brl(total)} + Taxa Administrativa do Site</b>
+             <span>Escolha a forma de pagamento. Confirmação automática: assim que o pagamento cair, o QR de entrada aparece aqui e chega no seu e-mail.</span>
+             ${opcoesPagamentoOnline(i.id, total, i.evento_id || i.evento?.id || '')}</div>`;
         } else if (c.pix_chave) {
           const copia = pixBrCode({ chave: c.pix_chave, nome: c.pix_favorecido || c.nome, cidade: c.cidade, centavos: total, txid: codigoCompra });
           pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
@@ -265,7 +280,12 @@ async function ingressos() {
   if (typeof meusTimes === 'function') { meusTimes($('#meus-times')).catch(() => {}); escolhaDeTimePendente().catch(() => {}); }
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
   $$('[data-pix-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.pixQr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
-  $$('[data-pix-auto]').forEach((b) => b.addEventListener('click', () => pixAutomatico(b.dataset.pixAuto, Number(b.dataset.total))));
+  ligarPagamentoOnline(app);
+  // Veio da compra com a forma de pagamento escolhida: já abre o pagamento
+  try {
+    const agora = JSON.parse(sessionStorage.getItem('pagar-agora') || 'null'); sessionStorage.removeItem('pagar-agora');
+    if (agora && Date.now() - agora.em < 120000) $(`[data-pagar-online][data-metodo="${agora.metodo}"][data-evento="${agora.evento}"]`)?.click();
+  } catch { /* sem armazenamento */ }
   $$('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(b.dataset.copiar); aviso('Código Pix copiado. Cole no app do seu banco, na opção Pix copia e cola.'); } catch { aviso('Não foi possível copiar. Selecione o código e copie manualmente.', true); }
   }));

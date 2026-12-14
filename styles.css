@@ -1502,3 +1502,17 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .jg-times-caixa > summary h2::after { content: ' ▾'; font-size: .7em; opacity: .6; }
 .jg-times-caixa[open] > summary h2::after { content: ' ▴'; }
 @media (max-width: 700px) { .tm-linha-op { flex-wrap: wrap; } .tm-botoes { width: 100%; justify-content: stretch; } .tm-por { flex: 1; } }
+/* Pagamento online: conta do ingresso + Taxa Administrativa do Site */
+.conta-taxa { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; margin: 8px 0; border-radius: 12px; background: var(--painel-2); border: 1px solid var(--borda); font-size: 13px; }
+.conta-taxa span { color: var(--texto-2); }
+.conta-taxa b { text-align: right; font-weight: 600; }
+.conta-taxa .conta-total { padding-top: 6px; border-top: 1px solid var(--borda); color: var(--texto); font-size: 15px; }
+.conta-taxa b.conta-total { color: var(--caqui-claro); }
+.pag-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.pag-opcao { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto); font: inherit; cursor: pointer; }
+.pag-opcao b { font-size: 12px; text-align: center; }
+.pag-opcao span { font: 600 15px var(--corpo); color: var(--caqui-claro); }
+.pag-opcao small { font-size: 11px; color: var(--texto-2); }
+.pag-opcao:hover { border-color: var(--caqui); }
+.formas-online label { margin: 2px 0; }
+@media (max-width: 420px) { .pag-opcoes { grid-template-columns: 1fr; } .pag-opcao { flex-direction: row; justify-content: space-between; padding: 10px 12px; } }
