@@ -1334,3 +1334,15 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .em-jogo p { margin: 2px 0 0; font-size: 12px; }
 .em-jogo .btn { grid-column: 1 / -1; }
 @media (min-width: 1100px) { .jg-grade .jg-tempo { font-size: clamp(56px, 5.4vw, 96px); } }
+@media (max-width: 700px) {
+  .tv-topo { flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; }
+  .tv-topo img { width: 32px; }
+  .tv-topo > div:nth-of-type(1) { flex: 1; min-width: 0; }
+  .tv-topo h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-topo .rotulo { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-ao-vivo { margin-left: 0; padding: 4px 10px; font-size: 11px; }
+  .tv-botoes { margin-left: auto; }
+  .tv-tempo { font-size: 56px; }
+  .tv-pts { font-size: 40px; }
+  .tv-rodape { flex-direction: column; gap: 2px; padding: 6px 14px; }
+}
