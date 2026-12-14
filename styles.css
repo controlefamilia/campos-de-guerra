@@ -1346,3 +1346,9 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
   .tv-pts { font-size: 40px; }
   .tv-rodape { flex-direction: column; gap: 2px; padding: 6px 14px; }
 }
+@media (max-width: 700px) {
+  .tv-topo > div:nth-of-type(1) { flex: 1 1 calc(100% - 50px); }
+  .tv-ao-vivo { order: 3; } .tv-botoes { order: 4; }
+  .tv-feed { overflow: visible; flex: none; }
+  .tv-ev { grid-template-columns: 26px 52px 1fr auto; font-size: 13px; }
+}
