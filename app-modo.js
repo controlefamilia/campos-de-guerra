@@ -144,6 +144,7 @@ async function inicioApp() {
   </div>`;
   if (typeof cartaoPush === 'function') cartaoPush($('#app-push'));
   if (typeof cartaoEmJogo === 'function') cartaoEmJogo($('#em-jogo')).catch(() => {});
+  if (typeof escolhaDeTimePendente === 'function') escolhaDeTimePendente().catch(() => {});
 }
 
 // Área de download: APP para iOS (guia para pôr na tela de início) e APP para Android (arquivo direto)

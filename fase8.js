@@ -21,7 +21,9 @@ async function jogoAoVivo(id) {
   });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
   if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste jogo.');
-  const regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  let regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  const timesDoEvento = await q(sb.from('jogo_times').select('nome').eq('evento_id', id).order('ordem')).catch(() => []);
+  if (timesDoEvento.length) regra = { ...regra, faccoes: timesDoEvento.map((t) => t.nome) };
   let partidas = [], atual = null, registros = [], destaques = [], presentes = [];
   const TIPO_DESTAQUE = { jogo: 'Destaque do jogo', objetivo: 'Destaque em objetivos', fair_play: 'Destaque de fair play' };
 

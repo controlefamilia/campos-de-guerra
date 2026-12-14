@@ -6,7 +6,8 @@
 
 const CORES_TIME = { alfa: '#E5484D', bravo: '#3E8ED0', charlie: '#46A758', delta: '#F5C542', echo: '#A970FF', foxtrot: '#F76B15' };
 const PALETA_TIMES = ['#E5484D', '#3E8ED0', '#46A758', '#F5C542', '#A970FF', '#F76B15'];
-const corDoTime = (nome, lista = []) => CORES_TIME[String(nome || '').toLowerCase()] || PALETA_TIMES[Math.max(0, lista.indexOf(nome)) % PALETA_TIMES.length] || '#9AA39A';
+let CORES_DO_JOGO = {};
+const corDoTime = (nome, lista = []) => CORES_DO_JOGO[nome] || CORES_TIME[String(nome || '').toLowerCase()] || PALETA_TIMES[Math.max(0, lista.indexOf(nome)) % PALETA_TIMES.length] || '#9AA39A';
 
 // Biblioteca de mapas (carrega só quando precisa)
 let leafletPronto = null;
@@ -80,6 +81,7 @@ async function transmissaoPagina(id) {
     el.classList.toggle('estourado', resta < 0 && p.status === 'em_andamento');
   };
   const desenhar = () => {
+    CORES_DO_JOGO = Object.fromEntries((base.times || []).map((t) => [t.nome, t.cor]));
     const p = partidaAtual(), times = p?.faccoes || [];
     const regs = base.registros.filter((r) => !p || r.partida_id === p.id);
     const pontos = (f) => regs.filter((r) => (r.tipo === 'ponto' || r.tipo === 'ocorrencia') && r.faccao === f).reduce((t, r) => t + (r.pontos || 0), 0);
@@ -119,6 +121,7 @@ async function mapaAoVivoNoJogo(id) {
     <div class="jg-mapa-vivo" id="jg-mapa-vivo"></div><p class="vazio" id="jg-mapa-txt"></p>`;
   const m = await mapaOperadores($('#jg-mapa-vivo'), { lat: d.evento?.lat, lng: d.evento?.lng }).catch(() => null);
   const pinta = () => {
+    CORES_DO_JOGO = Object.fromEntries((d.times || []).map((t) => [t.nome, t.cor]));
     const times = partidaDaVez(d.partidas)?.faccoes || [];
     m?.atualizar(d.operadores, times);
     const n = d.operadores.filter((o) => o.lat != null).length;

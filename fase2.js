@@ -202,7 +202,7 @@ async function ingressos() {
     : `<div class="caixa"><span class="chip alerta">Lista de espera</span><h3>${esc(w.evento.titulo)}</h3>
         <p class="vazio">${dataBR(w.evento.data_inicio)} · ${w.quantidade} ${w.quantidade > 1 ? 'vagas' : 'vaga'}. O aviso aparece aqui quando a vaga abrir.</p>
         <a class="btn sec mini" href="/evento/${w.evento_id}">Ver jogo</a></div>`)).join('');
-  app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}<div id="em-jogo"></div>${avisos}
+  app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}<div id="em-jogo"></div><div id="meus-times"></div>${avisos}
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;
       const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < agora;
@@ -262,6 +262,7 @@ async function ingressos() {
         </div></div>`;
     }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver jogos</a>')}`;
   if (typeof cartaoEmJogo === 'function') cartaoEmJogo($('#em-jogo')).catch(() => {});
+  if (typeof meusTimes === 'function') { meusTimes($('#meus-times')).catch(() => {}); escolhaDeTimePendente().catch(() => {}); }
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
   $$('[data-pix-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.pixQr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
   $$('[data-pix-auto]').forEach((b) => b.addEventListener('click', () => pixAutomatico(b.dataset.pixAuto, Number(b.dataset.total))));
@@ -490,6 +491,8 @@ async function leitor(id) {
   let ocupado = false, ultimo = '', ultimoEm = 0, termoAtual = null;
   // Times do jogo (da última partida criada; sem partida, os times padrão da modalidade)
   const faccoesJogo = await comCache('portaria-times:' + id, async () => {
+    const ts = await q(sb.from('jogo_times').select('nome').eq('evento_id', id).order('ordem')).catch(() => []);
+    if (ts.length) return ts.map((t) => t.nome);
     const ps = await q(sb.from('partidas').select('faccoes').eq('evento_id', id).order('ordem', { ascending: false }).limit(1)).catch(() => []);
     if (ps[0]?.faccoes?.length) return ps[0].faccoes;
     const ev = await q(sb.from('eventos').select('modalidade').eq('id', id).maybeSingle()).catch(() => null);

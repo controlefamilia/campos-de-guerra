@@ -673,6 +673,7 @@ async function painelEvento(id) {
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   if (perms.includes('transmissao.exibir') || perms.includes('jogo.conduzir')) html += `<a class="btn sec" href="#/painel/evento/${id}/transmissao">Transmissão ao vivo (telão)</a>`;
   html += '<div id="mapa-painel"></div>';
+  if (perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) html += '<div class="caixa"><h2>Times do jogo</h2><div id="times-jogo"><p class="carregando">Carregando…</p></div></div>';
   html += '<div class="caixa" data-perm="cronagem.registrar"><h2>Cronagem</h2><div id="cronagem-jogo"><p class="carregando">Carregando…</p></div></div>';
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
@@ -749,6 +750,7 @@ async function painelEvento(id) {
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   blocoMapaMissao('#mapa-painel', id).catch(() => {});
   if (perms.includes('cronagem.registrar') && typeof cronagemDoJogo === 'function') cronagemDoJogo(e).catch(falha);
+  if ((perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) && typeof timesDoJogoPainel === 'function') timesDoJogoPainel(e).catch(falha);
   if (!gerencia) return;
   ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at'))));
   $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
