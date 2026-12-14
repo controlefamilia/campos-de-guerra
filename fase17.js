@@ -100,7 +100,7 @@ function ligarPagamentoOnline(raiz = document) {
   $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo)));
 }
 
-let pixAutoTimer = null;
+let pixAutoTimer = null, CPF_PAGANTE = ''; // CPF só na memória desta aba (não fica gravado no aparelho)
 const pixAutomatico = (ingressoId, centavos) => pagarOnline(ingressoId, centavos, 'pix');
 async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
   clearTimeout(pixAutoTimer);
@@ -121,7 +121,7 @@ async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
     if (metodo !== 'pix') {
       if (!r.pagina) { corpo.innerHTML = '<p>O pagamento com cartão não pôde ser aberto agora. Tente de novo em instantes.</p>'; return; }
       corpo.innerHTML = `${teste}<p class="ck-passo">Toque no botão para pagar com <b>${t.nome.toLowerCase()}</b> na página segura do Asaas.${metodo === 'debito' ? ' Lá, escolha <b>Cartão de débito</b>.' : ''} O valor vai direto para a conta do campo.</p>
-        <a class="btn" href="${esc(r.pagina)}" target="_blank" rel="noopener">Pagar ${brl(r.valor_centavos)} com ${t.nome.toLowerCase()}</a>
+        <a class="btn" href="${esc(r.pagina)}" target="_blank" rel="noopener">Pagar ${brl(r.valor_centavos)} no cartão</a>
         <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Depois de pagar, volte aqui: esta tela confirma sozinha.</p>`;
       esperar(); return;
     }
@@ -144,11 +144,11 @@ async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
     $('#pa-cpf', m).addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const bt = $('#pa-cpf [type=submit]', m); bt.disabled = true; bt.textContent = 'Gerando…';
-      try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo, cpf: $('#pa-doc', m).value })); }
+      try { const cpf = $('#pa-doc', m).value; const r = await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo, cpf }); CPF_PAGANTE = cpf; mostrar(r); }
       catch (e) { if (/CPF/i.test(e.message)) pedirCpf(e.message); else corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
     });
   };
-  try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo })); }
+  try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo, cpf: CPF_PAGANTE || undefined })); }
   catch (e) { if (/CPF/i.test(e.message)) pedirCpf(); else corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 
