@@ -100,7 +100,7 @@ function renderNavAntigo() {
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
       html += link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
-        + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
+        + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
     html = `<span class="chip">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;

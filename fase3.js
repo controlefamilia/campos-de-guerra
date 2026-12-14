@@ -7,7 +7,7 @@ const avatarHtml = (o, classe = '') => (o?.avatar_path
   ? `<img class="avatar ${classe}" src="${esc(urlMidia(o.avatar_path))}" alt="" loading="lazy">`
   : `<span class="avatar ${classe}" aria-hidden="true">${esc(((o?.nickname || '?')[0] || '?').toUpperCase())}</span>`);
 const cartaoOperador = (o) => `<a class="cartao operador" href="/operador/${encodeURIComponent(o.nickname)}">${avatarHtml(o)}
-  <div><h3>${esc(o.nickname)}</h3><div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}</div></div></a>`;
+  <div><h3>${esc(o.nickname)}${o.codigo ? `<small class="cod">#${o.codigo}</small>` : ''}</h3><div class="meta">${o.classe ? `<span>${esc(o.classe)}</span>` : ''}${o.cidade || o.uf ? `<span>${esc(localTxt(o.cidade, o.uf))}</span>` : ''}</div></div></a>`;
 const linhasEstat = (s) => [['Jogos com presença confirmada', s ? s.jogos : null], ['Partidas com súmula publicada', s ? s.partidas : null],
   ['Vitórias – derrotas – empates', s && s.partidas_com_resultado ? `${s.vitorias} – ${s.derrotas} – ${s.empates}` : null],
   ['Objetivos', s ? s.objetivos : null], ['Campos diferentes', s ? s.campos : null],
@@ -137,7 +137,7 @@ async function operadores() {
   const classes = await q(sb.from('classes_jogo').select('*').eq('ativo', true).order('ordem'));
   app.innerHTML = `${capaPagina('operadores', 'Comunidade', 'Operadores', 'Só aparecem aqui os jogadores que escolheram ter perfil público.')}
     <form id="bo" class="caixa"><div class="campos-form">
-      <label>Nickname<input id="bo-termo" autocomplete="off" maxlength="20"></label>
+      <label>Nome, nickname ou #número<input id="bo-termo" type="search" autocomplete="off" maxlength="40" placeholder="Ex.: Leone ou #12543"></label>
       <label>Estado<select id="bo-uf"><option value="">Todos</option>${opcoes(UFS)}</select></label>
       <label>Classe<select id="bo-classe"><option value="">Todas</option>${classes.map((c) => `<option value="${c.chave}">${esc(c.nome)}</option>`).join('')}</select></label></div>
       <button class="btn" type="submit">Buscar</button></form>

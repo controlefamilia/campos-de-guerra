@@ -468,7 +468,7 @@ async function leitor(id) {
     <div id="resultado" class="resultado" aria-live="assertive"><p class="vazio">Aguardando leitura…</p></div>
     <form id="manual" class="campos-form"><label>Sem câmera? Digite o código que aparece embaixo do QR<input id="codigo-manual" placeholder="Ex.: 3F2A9C1E" autocomplete="off" autocapitalize="characters" maxlength="36"></label><button class="btn sec" type="submit">Validar código</button></form>
     <div class="caixa"><h2>Buscar por nome ou telefone</h2>
-      <form id="pt-busca" class="campos-form"><label>Nome do participante, de quem comprou ou telefone<input id="pt-termo" autocomplete="off"></label><button class="btn sec" type="submit">Buscar</button></form>
+      <form id="pt-busca" class="campos-form"><label>Nome, usuário, email, #número ou telefone<input id="pt-termo" type="search" autocomplete="off" placeholder="Ex.: Lucas ou #12543"></label><button class="btn sec" type="submit">Buscar</button></form>
       <div id="pt-lista"><p class="vazio">Digite ao menos 2 letras, ou busque em branco para ver todos.</p></div></div>
     ${receber ? `<div class="caixa"><h2>Venda na hora</h2><p class="sub">Para quem chegou sem cadastro. O ingresso já sai pago e com a entrada registrada.</p>
       <form id="pt-avulso"><div class="campos-form">
@@ -605,7 +605,10 @@ async function leitor(id) {
   async function buscar() {
     if (termoAtual === null) return;
     const termo = termoAtual.toLowerCase(), dig = termoAtual.replace(/\D/g, '');
-    const lista = listaLocal().filter((t) => !termo || (t.participante || '').toLowerCase().includes(termo) || (t.comprador || '').toLowerCase().includes(termo) || (dig.length > 2 && String(t.telefone || '').replace(/\D/g, '').includes(dig)));
+    const semHash = termo.replace(/^[#@]/, '');
+    const lista = listaLocal().filter((t) => !termo || (t.participante || '').toLowerCase().includes(semHash) || (t.comprador || '').toLowerCase().includes(semHash)
+      || (t.usuario || '').toLowerCase().includes(semHash) || (t.email || '').toLowerCase() === semHash || (t.cod && String(t.cod) === dig)
+      || (dig.length > 2 && String(t.telefone || '').replace(/\D/g, '').includes(dig)));
     if (!vivo()) return;
     $('#pt-lista').innerHTML = lista.length ? lista.map((t) => {
       let acoes = '';
@@ -613,7 +616,7 @@ async function leitor(id) {
       else if (t.status === 'pago') acoes = `<button class="btn mini" type="button" data-pt-entrar="${t.codigo}">Registrar entrada</button>`;
       else if (t.status === 'aguardando_pagamento') acoes = receber ? `<button class="btn mini" type="button" data-pt-receber="${t.id}" data-codigo="${t.codigo}">Recebi ${brl(t.valor_centavos)} e liberar</button>` : '<span class="vazio">Pagamento pendente: chame o Comando</span>';
       else if (t.status === 'utilizado') acoes = `<button class="btn sec mini" type="button" data-pt-saida="${t.id}" data-saiu="${t.checkout_em ? '0' : '1'}">${t.checkout_em ? 'Registrar retorno' : 'Registrar saída'}</button>`;
-      return `<div class="item-linha"><div><b>${esc(t.participante || '')}</b> ${t.expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(t.status)}${t.checkout_em ? ' <span class="chip cinza">Saiu</span>' : ''}${t.pendente ? ' <span class="chip pendente-envio">Não enviado</span>' : ''}
+      return `<div class="item-linha pt-pessoa">${typeof fotoPessoa === 'function' ? fotoPessoa({ avatar_path: t.avatar, nome: t.participante }) : ''}<div><b>${esc(t.participante || '')}${t.cod ? `<small class="cod">#${t.cod}</small>` : ''}</b> ${t.expirada ? '<span class="chip vermelho">Reserva expirada</span>' : chipStatus(t.status)}${t.checkout_em ? ' <span class="chip cinza">Saiu</span>' : ''}${t.pendente ? ' <span class="chip pendente-envio">Não enviado</span>' : ''}
         <p class="vazio">${t.comprador && t.comprador !== t.participante ? 'Comprado por ' + esc(t.comprador) + ' · ' : ''}${esc(t.telefone || 'sem telefone')} · ${pagto(t.forma)} ${brl(t.valor_centavos)}${t.checkin_em ? ' · entrou ' + dataBR(t.checkin_em) : ''}</p></div>
         <div class="acoes">${acoes}<button class="btn sec mini" type="button" data-pt-emprestar="${t.id}" data-nome="${esc(t.participante || '')}">Emprestar equipamento</button></div></div>`;
     }).join('') : '<p class="vazio">Ninguém encontrado com esse nome ou telefone.</p>';

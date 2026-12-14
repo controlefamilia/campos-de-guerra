@@ -102,7 +102,7 @@ function renderApp() {
   if (lat && !lat.querySelector('.app-perfil')) {
     const nome = (perfil?.nome || user.email || '').trim();
     lat.querySelector('.lt-quem')?.remove();
-    lat.insertAdjacentHTML('afterbegin', `<div class="app-perfil"><i>${esc((nome[0] || '?').toUpperCase())}</i><span><b>${esc(nome.split(' ')[0] || 'Operador')}</b><small>${esc(user.email || '')}</small></span></div>`);
+    lat.insertAdjacentHTML('afterbegin', `<div class="app-perfil"><i>${esc((nome[0] || '?').toUpperCase())}</i><span><b>${esc(nome.split(' ')[0] || 'Operador')}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}</b><small>${esc(user.email || '')}</small></span></div>`);
     lat.insertAdjacentHTML('beforeend', `<a class="lt-item" href="${elo('site', '#/app')}">${ic('baixar')}<span>Compartilhar o app</span></a>
       <a class="lt-item" href="${RAIZ}?app=0#/" target="_blank" rel="noopener">${ic('painel')}<span>Site completo e configurações</span></a>
       <button type="button" class="lt-item app-sair">${ic('sair')}<span>Sair da conta</span></button>`);

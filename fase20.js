@@ -220,3 +220,44 @@ async function meusAlugueis() {
         <span class="chip ${x.devolvido_em ? 'cinza' : 'ok'}">${x.devolvido_em ? 'Devolvido' : 'Com você'}</span></div></article>`).join('')}</div>`
       : '<p class="vazio">Nenhum equipamento alugado no seu nome.</p>'}`;
 }
+
+/* Campos de "email da pessoa" (equipe, colaboradores, Comando, sanções, financeiro) viram busca com foto:
+   digita nome, usuário, email ou #número, toca na pessoa e o campo recebe o email dela. */
+const CAMPOS_EMAIL_PESSOA = '#ag-email, #ac-email, #eq-email, #p-email, #sc-email, form[data-vincular] input[name=email]';
+function buscaPessoaNoCampo(inp) {
+  if (inp.dataset.buscaPessoa) return;
+  inp.dataset.buscaPessoa = '1';
+  inp.type = 'search'; inp.autocomplete = 'off'; inp.placeholder = 'Nome, usuário, email ou #número';
+  const lab = inp.closest('label');
+  if (lab) { const tx = [...lab.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (tx) {
+    let t = tx.textContent.replace(/\s*\(já cadastrad[ao] no site\)/i, '').trim();
+    t = /^ou o e-?mail d[aeo] /i.test(t) ? t.replace(/^ou o e-?mail d[aeo] /i, 'Ou busque o ') : t.replace(/^e-?mail (d[aeo]|de uma) /i, '');
+    tx.textContent = t.charAt(0).toUpperCase() + t.slice(1) + ' (nome, usuário, email ou #número)';
+  } }
+  const lista = document.createElement('div'); lista.className = 'pessoa-lista flutuante'; lista.hidden = true;
+  const escolhida = document.createElement('div'); escolhida.className = 'pessoa-escolhida'; escolhida.hidden = true;
+  (lab || inp).after(lista); lista.after(escolhida);
+  let timer = null, seq = 0;
+  const limpar = () => { escolhida.hidden = true; escolhida.innerHTML = ''; delete inp.dataset.pessoaId; };
+  const buscar = async () => {
+    const t = inp.value.trim(), meu = ++seq;
+    if (t.length < 2 || (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t) && inp.dataset.pessoaId)) { lista.hidden = true; return; }
+    lista.hidden = false; lista.innerHTML = '<p class="vazio">Buscando…</p>';
+    try {
+      const r = await q(sb.rpc('buscar_pessoas', { p_termo: t, p_limite: 8 }));
+      if (meu !== seq) return;
+      lista.innerHTML = r.length ? r.map((p, i) => `<button type="button" class="pessoa-item" data-i="${i}">${linhaPessoa(p)}</button>`).join('') : '<p class="vazio">Ninguém encontrado. A pessoa precisa ter cadastro no site.</p>';
+      $$('[data-i]', lista).forEach((b) => b.addEventListener('click', () => {
+        const p = r[+b.dataset.i];
+        if (!p.email) return aviso('Não foi possível usar esta pessoa aqui.', true);
+        inp.value = p.email; inp.dataset.pessoaId = p.id; lista.hidden = true;
+        escolhida.hidden = false; escolhida.innerHTML = `<div class="pessoa-item fixo">${linhaPessoa(p)}</div>`;
+      }));
+    } catch (err) { lista.innerHTML = `<p class="vazio">${esc(err.message)}</p>`; }
+  };
+  inp.addEventListener('input', () => { limpar(); clearTimeout(timer); timer = setTimeout(buscar, 250); });
+  inp.addEventListener('blur', () => setTimeout(() => { lista.hidden = true; }, 200));
+  inp.addEventListener('focus', () => { if (inp.value.trim().length >= 2 && !inp.dataset.pessoaId) buscar(); });
+}
+new MutationObserver(() => { document.querySelectorAll(CAMPOS_EMAIL_PESSOA).forEach(buscaPessoaNoCampo); })
+  .observe(document.getElementById('app') || document.body, { childList: true, subtree: true });

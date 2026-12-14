@@ -1470,3 +1470,9 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .tm-meu i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cor); }
 .tm-meu .btn { margin-left: auto; }
 @media (max-width: 700px) { .tm-modos { flex-direction: column; } .tm-grade { grid-template-columns: 1fr; } }
+.pessoa-lista.flutuante { margin-top: -4px; }
+.pt-pessoa { display: flex; gap: 10px; align-items: flex-start; }
+.pt-pessoa > div { flex: 1; min-width: 0; }
+.nuvem-nome .cod, .eu .cod { font-size: .72em; opacity: .75; }
+.app-perfil .cod { font-size: .75em; }
+.cartao.operador h3 .cod { font-family: var(--corpo); font-size: 12px; }
