@@ -458,7 +458,14 @@ function cadastro() {
       email: $('#email').value.trim(), password: $('#senha').value,
       options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim(), aceite_termos: 'true', data_nascimento: nasc } },
     });
-    if (error) return aviso(/already registered/i.test(error.message) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.' : error.message, true);
+    if (error) {
+      const m = error.message || '';
+      return aviso(/already registered|already been registered/i.test(m) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.'
+        : /invalid/i.test(m) && /email/i.test(m) ? 'Este e-mail não é válido. Confira se digitou certo.'
+        : /password/i.test(m) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.'
+        : /rate limit|too many|seconds/i.test(m) ? 'Muitas tentativas seguidas. Espere um minuto e tente de novo.'
+        : /fetch|network/i.test(m) ? 'Sem conexão. Confira a internet e tente de novo.' : m, true);
+    }
     rastrear('cadastro', {});
     if (!data.session) { app.innerHTML = '<div class="caixa estreita"><h1>Confirme seu e-mail</h1><p>Enviamos um link de confirmação para o seu e-mail. Abra o link e depois entre com sua senha.</p><a class="btn" href="#/entrar">Ir para o login</a></div>'; return; }
     await carregarSessao();
