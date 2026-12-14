@@ -106,7 +106,7 @@ async function escolhaDeTimePendente(forcarIngresso) {
     <div class="tm-escolha">${times.map((t) => {
       const cheio = t.vagas && t.ocupadas >= t.vagas, meu = i.jogo_faccao === t.nome;
       return `<button type="button" class="tm-opcao${meu ? ' meu' : ''}" style="--cor:${esc(t.cor)}" data-escolher="${t.id}" ${cheio && !meu ? 'disabled' : ''}>
-        <i></i><b>${esc(t.nome)}</b><span>${meu ? 'Seu time' : cheio ? 'Completo' : t.vagas ? `${t.vagas - t.ocupadas} de ${t.vagas} vagas` : `${t.ocupadas} no time`}</span></button>`;
+        <i></i><b>${esc(t.nome)}</b><span>${meu ? 'Seu time' : cheio ? 'Completo' : t.vagas ? `${t.vagas - t.ocupadas} ${t.vagas - t.ocupadas === 1 ? 'vaga livre' : 'vagas livres'} · ${t.ocupadas}/${t.vagas}` : `${t.ocupadas} no time`}</span></button>`;
     }).join('')}</div>
     <div class="acoes"><button type="button" class="btn sec" data-depois>Escolher depois</button></div>`);
   $('[data-depois]', m).addEventListener('click', () => {
