@@ -136,26 +136,27 @@ async function mapaAoVivoNoJogo(id) {
 }
 
 /* ---------------- Localização do operador durante o jogo ---------------- */
-let GPS = { watch: null, ingresso: null, ultimo: 0, trava: null };
+let GPS = { watch: null, ingresso: null, ultimo: 0, trava: null, estado: '', msg: '' };
 async function pararLocalizacao(avisar) {
   if (GPS.watch != null) navigator.geolocation.clearWatch(GPS.watch);
   try { await GPS.trava?.release(); } catch { /* sem trava de tela */ }
-  const ing = GPS.ingresso; GPS = { watch: null, ingresso: null, ultimo: 0, trava: null };
+  const ing = GPS.ingresso; GPS = { watch: null, ingresso: null, ultimo: 0, trava: null, estado: '', msg: '' };
   if (ing) { try { await q(sb.rpc('parar_posicao', { p_ingresso: ing })); } catch { /* sai mesmo assim */ } }
   if (avisar) aviso('Localização desligada.');
 }
 async function ligarLocalizacao(ingressoId, aoMudar) {
   if (!('geolocation' in navigator)) return aviso('Este aparelho não informa a localização.', true);
   await pararLocalizacao();
-  GPS.ingresso = ingressoId;
+  GPS.ingresso = ingressoId; GPS.estado = 'ligando'; GPS.msg = '';
+  const avisar = (estado, msg) => { GPS.estado = estado; GPS.msg = msg || ''; aoMudar?.(estado, msg); };
   try { GPS.trava = await navigator.wakeLock?.request('screen'); } catch { /* segue sem manter a tela acesa */ }
   GPS.watch = navigator.geolocation.watchPosition(async (pos) => {
     if (Date.now() - GPS.ultimo < 5000) return; // no máximo uma posição a cada 5 segundos
     GPS.ultimo = Date.now();
-    try { await q(sb.rpc('enviar_posicao', { p_ingresso: ingressoId, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_precisao: pos.coords.accuracy })); aoMudar?.('ok'); }
-    catch (err) { aoMudar?.('erro', err.message); }
-  }, (err) => { aoMudar?.('erro', err.code === 1 ? 'Localização bloqueada. Libere nas configurações do celular para este app.' : 'Sem sinal de GPS agora.'); }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 });
-  aoMudar?.('ligando');
+    try { await q(sb.rpc('enviar_posicao', { p_ingresso: ingressoId, p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_precisao: pos.coords.accuracy })); avisar('ok'); }
+    catch (err) { GPS.ultimo = 0; avisar('erro', err.message); }
+  }, (err) => { avisar('erro', err.code === 1 ? 'Localização bloqueada. Libere a localização para este site ou app nas configurações do celular e toque em Ligar de novo.' : 'Sem sinal de GPS agora. Vá para um lugar aberto; o envio continua sozinho.'); }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 });
+  avisar('ligando');
 }
 // Quadro "Você está em jogo" (Meus ingressos e início do app)
 async function cartaoEmJogo(el) {
@@ -168,11 +169,12 @@ async function cartaoEmJogo(el) {
   const ligado = GPS.ingresso === i.id;
   el.innerHTML = `<div class="caixa em-jogo"><div class="em-jogo-num" style="--cor:${corDoTime(i.jogo_faccao)}">${i.jogo_numero ? '#' + i.jogo_numero : '•'}</div>
     <div><p class="rotulo">// Você está em jogo</p><b>${esc(i.evento.titulo)}</b><span class="vazio">${i.jogo_faccao ? 'Time ' + esc(i.jogo_faccao) + ' · ' : ''}${esc(i.evento.campo?.nome || '')}</span>
-    <p class="vazio" id="gps-txt">${ligado ? 'Localização ligada: a arbitragem e o telão veem você no mapa.' : 'Ligue a localização para aparecer no mapa ao vivo do jogo. Só a arbitragem e o telão veem.'}</p></div>
+    <p class="vazio${ligado && GPS.estado === 'erro' ? ' gps-erro' : ''}" id="gps-txt">${!ligado ? 'Ligue a localização para aparecer no mapa ao vivo do jogo. Só a arbitragem e o telão veem.'
+      : GPS.estado === 'ok' ? 'Localização ligada: a arbitragem e o telão veem você no mapa. Deixe o app aberto durante o jogo.' : GPS.estado === 'erro' ? esc(GPS.msg) : 'Procurando o GPS…'}</p></div>
     <button type="button" class="btn${ligado ? ' sec' : ''}" id="gps-bt">${ligado ? 'Desligar localização' : 'Ligar localização'}</button></div>`;
-  const txt = (estado, msg) => { const t = $('#gps-txt'); if (!t) return; t.textContent = estado === 'ok' ? 'Localização ligada: a arbitragem e o telão veem você no mapa. Deixe o app aberto durante o jogo.' : estado === 'ligando' ? 'Procurando o GPS…' : msg || ''; };
+  const txt = (estado, msg) => { const t = $('#gps-txt'); if (!t) return; t.classList.toggle('gps-erro', estado === 'erro'); t.textContent = estado === 'ok' ? 'Localização ligada: a arbitragem e o telão veem você no mapa. Deixe o app aberto durante o jogo.' : estado === 'ligando' ? 'Procurando o GPS…' : msg || ''; };
   $('#gps-bt').addEventListener('click', async () => {
     if (GPS.ingresso === i.id) { await pararLocalizacao(true); cartaoEmJogo(el); return; }
-    await ligarLocalizacao(i.id, txt); cartaoEmJogo(el); txt('ligando');
+    await ligarLocalizacao(i.id, txt); await cartaoEmJogo(el);
   });
 }
