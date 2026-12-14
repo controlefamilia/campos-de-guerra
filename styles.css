@@ -1418,3 +1418,16 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
   .loja-grade { grid-template-columns: 1fr 1fr; gap: 8px; }
   .loja-item { padding: 10px; }
 }
+.lj-flutua { display: none; }
+@media (max-width: 999px) {
+  .lj-flutua:not([hidden]) { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 14px; border: 1px solid var(--caqui); background: #1C1F19; color: var(--texto); font: 500 13px var(--corpo); box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
+  html.modo-app .lj-flutua:not([hidden]) { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .lj-flutua svg { width: 18px; height: 18px; }
+  .lj-flutua b { margin-left: auto; color: var(--caqui-claro); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+}
+@media (max-width: 700px) {
+  .loja-topo { flex-direction: column; gap: 2px; }
+  .loja-topo h3 { font-size: 14px; }
+  .loja-estoque span:last-child { width: 100%; }
+}

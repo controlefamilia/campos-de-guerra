@@ -99,7 +99,7 @@ async function lojaAluguel(campoId) {
         }).join('')}</div>` : '<p class="vazio">Nenhum equipamento ainda. Adicione máscaras, réplicas, coletes, rádios…</p>'}
       </section>
       <aside class="loja-carrinho caixa" id="lj-carrinho"></aside>
-    </div>
+    </div><button type="button" class="lj-flutua" id="lj-flutua" hidden></button>
     <div class="caixa"><div class="linha"><h2>Aluguéis</h2><div class="jg-tipos lj-filtros" role="tablist">
       <button type="button" data-filtro="abertos" class="ativa">Com o operador</button><button type="button" data-filtro="receber">A receber</button><button type="button" data-filtro="todos">Todos</button></div></div>
       <div id="lj-lista"></div></div>`;
@@ -122,6 +122,9 @@ async function lojaAluguel(campoId) {
       <label>Observação (opcional)<input id="lj-obs" maxlength="300" value="${esc(obsAntes)}" placeholder="Ex.: devolver no fim do dia"></label>
       <button type="button" class="btn" id="lj-alugar" ${linhas.length ? '' : 'disabled'}>${PAGO_LJ ? 'Alugar e receber' : 'Alugar para receber depois'}</button>`;
     $('#lj-jogo').value = jogoAntes;
+    const fl = $('#lj-flutua'), n = linhas.reduce((s_, x) => s_ + x.n, 0);
+    fl.hidden = !n; fl.innerHTML = `${ic('comercial')}<span>${n} ${n === 1 ? 'item' : 'itens'} · ${brl(sub)}</span><b>Fechar aluguel</b>`;
+    fl.onclick = () => box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const cp = campoPessoa($('#lj-operador'), { rotulo: 'Operador responsável', aoEscolher: (p) => { OPERADOR_LJ = p; } });
     if (OPERADOR_LJ) cp.escolher(OPERADOR_LJ);
     const total = () => Math.max(sub - Math.round(parseFloat(($('#lj-desc-v').value || '0').replace(',', '.')) * 100 || 0), 0);
@@ -208,7 +211,7 @@ async function meusAlugueis() {
   const locs = await q(sb.from('locacoes').select('*, campo:campos(nome), evento:eventos(titulo), itens:emprestimos(quantidade, devolvido_em, equipamento:equipamentos(nome))')
     .eq('cliente_id', user.id).order('created_at', { ascending: false }).limit(100));
   const abertos = locs.filter((l) => !l.devolvido_em), deve = locs.filter((l) => !l.pago && l.total_centavos > 0);
-  app.innerHTML = `${capaPagina('ingresso', 'Sua responsabilidade', 'Meus aluguéis', 'Equipamentos alugados no seu nome nos campos.')}
+  app.innerHTML = `${capaPagina('ingressos', 'Sua responsabilidade', 'Meus aluguéis', 'Equipamentos alugados no seu nome nos campos.')}
     <div class="stats"><div class="stat"><b>${abertos.length}</b><span>com você agora</span></div><div class="stat"><b>${brl(deve.reduce((s, l) => s + l.total_centavos, 0))}</b><span>a pagar</span></div></div>
     ${locs.length ? `<div class="lj-alugueis">${locs.map((x) => `<article class="lj-aluguel caixa">
       <div class="lj-al-info"><b>${esc(x.campo?.nome || '')}</b><span>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'} · ${dataBR(x.created_at)}</span>
