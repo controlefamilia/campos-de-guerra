@@ -536,7 +536,7 @@ async function leitor(id) {
     const ev = base.evento || {};
     const t = listaLocal().find((x) => x.codigo === codigo);
     if (!t) return { resultado: 'fora_da_lista' };
-    const r = { ingresso_id: t.id, cliente: t.participante, comprador: t.comprador, menor: t.menor, responsavel: t.responsavel, parentesco: t.parentesco, forma_pagamento: t.forma, valor_centavos: t.valor_centavos, checkin_em: t.checkin_em, checkout_em: t.checkout_em, offline: true };
+    const r = { ingresso_id: t.id, jogo_faccao: t.jogo_faccao, jogo_numero: t.jogo_numero, cod: t.cod, avatar: t.avatar, cliente: t.participante, comprador: t.comprador, menor: t.menor, responsavel: t.responsavel, parentesco: t.parentesco, forma_pagamento: t.forma, valor_centavos: t.valor_centavos, checkin_em: t.checkin_em, checkout_em: t.checkout_em, offline: true };
     if (ev.status === 'cancelado') return { ...r, resultado: 'evento_cancelado' };
     if (ev.data_inicio && Date.now() < new Date(ev.data_inicio).getTime() - 12 * 3600e3) return { ...r, resultado: 'fora_do_dia', data_inicio: ev.data_inicio };
     if (t.status === 'pago') { enfileirar('entrada', { evento: id, codigo }, 'Entrada de ' + (t.participante || 'participante')); return { ...r, resultado: 'liberado' }; }
@@ -570,7 +570,7 @@ async function leitor(id) {
       let r = null;
       if (OFF.online) { try { r = await q(sb.rpc('validar_ingresso', { p_evento: id, p_codigo: codigo })); } catch (err) { if (!ehFalhaDeRede(err)) throw err; marcarOffline(); } }
       if (!r) r = validarLocal(codigo);
-      const quem = r.cliente ? `<b>${esc(r.cliente)}</b>` : '';
+      const quem = r.cliente ? `<span class="pt-quem">${typeof fotoPessoa === 'function' ? fotoPessoa({ avatar_path: r.avatar, nome: r.cliente }) : ''}<b>${esc(r.cliente)}${r.cod ? `<small class="cod">#${r.cod}</small>` : ''}</b></span>` : '';
       const comprador = r.comprador && r.comprador !== r.cliente ? `Comprado por ${esc(r.comprador)}` : '';
       const menor = r.menor ? `<span class="chip alerta">Menor de idade</span> Responsável: <b>${esc(r.responsavel || '')}</b>${r.parentesco ? ' (' + ({ pai: 'pai', mae: 'mãe', responsavel_legal: 'responsável legal' }[r.parentesco] || '') + ')' : ''}. Confira o documento do responsável e a autorização assinada.` : '';
       const offTxt = r.offline ? '<span class="chip pendente-envio">Offline</span> Registrado neste aparelho: será enviado quando a conexão voltar.' : '';

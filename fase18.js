@@ -216,9 +216,9 @@ async function cronagemDoJogo(e) {
   const alvo = $('#cronagem-jogo'); if (!alvo) return;
   const [lista, inscritos] = await Promise.all([
     q(sb.from('cronagens').select('*').eq('evento_id', e.id).order('em', { ascending: false })),
-    q(sb.from('ingressos').select('id, participante_nome, jogo_numero, status, checkin_em, cliente:profiles!ingressos_cliente_id_fkey(nome)').eq('evento_id', e.id).in('status', ['pago', 'utilizado']).order('participante_nome')).catch(() => []),
+    q(sb.rpc('operadores_do_jogo', { p_evento: e.id })).then((l) => l.map((o) => ({ ...o, participante_nome: o.nome }))).catch(() => []),
   ]);
-  inscritos.forEach((i) => { i.participante_nome = (i.jogo_numero ? '#' + i.jogo_numero + ' · ' : '') + (i.participante_nome || i.cliente?.nome || 'Operador'); });
+  inscritos.forEach((i) => { i.participante_nome = (i.jogo_numero ? '#' + i.jogo_numero + ' · ' : '') + (i.participante_nome || 'Operador'); });
   inscritos.sort((a, b) => a.participante_nome.localeCompare(b.participante_nome));
   const lim = e.limites_fps || e.campo?.limites_fps || {};
   const bbs = (e.bbs_aceitas?.length ? e.bbs_aceitas : e.campo?.bbs_aceitas?.length ? e.campo.bbs_aceitas : PESOS_BB).map(Number);
