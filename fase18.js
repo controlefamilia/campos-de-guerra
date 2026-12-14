@@ -141,7 +141,7 @@ function desenharSecoes(m) {
     m.ativa = parte.slug; desenharSecoes(m); window.scrollTo(0, 0);
   }));
   // Celular: botão no alto da página que abre o 2º menu
-  const atual = m.ativaLink ? (m.links.find((l) => l.href === m.ativaLink)?.rot || '') : (m.partes.find((p) => p.slug === ativa)?.rot || '');
+  const atual = m.ativaLink ? (m.links.find((l) => l.href === m.ativaLink)?.rot || LINKS_SECAO.find(([re]) => re.test(m.ativaLink))?.[1] || '') : (m.partes.find((p) => p.slug === ativa)?.rot || '');
   $('#secoes-barra')?.remove();
   app.insertAdjacentHTML('afterbegin', `<button type="button" id="secoes-barra">${ic('menu')}<span><small>${esc(m.titulo || m.tipo)}</small><b>${esc(atual || 'Escolher parte')}</b></span><i>▾</i></button>`);
   $('#secoes-barra').addEventListener('click', () => document.body.classList.add('secoes-aberto'));
