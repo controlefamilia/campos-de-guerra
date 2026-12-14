@@ -1485,3 +1485,5 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .pt-quem { display: inline-flex; align-items: center; gap: 10px; }
 .pt-quem .pessoa-foto { width: 44px; height: 44px; }
 .gps-erro { color: #F76B15 !important; }
+#sancoes-campo td .chip { white-space: normal; text-align: left; }
+#sancoes-campo td .cod { margin-left: 4px; }

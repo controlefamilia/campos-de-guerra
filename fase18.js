@@ -188,7 +188,7 @@ async function sancoesDoCampo(campoId, perms) {
     ? (s.retirada_em ? '<span class="chip cinza">Exclusão retirada</span>' : !s.bloqueado_ate ? '<span class="chip vermelho">Excluído · até o Comando liberar</span>'
       : new Date(s.bloqueado_ate) > agora ? `<span class="chip vermelho">Excluído · até ${dataCurta(s.bloqueado_ate)}</span>` : '<span class="chip cinza">Exclusão cumprida</span>')
     : s.retirada_em ? '<span class="chip cinza">Advertência retirada</span>'
-      : s.bloqueado_ate && new Date(s.bloqueado_ate) > agora ? `<span class="chip alerta">Advertência · sem comprar até ${dataCurta(s.bloqueado_ate)}</span>` : '<span class="chip cinza">Advertência · prazo cumprido</span>';
+      : s.bloqueado_ate && new Date(s.bloqueado_ate) > agora ? `<span class="chip alerta">Advertência · até ${dataCurta(s.bloqueado_ate)}</span>` : '<span class="chip cinza">Advertência · prazo cumprido</span>';
   const linha = (s, ativa) => `<tr><td><b>${esc(s.jogador?.nome || 'Jogador')}</b>${s.jogador?.codigo ? `<small class="cod">#${s.jogador.codigo}</small>` : ''}<br><span class="vazio">${esc(s.jogador?.email || '')}</span></td>
     <td>${situacao(s)}${s.automatica ? ' <span class="chip">3ª advertência</span>' : ''}</td>
     <td>${s.tipo === 'advertencia' && ativa ? `${advDe(s.user_id)} de 3` : '—'}</td><td>${esc(s.motivo || '')}<br><span class="vazio">${dataBR(s.created_at)}</span></td>
