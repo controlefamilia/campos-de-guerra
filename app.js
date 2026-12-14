@@ -623,7 +623,7 @@ async function painelCampo(id) {
       <label>Organização (cliente da plataforma)<select id="c-org"><option value="">Sem organização</option>${orgs.map((o) => `<option value="${o.id}"${o.id === c.organizacao_id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
     </div><div class="caixa" id="recebimento-asaas" data-perm="equipe.gerenciar"></div>${gerentesHtml}
-    <div class="caixa" data-perm="sancoes.gerenciar"><h2>Advertências e expulsões</h2><div id="sancoes-campo"><p class="carregando">Carregando…</p></div></div>`;
+    <div class="caixa" data-perm="sancoes.gerenciar"><h2>Advertências e exclusões</h2><div id="sancoes-campo"><p class="carregando">Carregando…</p></div></div>`;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (perms.includes('equipe.gerenciar')) { equipeDoCampo(id, perms); recebimentoAsaas(id); }
   if (perms.includes('sancoes.gerenciar') && typeof sancoesDoCampo === 'function') sancoesDoCampo(id, perms).catch(falha);

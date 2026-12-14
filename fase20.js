@@ -253,6 +253,7 @@ function buscaPessoaNoCampo(inp) {
         if (!p.email) return aviso('Não foi possível usar esta pessoa aqui.', true);
         inp.value = p.email; inp.dataset.pessoaId = p.id; lista.hidden = true;
         escolhida.hidden = false; escolhida.innerHTML = `<div class="pessoa-item fixo">${linhaPessoa(p)}</div>`;
+        inp.dispatchEvent(new Event('change'));
       }));
     } catch (err) { lista.innerHTML = `<p class="vazio">${esc(err.message)}</p>`; }
   };

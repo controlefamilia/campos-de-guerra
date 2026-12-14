@@ -163,45 +163,78 @@ document.addEventListener('submit', (ev) => {
   new MutationObserver(() => { if (alvo.textContent.trim()) $$('.salvando').forEach((b) => { b.classList.remove('salvando'); b.removeAttribute('aria-busy'); }); }).observe(alvo, { childList: true, subtree: true });
 })();
 
-/* ---------------- Advertências e expulsões do campo ----------------
-   Advertência: o dono escolhe quantos dias o jogador fica sem comprar ingresso neste campo.
-   3 advertências viram expulsão automática. Expulso não compra mais aqui; só o dono do campo retira a expulsão. */
+/* ---------------- Advertências e exclusões do campo ----------------
+   1ª e 2ª advertência: o jogador fica sem comprar ingresso neste campo pelos dias que o Comando escolher.
+   3ª advertência: exclusão do campo pelo tempo que o Comando definir (ou até ele retirar).
+   Só o Comando retira a exclusão; depois de cada exclusão a contagem de advertências recomeça. */
 async function sancoesDoCampo(campoId, perms) {
   const alvo = $('#sancoes-campo'); if (!alvo) return;
   const dono = perms.includes('equipe.gerenciar') || ehAdmin();
   const [lista, jogadores] = await Promise.all([
-    q(sb.from('campo_sancoes').select('*, jogador:profiles!campo_sancoes_user_id_fkey(nome, email)').eq('campo_id', campoId).order('created_at', { ascending: false }).limit(300)),
+    q(sb.from('campo_sancoes').select('*, jogador:profiles!campo_sancoes_user_id_fkey(nome, email, codigo)').eq('campo_id', campoId).order('created_at', { ascending: false }).limit(300)),
     q(sb.from('ingressos').select('cliente_id, participante_nome, cliente:profiles!ingressos_cliente_id_fkey(nome, codigo), evento:eventos!inner(campo_id)').eq('evento.campo_id', campoId).not('cliente_id', 'is', null).order('created_at', { ascending: false }).limit(600)).catch(() => []),
   ]);
   const unicos = [...new Map(jogadores.map((j) => [j.cliente_id, (j.cliente?.nome || j.participante_nome || 'Operador') + (j.cliente?.codigo ? ' #' + j.cliente.codigo : '')])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  const ativas = lista.filter((s) => !s.retirada_em), hist = lista.filter((s) => s.retirada_em);
-  const advDe = (uid) => lista.filter((s) => s.user_id === uid && s.tipo === 'advertencia' && !s.retirada_em).length;
-  const situacao = (s) => s.tipo === 'expulsao' ? '<span class="chip vermelho">Expulso</span>'
-    : s.bloqueado_ate && new Date(s.bloqueado_ate) > new Date() ? `<span class="chip alerta">Advertência · até ${new Date(s.bloqueado_ate).toLocaleDateString('pt-BR')}</span>` : '<span class="chip cinza">Advertência · prazo cumprido</span>';
-  const linha = (s, retirada) => `<tr><td><b>${esc(s.jogador?.nome || 'Jogador')}</b><br><span class="vazio">${esc(s.jogador?.email || '')}</span></td>
-    <td>${retirada ? '<span class="chip cinza">Retirada</span>' : situacao(s)}${s.automatica ? ' <span class="chip">Automática</span>' : ''}</td>
-    <td>${s.tipo === 'advertencia' ? `${advDe(s.user_id)} de 3` : '—'}</td><td>${esc(s.motivo || '')}<br><span class="vazio">${dataBR(s.created_at)}</span></td>
-    <td>${retirada ? '' : s.tipo === 'expulsao' && !dono ? '<span class="vazio">Só o dono retira</span>' : `<button class="btn sec mini" type="button" data-retirar-sancao="${s.id}">${s.tipo === 'expulsao' ? 'Retirar expulsão' : 'Retirar'}</button>`}</td></tr>`;
-  alvo.innerHTML = `<p class="vazio">Advertência bloqueia a compra de ingresso neste campo pelos dias que você escolher. Com 3 advertências o jogador é expulso automaticamente. Expulso não compra mais ingresso aqui, e só o dono do campo pode retirar a expulsão.</p>
+  const agora = new Date();
+  const vigente = (s) => !s.retirada_em && (s.tipo === 'expulsao' ? !s.bloqueado_ate || new Date(s.bloqueado_ate) > agora : true);
+  // advertências que contam: depois da última exclusão
+  const advDe = (uid) => {
+    const ult = lista.filter((s) => s.user_id === uid && s.tipo === 'expulsao').map((s) => s.created_at).sort().pop() || '';
+    return lista.filter((s) => s.user_id === uid && s.tipo === 'advertencia' && !s.retirada_em && s.created_at > ult).length;
+  };
+  const ativas = lista.filter(vigente), hist = lista.filter((s) => !vigente(s));
+  const dataCurta = (d) => new Date(d).toLocaleDateString('pt-BR');
+  const situacao = (s) => s.tipo === 'expulsao'
+    ? (s.retirada_em ? '<span class="chip cinza">Exclusão retirada</span>' : !s.bloqueado_ate ? '<span class="chip vermelho">Excluído · até o Comando liberar</span>'
+      : new Date(s.bloqueado_ate) > agora ? `<span class="chip vermelho">Excluído · até ${dataCurta(s.bloqueado_ate)}</span>` : '<span class="chip cinza">Exclusão cumprida</span>')
+    : s.retirada_em ? '<span class="chip cinza">Advertência retirada</span>'
+      : s.bloqueado_ate && new Date(s.bloqueado_ate) > agora ? `<span class="chip alerta">Advertência · sem comprar até ${dataCurta(s.bloqueado_ate)}</span>` : '<span class="chip cinza">Advertência · prazo cumprido</span>';
+  const linha = (s, ativa) => `<tr><td><b>${esc(s.jogador?.nome || 'Jogador')}</b>${s.jogador?.codigo ? `<small class="cod">#${s.jogador.codigo}</small>` : ''}<br><span class="vazio">${esc(s.jogador?.email || '')}</span></td>
+    <td>${situacao(s)}${s.automatica ? ' <span class="chip">3ª advertência</span>' : ''}</td>
+    <td>${s.tipo === 'advertencia' && ativa ? `${advDe(s.user_id)} de 3` : '—'}</td><td>${esc(s.motivo || '')}<br><span class="vazio">${dataBR(s.created_at)}</span></td>
+    <td>${!ativa ? '' : s.tipo === 'expulsao' && !dono ? '<span class="vazio">Só o Comando retira</span>'
+      : `<button class="btn sec mini" type="button" data-retirar-sancao="${s.id}">${s.tipo === 'expulsao' ? 'Retirar exclusão' : 'Retirar advertência'}</button>`}</td></tr>`;
+  const tabela = (l, ativa) => `<div class="tabela-box"><table><thead><tr><th>Jogador</th><th>Situação</th><th>Advertências</th><th>Motivo</th><th></th></tr></thead><tbody>${l.map((s) => linha(s, ativa)).join('')}</tbody></table></div>`;
+  alvo.innerHTML = `<p class="vazio">1ª e 2ª advertência: o jogador fica sem comprar ingresso neste campo pelos dias que você escolher. Na 3ª advertência ele é excluído do campo pelo tempo que você definir, ou até você retirar. Só o Comando retira uma exclusão.</p>
     <form id="sc-form"><div class="campos-form">
-      <label>Jogador<select id="sc-jogador"><option value="">Escolha quem já jogou aqui…</option>${unicos.map(([uid, nome]) => `<option value="${uid}">${esc(nome || 'Sem nome')}</option>`).join('')}</select></label>
+      <label>Jogador<select id="sc-jogador"><option value="">Escolha quem já jogou aqui…</option>${unicos.map(([uid, nome]) => `<option value="${uid}">${esc(nome || 'Operador')}</option>`).join('')}</select></label>
       <label>Ou o e-mail do jogador<input type="email" id="sc-email" placeholder="email@exemplo.com"></label>
-      <label>Tipo<select id="sc-tipo"><option value="advertencia">Advertência</option><option value="expulsao">Expulsão</option></select></label>
-      <label id="sc-dias-l">Dias sem poder comprar ingresso aqui<input type="number" id="sc-dias" min="0" max="3650" step="1" value="30"></label></div>
+      <label>Tipo<select id="sc-tipo"><option value="advertencia">Advertência</option><option value="expulsao">Exclusão direta do campo</option></select></label>
+      <label id="sc-dias-l">Dias sem poder comprar ingresso aqui<input type="number" id="sc-dias" min="0" max="3650" step="1" value="30"></label>
+      <label id="sc-excl-l" hidden>Tempo de exclusão<select id="sc-excl"><option value="prazo">Por um número de dias</option><option value="indef">Até eu retirar</option></select></label>
+      <label id="sc-excl-dias-l" hidden>Dias de exclusão<input type="number" id="sc-excl-dias" min="1" max="3650" step="1" value="90"></label></div>
+      <p class="vazio" id="sc-conta"></p>
       <label>Motivo<input id="sc-motivo" maxlength="500" required placeholder="Ex.: não assumiu baixas e discutiu com a arbitragem"></label>
-      <button class="btn" type="submit">Aplicar</button></form>
+      <button class="btn" type="submit" id="sc-bt">Aplicar</button></form>
     <h3>Ativas</h3>
-    ${ativas.length ? `<div class="tabela-box"><table><thead><tr><th>Jogador</th><th>Situação</th><th>Advertências</th><th>Motivo</th><th></th></tr></thead><tbody>${ativas.map((s) => linha(s, false)).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma advertência ou expulsão ativa.</p>'}
-    ${hist.length ? `<details><summary>Histórico (${hist.length})</summary><div class="tabela-box"><table><thead><tr><th>Jogador</th><th>Situação</th><th>Advertências</th><th>Motivo</th><th></th></tr></thead><tbody>${hist.map((s) => linha(s, true)).join('')}</tbody></table></div></details>` : ''}`;
-  $('#sc-tipo').addEventListener('change', () => { $('#sc-dias-l').hidden = $('#sc-tipo').value !== 'advertencia'; });
+    ${ativas.length ? tabela(ativas, true) : '<p class="vazio">Nenhuma advertência ou exclusão ativa.</p>'}
+    ${hist.length ? `<details><summary>Histórico (${hist.length})</summary>${tabela(hist, false)}</details>` : ''}`;
+  const uidAtual = () => $('#sc-jogador').value || $('#sc-email').dataset.pessoaId || '';
+  const ajustar = () => {
+    const uid = uidAtual(), n = uid ? advDe(uid) : 0, tipo = $('#sc-tipo').value;
+    const exclui = tipo === 'expulsao' || (tipo === 'advertencia' && n >= 2);
+    $('#sc-dias-l').hidden = exclui;
+    $('#sc-excl-l').hidden = !exclui; $('#sc-excl-dias-l').hidden = !exclui || $('#sc-excl').value !== 'prazo';
+    $('#sc-conta').innerHTML = !uid ? '' : tipo === 'advertencia'
+      ? (n >= 2 ? `<b>Esta será a 3ª advertência:</b> o jogador será excluído do campo. Defina o tempo de exclusão.` : `Este jogador tem ${n} de 3 advertências. Esta será a ${n + 1}ª.`)
+      : `Este jogador tem ${n} de 3 advertências.`;
+    $('#sc-bt').textContent = exclui ? 'Aplicar e excluir do campo' : 'Aplicar advertência';
+  };
+  ['#sc-jogador', '#sc-tipo', '#sc-excl', '#sc-email'].forEach((sel) => $(sel).addEventListener('change', ajustar));
+  $('#sc-email').addEventListener('input', ajustar);
+  ajustar();
   $('#sc-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      let uid = $('#sc-jogador').value;
+      let uid = uidAtual();
       if (!uid && $('#sc-email').value.trim()) { const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#sc-email').value.trim() })); uid = u?.id; }
-      if (!uid) return aviso('Escolha o jogador na lista ou digite o e-mail dele.', true);
-      const r = await q(sb.rpc('aplicar_sancao', { p_campo: campoId, p_user: uid, p_tipo: $('#sc-tipo').value, p_dias: +$('#sc-dias').value || 0, p_motivo: $('#sc-motivo').value }));
-      aviso(r?.expulso && $('#sc-tipo').value === 'advertencia' ? 'Terceira advertência: o jogador foi expulso do campo.' : $('#sc-tipo').value === 'expulsao' ? 'Expulsão aplicada.' : 'Advertência aplicada.');
+      if (!uid) return aviso('Escolha o jogador na lista ou busque pelo nome, e-mail ou #número.', true);
+      const exclVisivel = !$('#sc-excl-l').hidden;
+      const diasExcl = exclVisivel && $('#sc-excl').value === 'prazo' ? Math.max(1, parseInt($('#sc-excl-dias').value, 10) || 0) : null;
+      const r = await q(sb.rpc('aplicar_sancao', { p_campo: campoId, p_user: uid, p_tipo: $('#sc-tipo').value, p_dias: +$('#sc-dias').value || 0,
+        p_motivo: $('#sc-motivo').value, p_dias_exclusao: diasExcl }));
+      const ate = r?.ate ? ' até ' + new Date(r.ate).toLocaleDateString('pt-BR') : ' até você retirar';
+      aviso(r?.expulso ? ($('#sc-tipo').value === 'advertencia' ? `3ª advertência: jogador excluído do campo${ate}.` : `Exclusão aplicada${ate}.`) : `Advertência aplicada (${r?.advertencias || 1} de 3).`);
       sancoesDoCampo(campoId, perms);
     } catch (e) { falha(e); }
   });
