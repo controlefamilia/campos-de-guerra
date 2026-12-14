@@ -1333,3 +1333,4 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .em-jogo .rotulo { margin: 0; }
 .em-jogo p { margin: 2px 0 0; font-size: 12px; }
 .em-jogo .btn { grid-column: 1 / -1; }
+@media (min-width: 1100px) { .jg-grade .jg-tempo { font-size: clamp(56px, 5.4vw, 96px); } }
