@@ -43,7 +43,7 @@ function menusLaterais() {
     { ic: 'campo', rot: 'Campos', href: '#/campos' },
     { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
     { ic: 'beneficio', rot: 'Primeiro jogo', sub: [{ rot: 'Guia do iniciante', href: '#/guia' }, { rot: 'Calculadora de FPS', href: '#/calculadora' }] },
-    ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' },
+    ...(user ? [{ ic: 'ingresso', rot: 'Meus ingressos', href: '#/ingressos' }, { ic: 'comercial', rot: 'Meus aluguéis', href: '#/alugueis' },
       { ic: 'operador', rot: 'Central do Operador', sub: [{ rot: 'Meu perfil e carreira', href: '#/operador' }, { rot: 'Benefícios e pontos', href: '#/beneficios' }, { rot: 'Minha unidade', href: '#/minha-unidade' }, { rot: 'Meus dependentes', href: '#/dependentes' }] }] : []),
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar operadores', href: '#/operadores' }, { rot: 'Buscar unidades', href: '#/unidades' }] },
     ...(typeof MODO_APP !== 'undefined' && MODO_APP ? [] : [{ ic: 'baixar', rot: 'Baixar o app', href: '#/app' }]),
@@ -56,12 +56,14 @@ function menusLaterais() {
   ] });
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
   if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
-    { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
+    { ic: 'painel', rot: 'Painel', href: '#/' },
+    ...(typeof itensMenuPainel === 'function' ? itensMenuPainel() : []),
     { ic: 'comunidade', rot: 'Solicitar suporte', href: '#/painel/chamados' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
   if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
     { ic: 'painel', rot: 'Painel e campos', href: '#/' },
+    ...(AREA !== 'site' && typeof itensMenuPainel === 'function' ? itensMenuPainel() : []),
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
     { ic: 'usuarios', rot: 'Menores de idade', href: '#/painel/menores' },

@@ -9,7 +9,7 @@ const CLASSES_FPS = [
   { k: 'dmr', rot: 'DMR', ref: 500 },
   { k: 'sniper', rot: 'Sniper (ferrolho)', ref: 550 },
 ];
-const PESOS_BB = [0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.40, 0.43, 0.45];
+const PESOS_BB = [0.12, 0.15, 0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.40, 0.43, 0.45, 0.48, 0.50];
 const PES_POR_METRO = 3.28084;
 const joules = (fps, g) => 0.5 * (g / 1000) * (fps / PES_POR_METRO) ** 2;
 const fpsDe = (j, g) => Math.sqrt((2 * j) / (g / 1000)) * PES_POR_METRO;
@@ -20,11 +20,13 @@ const pesoTxt = (g) => numBR(g, 2) + ' g';
 
 async function calculadoraPagina(consulta) {
   const p = new URLSearchParams(consulta || '');
-  const campos = (await q(sb.from('campos').select('id, nome, cidade, uf, limites_fps').eq('ativo', true).order('nome')))
+  const campos = (await q(sb.from('campos').select('id, nome, cidade, uf, limites_fps, bbs_aceitas').eq('ativo', true).order('nome')))
     .filter((c) => c.limites_fps && Object.keys(c.limites_fps).length);
   // Vindo de um evento, a calculadora usa as regras daquele jogo (próprias ou o padrão do campo)
   if (p.get('evento')) {
-    const ev = await q(sb.from('vitrine_eventos').select('id, titulo, campo_nome, limites_fps').eq('id', p.get('evento')).maybeSingle()).catch(() => null);
+    const ev = await q(sb.from('vitrine_eventos').select('id, titulo, campo_nome, limites_fps, campo_id').eq('id', p.get('evento')).maybeSingle()).catch(() => null);
+    const evBbs = ev ? (await q(sb.from('eventos').select('bbs_aceitas').eq('id', ev.id).maybeSingle()).catch(() => null))?.bbs_aceitas : null;
+    if (ev) ev.bbs_aceitas = evBbs?.length ? evBbs : campos.find((c) => c.id === ev.campo_id)?.bbs_aceitas || null;
     if (ev && Object.keys(ev.limites_fps || {}).length) { campos.unshift({ id: 'ev-' + ev.id, nome: `Jogo: ${ev.titulo}`, cidade: ev.campo_nome, limites_fps: ev.limites_fps }); p.set('campo', 'ev-' + ev.id); }
   }
   const pesoIni = Number(p.get('peso')) || 0.25;
@@ -73,6 +75,9 @@ async function calculadoraPagina(consulta) {
         ? `<p class="veredito ok"><b>Passa no limite</b> de ${esc(campo.nome)} para ${classe.rot}: ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J). Folga de ${numBR(folga, 2)} J.</p>`
         : `<p class="veredito acima"><b>Acima do limite</b> de ${esc(campo.nome)} para ${classe.rot}: ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J). Passou ${numBR(-folga, 2)} J. Ajuste a réplica antes do jogo.</p>`;
     } else veredito = `<p class="vazio">Referência comum para ${classe.rot}: até ${numBR(classe.ref)} FPS com 0,20 g (${numBR(joules(classe.ref, 0.20), 2)} J). Cada campo define o próprio limite.</p>`;
+    if (campo && (campo.bbs_aceitas || []).length) veredito += campo.bbs_aceitas.map(Number).some((x) => Math.abs(x - g) < 0.001)
+      ? `<p class="vazio">BB de ${pesoTxt(g)} é aceita em ${esc(campo.nome)}.</p>`
+      : `<p class="veredito acima"><b>BB de ${pesoTxt(g)} não é aceita</b> em ${esc(campo.nome)}. Aceitas: ${txtBbs(campo.bbs_aceitas)}.</p>`;
     $('#calc-res').innerHTML = `<h2>Resultado</h2>
       <div class="stats"><div class="stat"><b>${numBR(j, 2)} J</b><span>Energia</span></div>
         <div class="stat"><b>${numBR(fps)} FPS</b><span>Com ${pesoTxt(g)} · ${numBR(fps / PES_POR_METRO, 1)} m/s</span></div>
@@ -112,9 +117,30 @@ const formLimitesCampo = (c) => `<fieldset class="limites-fps"><legend>Padrão d
   ${gradeLimites('c', c.limites_fps)}
   <p class="vazio">Vale para todos os jogos deste campo, a não ser que o jogo tenha regras próprias. Deixe em branco a classe que o campo não aceita.</p></fieldset>
   <label class="inline"><input type="checkbox" id="c-iniciante"${c.aceita_iniciante ? ' checked' : ''}> Padrão do campo: os jogos recebem quem nunca jogou (cada jogo pode mudar)</label>
-  <label class="inline"><input type="checkbox" id="c-aluga"${c.aluga_equipamento ? ' checked' : ''}> O campo aluga equipamento para jogar</label>`;
+  <label class="inline"><input type="checkbox" id="c-aluga"${c.aluga_equipamento ? ' checked' : ''}> O campo aluga equipamento para jogar</label>
+  ${marcarBbs('c', c.bbs_aceitas, 'Padrão do campo: BBs aceitas')}
+  <fieldset class="limites-fps"><legend>Classes que podem jogar neste campo</legend>
+    <div class="marcar-lista" id="c-classes" data-sel="${esc(JSON.stringify(c.classes_aceitas || []))}"><p class="vazio">Carregando classes…</p></div>
+    <p class="vazio">Nenhuma marcada = todas as classes são aceitas.</p></fieldset>`;
+// BBs aceitas: várias ao mesmo tempo
+const marcarBbs = (pre, sel, titulo, nota = 'Nenhuma marcada = o campo não restringe o peso da BB.') => `<fieldset class="limites-fps"><legend>${titulo}</legend>
+  <div class="marcar-lista bbs">${PESOS_BB.map((g) => `<label class="marcar"><input type="checkbox" data-${pre}-bb="${g}"${(sel || []).map(Number).includes(g) ? ' checked' : ''}><span>${pesoTxt(g)}</span></label>`).join('')}</div>
+  <p class="vazio">${nota}</p></fieldset>`;
+const lerBbs = (pre) => { const v = $$(`[data-${pre}-bb]`).filter((x) => x.checked).map((x) => Number(x.dataset[pre + 'Bb'])); return v.length ? v : null; };
+const txtBbs = (bbs) => (bbs || []).length ? bbs.map((g) => pesoTxt(Number(g))).join(' · ') : '';
+let CLASSES_AIRSOFT = null;
+const NOMES_CLASSES = { assalto: 'Assalto', fuzileiro: 'Fuzileiro / Rifleman', suporte: 'Suporte', medico: 'Médico', engenheiro: 'Engenheiro', dmr: 'DMR / Atirador designado', sniper: 'Sniper', reconhecimento: 'Reconhecimento', comunicacoes: 'Comunicações', logistica: 'Logística' };
+const txtClasses = (ks) => (ks || []).map((k) => NOMES_CLASSES[k] || k).join(' · ');
+async function ligarClassesCampo() {
+  const alvo = $('#c-classes'); if (!alvo) return;
+  CLASSES_AIRSOFT = CLASSES_AIRSOFT || await q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem')).catch(() => []);
+  const sel = JSON.parse(alvo.dataset.sel || '[]');
+  alvo.innerHTML = CLASSES_AIRSOFT.map((k) => `<label class="marcar"><input type="checkbox" data-c-classe="${esc(k.chave)}"${sel.includes(k.chave) ? ' checked' : ''}><span>${esc(k.nome)}</span></label>`).join('');
+}
 function lerLimitesCampo() {
-  return { limites_fps: lerGradeLimites('c'), aceita_iniciante: !!$('#c-iniciante')?.checked, aluga_equipamento: !!$('#c-aluga')?.checked };
+  const classes = $$('[data-c-classe]').filter((x) => x.checked).map((x) => x.dataset.cClasse);
+  return { limites_fps: lerGradeLimites('c'), aceita_iniciante: !!$('#c-iniciante')?.checked, aluga_equipamento: !!$('#c-aluga')?.checked, bbs_aceitas: lerBbs('c'),
+    ...($('#c-classes [data-c-classe]') ? { classes_aceitas: classes.length ? classes : null } : {}) };
 }
 // JOGO: usar o padrão do campo (nulo) ou regras próprias deste jogo
 const formLimitesJogo = (e, campo) => {
@@ -128,14 +154,15 @@ const formLimitesJogo = (e, campo) => {
     <label>Iniciantes neste jogo<select id="e-iniciante">
       <option value=""${ini === '' ? ' selected' : ''}>Usar o padrão do campo (${campo?.aceita_iniciante ? 'recebe iniciantes' : 'não indicado para iniciantes'})</option>
       <option value="sim"${ini === 'sim' ? ' selected' : ''}>Sim, este jogo recebe quem nunca jogou</option>
-      <option value="nao"${ini === 'nao' ? ' selected' : ''}>Não, este jogo não é para iniciantes</option></select></label></fieldset>`;
+      <option value="nao"${ini === 'nao' ? ' selected' : ''}>Não, este jogo não é para iniciantes</option></select></label></fieldset>
+    ${marcarBbs('e', e.bbs_aceitas, 'BBs aceitas neste jogo', `Nenhuma marcada = usa o padrão do campo${txtBbs(campo?.bbs_aceitas) ? ' (' + txtBbs(campo.bbs_aceitas) + ')' : ''}.`)}`;
 };
 function ligarLimitesJogo() {
   $$('[name="e-lim-modo"]').forEach((r) => r.addEventListener('change', () => { $('#e-lim-grade').hidden = $('[name="e-lim-modo"]:checked').value !== 'proprio'; }));
 }
 function lerLimitesJogo() {
   const proprio = $('[name="e-lim-modo"]:checked')?.value === 'proprio', v = $('#e-iniciante')?.value;
-  return { limites_fps: proprio ? lerGradeLimites('e') : null, aceita_iniciante: v === 'sim' ? true : v === 'nao' ? false : null };
+  return { limites_fps: proprio ? lerGradeLimites('e') : null, aceita_iniciante: v === 'sim' ? true : v === 'nao' ? false : null, bbs_aceitas: lerBbs('e') };
 }
 function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', nota = 'Cada jogo pode ter regras próprias: confira na página do jogo.', link = `#/calculadora?campo=${c.id}` } = {}) {
   const lim = c.limites_fps || {};
@@ -143,7 +170,9 @@ function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', no
   return `<div class="caixa"><div class="linha"><h2>${titulo}</h2><a class="btn sec mini" href="${link}">Testar minha réplica</a></div>${nota ? `<p class="vazio">${nota}</p>` : ''}
     ${tem.length ? `<div class="tabela-box"><table><thead><tr><th>Classe</th><th>Limite (BB 0,20 g)</th><th>Energia</th></tr></thead><tbody>
       ${tem.map((k) => `<tr><td>${k.rot}</td><td>${numBR(lim[k.k])} FPS</td><td>${numBR(joules(lim[k.k], 0.20), 2)} J</td></tr>`).join('')}</tbody></table></div>`
-    : '<p class="vazio">O campo ainda não informou os limites. Confirme na portaria antes de jogar.</p>'}</div>`;
+    : '<p class="vazio">O campo ainda não informou os limites. Confirme na portaria antes de jogar.</p>'}
+    ${txtBbs(c.bbs_aceitas) ? `<p><b>BBs aceitas:</b> ${txtBbs(c.bbs_aceitas)}</p>` : ''}
+    ${(c.classes_aceitas || []).length ? `<p><b>Classes aceitas:</b> ${esc(txtClasses(c.classes_aceitas))}</p>` : ''}</div>`;
 }
 const chipsCampo = (c) => `${c.aceita_iniciante ? '<span class="chip ok">Recebe iniciantes</span>' : ''}${c.aluga_equipamento ? '<span class="chip ok">Aluga equipamento</span>' : ''}`;
 

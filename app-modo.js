@@ -47,7 +47,7 @@ function portaApp(caminho) {
 
 // O app é o resumo do site: só o que se usa no dia a dia. Configurações ficam no site completo.
 function menusDoApp(menus) {
-  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
+  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/alugueis', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
   const extra = {
     site: user ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'hall', rot: 'Hall dos Operadores', href: '#/hall' }] : [],
     admin: [{ ic: 'financeiro', rot: 'Recebimentos', href: '#/painel/recebimentos' }],
@@ -67,6 +67,10 @@ function tituloApp() {
   const padrao = AREA === 'site' ? 'Início' : AREA === 'admin' ? 'Admin Master' : 'Painel';
   t = t === TITULO_BASE || !t.endsWith(' · Airsoft Base Brasil') ? padrao : t.replace(' · Airsoft Base Brasil', '');
   if (t === 'Equipe' || t === 'Admin Master') t = padrao;
+  // Telas sem título próprio na aba: usa o título da página (Meus ingressos, Jogos, Avisos…)
+  const h1 = $('main h1')?.textContent.trim();
+  const inicio = /^#?\/?$/.test(location.hash.replace(/^#/, '')) || location.hash === '#/';
+  if (t === padrao && h1 && !inicio && h1.length < 40) t = h1.charAt(0).toUpperCase() + h1.slice(1).toLowerCase();
   el.textContent = t;
 }
 async function contarSino() {
@@ -82,6 +86,7 @@ function renderApp() {
     $('.topo .marca')?.insertAdjacentHTML('afterend', '<b id="app-titulo"></b>');
     const t = document.querySelector('title');
     if (t) new MutationObserver(tituloApp).observe(t, { childList: true });
+    let espera = 0; new MutationObserver(() => { clearTimeout(espera); espera = setTimeout(tituloApp, 150); }).observe(app, { childList: true });
   }
   tituloApp();
   $('#nav').innerHTML = `<span id="nuvem" class="nuvem"></span><a class="app-sino" href="${elo('site', '#/avisos')}" aria-label="Avisos">${ic('sino')}<i id="app-sino-n" hidden></i></a>`;
@@ -102,7 +107,7 @@ function renderApp() {
   if (lat && !lat.querySelector('.app-perfil')) {
     const nome = (perfil?.nome || user.email || '').trim();
     lat.querySelector('.lt-quem')?.remove();
-    lat.insertAdjacentHTML('afterbegin', `<div class="app-perfil"><i>${esc((nome[0] || '?').toUpperCase())}</i><span><b>${esc(nome.split(' ')[0] || 'Operador')}</b><small>${esc(user.email || '')}</small></span></div>`);
+    lat.insertAdjacentHTML('afterbegin', `<div class="app-perfil"><i>${esc((nome[0] || '?').toUpperCase())}</i><span><b>${esc(nome.split(' ')[0] || 'Operador')}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}</b><small>${esc(user.email || '')}</small></span></div>`);
     lat.insertAdjacentHTML('beforeend', `<a class="lt-item" href="${elo('site', '#/app')}">${ic('baixar')}<span>Compartilhar o app</span></a>
       <a class="lt-item" href="${RAIZ}?app=0#/" target="_blank" rel="noopener">${ic('painel')}<span>Site completo e configurações</span></a>
       <button type="button" class="lt-item app-sair">${ic('sair')}<span>Sair da conta</span></button>`);
@@ -133,7 +138,7 @@ async function inicioApp() {
   const atalho = (i, r, href) => `<a href="${href}">${ic(i)}<span>${r}</span></a>`;
   app.innerHTML = `<div class="app-inicio">
     <div class="app-ola"><p class="rotulo">// Bem-vindo de volta</p><h1>Olá, ${esc(nome)}</h1></div>
-    <div id="app-push"></div>
+    <div id="em-jogo"></div><div id="app-push"></div>
     ${prox ? `<a class="app-prox" href="#/ingressos"><span class="rotulo">// Seu próximo jogo</span><b>${esc(prox.evento.titulo)}</b>
       <span>${dataBR(prox.evento.data_inicio)} · ${esc(prox.evento.campo?.nome || '')}</span>
       <span class="app-prox-pe">${chipStatus(prox.status)}<em>${prox.status === 'pago' ? 'Abrir QR Code →' : 'Pagar agora →'}</em></span></a>` : ''}
@@ -143,6 +148,8 @@ async function inicioApp() {
     ${eventos.length ? `<div class="agenda-grade">${eventos.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto agora. Veja os campos e acompanhe a agenda.</p>'}
   </div>`;
   if (typeof cartaoPush === 'function') cartaoPush($('#app-push'));
+  if (typeof cartaoEmJogo === 'function') cartaoEmJogo($('#em-jogo')).catch(() => {});
+  if (typeof escolhaDeTimePendente === 'function') escolhaDeTimePendente().catch(() => {});
 }
 
 // Área de download: APP para iOS (guia para pôr na tela de início) e APP para Android (arquivo direto)

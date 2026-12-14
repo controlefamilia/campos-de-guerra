@@ -4,6 +4,11 @@ const relogio = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s 
 const segundosDaPartida = (p) => (p.iniciada_em ? Math.max(0, Math.floor((new Date(p.encerrada_em || p.pausada_em || Date.now()) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);
 const STATUS_PARTIDA = { preparada: ['Preparada', 'cinza'], em_andamento: ['Em andamento', 'ok'], pausada: ['Pausada', 'alerta'], encerrada: ['Encerrada', 'cinza'] };
 let jogoTimer = null, jogoSinc = null;
+// Modos em que a baixa vale ponto no placar (o árbitro pode ligar ou desligar em cada partida)
+const MODOS_COM_BAIXA = ['CQB', 'Speedsoft', 'Skirmish'];
+const INFRACOES = ['Não assumiu a baixa (hit não declarado)', 'Tiro às cegas (blind fire)', 'Disparo abaixo da distância mínima', 'Réplica acima do limite de FPS',
+  'Tirou a proteção dos olhos em jogo', 'Saiu da área de jogo', 'Desrespeito à arbitragem', 'Conduta antidesportiva ou ofensa', 'Equipamento ou munição proibidos', 'Outra infração'];
+const CHAVES_LANCAMENTO = ['objetivo', 'missao', 'penalidade']; // viram lançamentos com time e operador
 function pararJogo() { clearInterval(jogoTimer); clearInterval(jogoSinc); jogoTimer = jogoSinc = null; }
 window.addEventListener('hashchange', pararJogo);
 
@@ -11,12 +16,14 @@ async function jogoAoVivo(id) {
   if (!exigirLogin()) return;
   pararJogo();
   const [e, perms] = await comCache('jogo-base:' + id, async () => {
-    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, limites_fps, campo:campos(id, nome, limites_fps)').eq('id', id).maybeSingle());
+    const ev = await q(sb.from('eventos').select('id, titulo, modalidade, data_inicio, limites_fps, escolha_time, campo:campos(id, nome, limites_fps)').eq('id', id).maybeSingle());
     return [ev, ev?.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: ev.campo.id })) : []];
   });
   const conduz = perms.includes('jogo.conduzir'), registra = conduz || perms.includes('jogo.registrar');
   if (!e || !registra) return negado('O jogo ao vivo não está liberado para o seu login neste jogo.');
-  const regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  let regra = (await comCache('jogo-regra:' + e.modalidade, () => q(sb.from('modalidade_regras').select('*').eq('modalidade', e.modalidade).maybeSingle()))) || { duracao_min: 60, faccoes: ['Alfa', 'Bravo'], acoes: [{ chave: 'ponto', rotulo: 'Ponto', pontos: 1 }] };
+  const timesDoEvento = await q(sb.from('jogo_times').select('nome').eq('evento_id', id).order('ordem')).catch(() => []);
+  if (timesDoEvento.length) regra = { ...regra, faccoes: timesDoEvento.map((t) => t.nome) };
   let partidas = [], atual = null, registros = [], destaques = [], presentes = [];
   const TIPO_DESTAQUE = { jogo: 'Destaque do jogo', objetivo: 'Destaque em objetivos', fair_play: 'Destaque de fair play' };
 
@@ -25,13 +32,21 @@ async function jogoAoVivo(id) {
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
     ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
       return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
-    <div id="jg-partidas"></div><div id="jg-painel"></div><div id="jg-mapa"></div>`;
+    ${conduz ? '<details class="caixa jg-times-caixa"><summary><h2>Montar os times</h2><span class="vazio">Quem já entrou pela portaria: toque no time de cada um</span></summary><div id="times-jogo"><p class="carregando">Carregando…</p></div></details>' : ''}
+    <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="jg-mapa"></div>`;
   blocoMapaMissao('#jg-mapa', id).catch(() => {});
+  if (typeof mapaAoVivoNoJogo === 'function') mapaAoVivoNoJogo(id).catch(() => {});
+  if (conduz && typeof timesDoJogoPainel === 'function') {
+    const caixaTimes = $('.jg-times-caixa');
+    const abrirTimes = () => timesDoJogoPainel({ id, modalidade: e.modalidade, escolha_time: e.escolha_time, podeModo: false }).catch(falha);
+    caixaTimes?.addEventListener('toggle', () => { if (caixaTimes.open) abrirTimes(); });
+    if (e.escolha_time !== 'online') { caixaTimes.open = true; }
+  }
 
   // Aplica por cima dos dados o que este aparelho fez sem internet e ainda não enviou
   const segundosEm = (p, quando) => (p.iniciada_em ? Math.max(0, Math.floor((Math.min(new Date(p.encerrada_em || p.pausada_em || quando), new Date(quando)) - new Date(p.iniciada_em)) / 1000) - (p.segundos_pausados || 0)) : 0);
   const aplicarFilaJogo = () => {
-    for (const op of lerFila().filter((o) => o.args?.evento === id && (o.tipo === 'jogo_controle' || o.tipo === 'jogo_registro'))) {
+    for (const op of lerFila().filter((o) => o.args?.evento === id && (o.tipo === 'jogo_controle' || o.tipo === 'jogo_registro' || o.tipo === 'jogo_lancar'))) {
       const p = partidas.find((x) => x.id === op.args.partida); if (!p) continue;
       const q2 = op.quando;
       if (op.tipo === 'jogo_controle') {
@@ -41,6 +56,12 @@ async function jogoAoVivo(id) {
         else if (a2 === 'retomar' && p.status === 'pausada') { Object.assign(p, { status: 'em_andamento', segundos_pausados: (p.segundos_pausados || 0) + Math.max(0, Math.floor((new Date(q2) - new Date(p.pausada_em)) / 1000)), pausada_em: null }); tipo = 'retomada'; }
         else if (a2 === 'encerrar' && (p.status === 'em_andamento' || p.status === 'pausada')) { Object.assign(p, { status: 'encerrada', encerrada_em: p.pausada_em || q2, pausada_em: null }); tipo = 'fim'; }
         if (tipo && atual?.id === p.id) registros.unshift({ id: op.id, tipo, segundo: segundosEm(p, q2), em: q2, pendente: true, autor: { nome: perfil?.nome } });
+      } else if (op.tipo === 'jogo_lancar' && atual?.id === p.id) {
+        const a3 = op.args, obj = (p.objetivos || [])[a3.objetivo];
+        registros.unshift({ id: op.id, tipo: a3.tipo === 'infracao' ? 'ocorrencia' : 'ponto', acao_chave: a3.tipo, acao_rotulo: a3.tipo === 'baixa' ? 'Baixa' : a3.tipo === 'objetivo' ? 'Objetivo cumprido' : 'Infração',
+          faccao: a3.faccao || null, ingresso_id: a3.ingresso || null, alvo_ingresso_id: a3.alvo || null, objetivo: obj?.nome, infracao: a3.infracao,
+          pontos: a3.tipo === 'baixa' ? (p.pontos_baixa || 1) : a3.tipo === 'objetivo' ? (obj?.pontos || 0) : -Math.abs(a3.penalidade || 0), gravidade: a3.tipo === 'infracao' ? (a3.gravidade || 'media') : null,
+          segundo: segundosEm(p, q2), em: q2, pendente: true, registrado_por: user.id, autor: { nome: perfil?.nome } });
       } else if (atual?.id === p.id) {
         const ac = (p.acoes || []).find((x) => x.chave === op.args.acao_chave);
         registros.unshift({ id: op.id, tipo: op.args.tipo, faccao: op.args.faccao || null, acao_rotulo: ac?.rotulo, pontos: op.args.tipo === 'ponto' ? (ac?.pontos || 0) : 0, descricao: op.args.descricao, gravidade: op.args.tipo === 'ocorrencia' ? (op.args.gravidade || 'leve') : null,
@@ -61,7 +82,7 @@ async function jogoAoVivo(id) {
         escolher();
         registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
         destaques = atual ? await q(sb.from('partida_destaques').select('id, tipo, motivo, ingresso_id').eq('partida_id', atual.id).eq('anulado', false)) : [];
-        if (conduz && !presentes.length) { try { presentes = await q(sb.from('ingressos').select('id, participante_nome').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome')); } catch { presentes = []; } }
+        try { presentes = (await q(sb.rpc('operadores_do_jogo', { p_evento: id }))).filter((o) => o.checkin_em).map((o) => ({ ...o, participante_nome: o.nome })).sort((a, b) => String(a.participante_nome).localeCompare(String(b.participante_nome))); } catch { /* sem acesso à lista: lança sem operador */ }
         cache.partidas = partidas; if (atual) { cache.regs[atual.id] = registros; cache.dest[atual.id] = destaques; } cache.presentes = presentes;
         guardarCache('jogo:' + id, cache);
         partidas = JSON.parse(JSON.stringify(partidas)); escolher(); registros = [...registros];
@@ -76,12 +97,16 @@ async function jogoAoVivo(id) {
   const fotoUrl = async (path) => (await sb.storage.from('jogo').createSignedUrl(path, 600)).data?.signedUrl;
 
   const desenharLista = () => {
+    if (!$('#jg-partidas')) return; // saiu da tela antes de terminar de carregar
     $('#jg-partidas').innerHTML = `<div class="caixa"><div class="linha"><h2>Partidas</h2><span class="vazio">${partidas.length} ${partidas.length === 1 ? 'partida' : 'partidas'}</span></div>
       ${partidas.length ? `<div class="jg-abas" role="tablist">${partidas.map((p) => `<button type="button" role="tab" aria-selected="${atual?.id === p.id}" class="${atual?.id === p.id ? 'ativa' : ''}" data-partida="${p.id}">${esc(p.nome)} <span class="chip ${STATUS_PARTIDA[p.status][1]}">${STATUS_PARTIDA[p.status][0]}</span></button>`).join('')}</div>` : '<p class="vazio">Nenhuma partida criada. Crie a primeira para liberar o cronômetro.</p>'}
       ${conduz ? `<details${partidas.length ? '' : ' open'}><summary>Nova partida</summary><form id="jg-nova" class="campos-form">
         <label>Nome da partida<input id="jn-nome" required maxlength="80" value="Partida ${partidas.length + 1}"></label>
         <label>Duração prevista (minutos)<input type="number" id="jn-dur" min="1" max="2880" required value="${regra.duracao_min}"></label>
         <label>Facções (separe por vírgula)<input id="jn-fac" required value="${esc(regra.faccoes.join(', '))}"></label>
+        <label>Objetivos da partida (um por linha; os pontos depois do sinal de igual)<textarea id="jn-obj" rows="3" placeholder="Ex.: Resgatar o refém = 100">${esc((regra.acoes || []).filter((a) => a.chave === 'objetivo' || a.chave === 'missao').map((a) => `${a.rotulo} = ${a.pontos}`).join('\n'))}</textarea></label>
+        <label class="inline"><input type="checkbox" id="jn-baixas"${MODOS_COM_BAIXA.includes(e.modalidade) ? ' checked' : ''}> Contar baixas no placar</label>
+        <label>Pontos por baixa<input type="number" id="jn-pb" min="0" max="1000" step="1" value="1"></label>
         <button class="btn" type="submit">Criar partida</button></form>
         </details>` : ''}</div>`;
     $$('[data-partida]').forEach((b) => b.addEventListener('click', async () => { atual = partidas.find((p) => p.id === b.dataset.partida); await carregar(); desenhar(); }));
@@ -90,13 +115,25 @@ async function jogoAoVivo(id) {
       const faccoes = $('#jn-fac').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
       if (faccoes.length < 1) return aviso('Informe ao menos uma facção.', true);
       try {
-        const [nova] = await q(sb.from('partidas').insert({ evento_id: id, nome: $('#jn-nome').value.trim(), ordem: partidas.length + 1, modalidade: e.modalidade, duracao_min: +$('#jn-dur').value, faccoes, acoes: regra.acoes }).select());
+        const pontosObj = (regra.acoes || []).find((a) => a.chave === 'objetivo')?.pontos || 1;
+        const objetivos = $('#jn-obj').value.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 30).map((l) => {
+          const [nome, pts] = l.split('='); const n = parseInt(String(pts || '').trim(), 10);
+          return { nome: nome.trim().slice(0, 120), pontos: Number.isFinite(n) ? n : pontosObj };
+        }).filter((o) => o.nome);
+        const [nova] = await q(sb.from('partidas').insert({ evento_id: id, nome: $('#jn-nome').value.trim(), ordem: partidas.length + 1, modalidade: e.modalidade, duracao_min: +$('#jn-dur').value, faccoes,
+          acoes: objetivos.length ? (regra.acoes || []).filter((a) => !CHAVES_LANCAMENTO.includes(a.chave)) : regra.acoes, objetivos,
+          conta_baixas: $('#jn-baixas').checked, pontos_baixa: Math.max(0, parseInt($('#jn-pb').value, 10) || 0) }).select());
         atual = nova; await carregar(); desenhar(); aviso('Partida criada.');
       } catch (err) { falha(err); }
     });
   };
 
-  const placar = () => Object.fromEntries((atual.faccoes || []).map((f) => [f, registros.filter((r) => r.tipo === 'ponto' && !r.anulado && r.faccao === f).reduce((t, r) => t + r.pontos, 0)]));
+  const placar = () => Object.fromEntries((atual.faccoes || []).map((f) => [f, registros.filter((r) => (r.tipo === 'ponto' || r.tipo === 'ocorrencia') && !r.anulado && r.faccao === f).reduce((t, r) => t + (r.pontos || 0), 0)]));
+  const baixasDe = (f) => registros.filter((r) => r.acao_chave === 'baixa' && !r.anulado && r.faccao === f).length;
+  const nomeOp = (ing) => { const o = presentes.find((x) => x.id === ing); return o ? `${o.jogo_numero ? '#' + o.jogo_numero + ' ' : ''}${o.participante_nome || 'Operador'}` : ''; };
+  const textoLanc = (r) => r.acao_chave === 'baixa' ? `Baixa${r.ingresso_id ? ' por ' + esc(nomeOp(r.ingresso_id)) : ''}${r.alvo_ingresso_id ? ' em ' + esc(nomeOp(r.alvo_ingresso_id)) : ''}`
+    : r.acao_chave === 'objetivo' && r.objetivo ? `Objetivo cumprido: ${esc(r.objetivo)}${r.ingresso_id ? ' · ' + esc(nomeOp(r.ingresso_id)) : ''}`
+    : r.acao_chave === 'infracao' ? `Infração: ${esc(r.infracao || '')}${r.ingresso_id ? ' · ' + esc(nomeOp(r.ingresso_id)) : ''}` : null;
   const ROT_TIPO = { inicio: 'Início da partida', pausa: 'Jogo pausado', retomada: 'Jogo retomado', fim: 'Fim da partida', ponto: 'Pontuação', ocorrencia: 'Ocorrência', nota: 'Anotação' };
 
   const desenharPainel = () => {
@@ -112,7 +149,9 @@ async function jogoAoVivo(id) {
         <p class="vazio" id="jg-resta"></p>
         <div class="acoes jg-controles">${botoes}</div></div>
       <div class="jg-placar">${(p.faccoes || []).map((f) => `<div class="caixa jg-faccao"><h3>${esc(f)}</h3><b class="jg-pontos">${pl[f]}</b>
-        ${conduz && (p.status === 'em_andamento' || p.status === 'pausada') ? `<div class="acoes">${(p.acoes || []).map((a) => `<button class="btn sec mini" type="button" data-ponto="${esc(a.chave)}" data-faccao="${esc(f)}">${esc(a.rotulo)} ${a.pontos > 0 ? '+' : ''}${a.pontos}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
+        ${p.conta_baixas ? `<span class="jg-baixas">${baixasDe(f)} ${baixasDe(f) === 1 ? 'baixa' : 'baixas'}</span>` : ''}
+        ${conduz && (p.status === 'em_andamento' || p.status === 'pausada') ? `<div class="acoes">${(p.acoes || []).filter((a) => !(p.objetivos || []).length || !CHAVES_LANCAMENTO.includes(a.chave)).map((a) => `<button class="btn sec mini" type="button" data-ponto="${esc(a.chave)}" data-faccao="${esc(f)}">${esc(a.rotulo)} ${a.pontos > 0 ? '+' : ''}${a.pontos}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
+      ${painelLancar(p)}
       <div class="caixa"><h2>Registrar agora</h2>
         <form id="jg-reg"><div class="campos-form">
           <label>Tipo<select id="jr-tipo"><option value="ocorrencia">Ocorrência</option><option value="nota">Anotação do jogo</option></select></label>
@@ -135,7 +174,7 @@ async function jogoAoVivo(id) {
       <div class="caixa"><div class="linha"><h2>Linha do tempo</h2><span class="vazio">${registros.length} ${registros.length === 1 ? 'registro' : 'registros'}</span></div>
         ${registros.length ? `<div class="jg-linha-tempo">${registros.map((r) => `<div class="jg-reg ${r.tipo}${r.anulado ? ' anulado' : ''}">
           <span class="jg-min">${relogio(r.segundo)}</span>
-          <div><b>${ROT_TIPO[r.tipo]}${r.tipo === 'ponto' ? `: ${esc(r.acao_rotulo || '')} (${r.pontos > 0 ? '+' : ''}${r.pontos})` : ''}${r.faccao ? ' · ' + esc(r.faccao) : ''}</b>
+          <div><b>${textoLanc(r) ? textoLanc(r) + (r.pontos ? ` (${r.pontos > 0 ? '+' : ''}${r.pontos})` : '') : `${ROT_TIPO[r.tipo]}${r.tipo === 'ponto' ? `: ${esc(r.acao_rotulo || '')} (${r.pontos > 0 ? '+' : ''}${r.pontos})` : ''}`}${r.faccao ? ' · ' + esc(r.faccao) : ''}</b>
             ${r.gravidade ? ` <span class="chip ${r.gravidade === 'grave' ? 'vermelho' : r.gravidade === 'media' ? 'alerta' : 'cinza'}">${r.gravidade === 'media' ? 'média' : r.gravidade}</span>` : ''}${r.anulado ? ' <span class="chip cinza">Anulado</span>' : ''}
             ${r.descricao ? `<p>${esc(r.descricao)}</p>` : ''}
             ${r.foto_path ? `<button class="btn sec mini" type="button" data-foto="${esc(r.foto_path)}">Ver foto</button>` : ''}${r.foto_local ? `<img class="jg-foto" src="${esc(r.foto_local)}" alt="Foto do registro">` : ''}${r.pendente ? ' <span class="chip pendente-envio">Não enviado</span>' : ''}
@@ -197,6 +236,7 @@ async function jogoAoVivo(id) {
         falha(err); botao.disabled = false;
       }
     });
+    ligarLancar(p);
     tique();
   };
   const tique = () => {
@@ -207,6 +247,52 @@ async function jogoAoVivo(id) {
     if (r) r.textContent = atual.status === 'preparada' ? `Duração prevista: ${atual.duracao_min} min.` : resta >= 0 ? `Faltam ${relogio(resta)} do tempo previsto (${atual.duracao_min} min).` : `Tempo previsto estourado em ${relogio(-resta)}.`;
     t.classList.toggle('estourado', resta < 0 && atual.status !== 'encerrada');
   };
+  // Lançar: baixa, objetivo cumprido ou infração, com time e operador
+  let tipoLanc = null;
+  function painelLancar(p) {
+    if (p.status === 'preparada' && !registra) return '';
+    const rodando = p.status === 'em_andamento' || p.status === 'pausada';
+    const tipos = [...(rodando && conduz && p.conta_baixas ? [['baixa', 'Baixa']] : []), ...(rodando && conduz && (p.objetivos || []).length ? [['objetivo', 'Objetivo cumprido']] : []), ['infracao', 'Infração']];
+    if (!tipos.find((t) => t[0] === tipoLanc)) tipoLanc = tipos[0][0];
+    const pen = Math.abs((regra.acoes || []).find((a) => a.chave === 'penalidade')?.pontos || 0);
+    const ops = (fac) => presentes.filter((o) => !fac || !o.jogo_faccao || o.jogo_faccao === fac).sort((a, b) => (a.jogo_numero || 999) - (b.jogo_numero || 999))
+      .map((o) => `<option value="${o.id}">${o.jogo_numero ? '#' + o.jogo_numero + ' · ' : ''}${esc(o.participante_nome || 'Operador')}${o.jogo_faccao ? ' (' + esc(o.jogo_faccao) + ')' : ''}</option>`).join('');
+    return `<div class="caixa jg-lancar"><h2>Lançar</h2>
+      <div class="jg-tipos" role="tablist">${tipos.map(([k, r]) => `<button type="button" role="tab" class="${k === tipoLanc ? 'ativa' : ''}" aria-selected="${k === tipoLanc}" data-tipo-lanc="${k}">${r}</button>`).join('')}</div>
+      <form id="jg-lanc"><div class="campos-form">
+        ${tipoLanc === 'objetivo' ? `<label>Objetivo cumprido<select id="jl-obj" required>${(p.objetivos || []).map((o, i) => `<option value="${i}">${esc(o.nome)} (${o.pontos > 0 ? '+' : ''}${o.pontos})</option>`).join('')}</select></label>` : ''}
+        ${tipoLanc === 'infracao' ? `<label>Infração<select id="jl-inf" required>${INFRACOES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}
+        <label>Time${tipoLanc === 'infracao' ? ' (de quem cometeu)' : ''}<select id="jl-fac"${tipoLanc === 'infracao' ? '' : ' required'}>${tipoLanc === 'infracao' ? '<option value="">Sem time</option>' : ''}${(p.faccoes || []).map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>
+        <label>${tipoLanc === 'baixa' ? 'Quem fez a baixa' : tipoLanc === 'objetivo' ? 'Quem cumpriu' : 'Quem cometeu'}<select id="jl-op"><option value="">Não identificado</option>${ops(tipoLanc === 'infracao' ? '' : (p.faccoes || [])[0])}</select></label>
+        ${tipoLanc === 'baixa' ? `<label>Quem levou a baixa (opcional)<select id="jl-alvo"><option value="">Não identificado</option>${ops('')}</select></label>` : ''}
+        ${tipoLanc === 'infracao' ? `<label>Pontos a descontar do time<input type="number" id="jl-pen" min="0" max="1000" step="1" value="${pen}"></label>
+          <label>Gravidade<select id="jl-grav"><option value="leve">Leve</option><option value="media" selected>Média</option><option value="grave">Grave</option></select></label>
+          <label>Detalhes (opcional)<input id="jl-desc" maxlength="300" placeholder="Ex.: atirou de dentro da área segura"></label>` : ''}
+      </div>
+      ${tipoLanc === 'baixa' ? '<p class="vazio">A baixa só conta ponto: quem leva continua no jogo e volta pelo médico ou pela base.</p>' : ''}
+      ${!presentes.length ? '<p class="vazio">Os operadores aparecem aqui depois da entrada na portaria.</p>' : ''}
+      <button class="btn" type="submit">${tipoLanc === 'baixa' ? 'Lançar baixa' : tipoLanc === 'objetivo' ? 'Lançar objetivo cumprido' : 'Lançar infração'}</button></form></div>`;
+  }
+  function ligarLancar(p) {
+    const f = $('#jg-lanc'); if (!f) return;
+    $$('[data-tipo-lanc]').forEach((b) => b.addEventListener('click', () => { tipoLanc = b.dataset.tipoLanc; desenharPainel(); }));
+    const ops = (fac) => presentes.filter((o) => !fac || !o.jogo_faccao || o.jogo_faccao === fac).sort((a, b) => (a.jogo_numero || 999) - (b.jogo_numero || 999))
+      .map((o) => `<option value="${o.id}">${o.jogo_numero ? '#' + o.jogo_numero + ' · ' : ''}${esc(o.participante_nome || 'Operador')}${o.jogo_faccao ? ' (' + esc(o.jogo_faccao) + ')' : ''}</option>`).join('');
+    $('#jl-fac').addEventListener('change', () => { const v = $('#jl-op').value; $('#jl-op').innerHTML = '<option value="">Não identificado</option>' + ops($('#jl-fac').value); $('#jl-op').value = v; });
+    $('#jl-op').addEventListener('change', () => { const o = presentes.find((x) => x.id === $('#jl-op').value); if (o?.jogo_faccao && [...$('#jl-fac').options].some((x) => x.value === o.jogo_faccao)) $('#jl-fac').value = o.jogo_faccao; });
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const bt = $('button[type=submit]', f); bt.disabled = true;
+      const a = { evento: id, partida: p.id, tipo: tipoLanc, faccao: $('#jl-fac').value || null, ingresso: $('#jl-op').value || null, alvo: $('#jl-alvo')?.value || null,
+        objetivo: tipoLanc === 'objetivo' ? +$('#jl-obj').value : null, infracao: $('#jl-inf')?.value || null, penalidade: +($('#jl-pen')?.value || 0), gravidade: $('#jl-grav')?.value || null, descricao: $('#jl-desc')?.value || null };
+      try {
+        const r = await acaoOuFila(() => q(sb.rpc('partida_lancar', { p_partida: p.id, p_tipo: a.tipo, p_faccao: a.faccao, p_ingresso: a.ingresso, p_alvo: a.alvo, p_objetivo: a.objetivo,
+          p_infracao: a.infracao, p_penalidade: a.penalidade, p_descricao: a.descricao, p_gravidade: a.gravidade })), 'jogo_lancar', a, `${tipoLanc === 'baixa' ? 'Baixa' : tipoLanc === 'objetivo' ? 'Objetivo' : 'Infração'} · ${p.nome}`);
+        aviso(r.offline ? 'Guardado neste aparelho. Será enviado quando a conexão voltar.' : tipoLanc === 'baixa' ? 'Baixa lançada.' : tipoLanc === 'objetivo' ? 'Objetivo lançado.' : 'Infração lançada.');
+        await carregar(); desenharPainel();
+      } catch (err) { falha(err); bt.disabled = false; }
+    });
+  }
   const desenhar = () => { desenharLista(); desenharPainel(); };
 
   try { await carregar(); } catch (err) { return falha(err); }
@@ -215,7 +301,7 @@ async function jogoAoVivo(id) {
   // Sincroniza com o que os outros colaboradores registraram, sem atrapalhar quem está digitando
   jogoSinc = setInterval(async () => {
     if (!$('#jg-painel')) return pararJogo();
-    if (document.hidden || document.activeElement?.closest('#jg-reg, #jg-nova, #jg-destaque')) return;
+    if (document.hidden || document.activeElement?.closest('#jg-reg, #jg-nova, #jg-destaque, #jg-lanc')) return;
     try { const antes = JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length]); await carregar();
       if (antes !== JSON.stringify([partidas.map((x) => x.status), registros.length, registros.filter((x) => x.anulado).length])) desenhar(); } catch { /* tenta de novo no próximo ciclo */ }
   }, 6000);

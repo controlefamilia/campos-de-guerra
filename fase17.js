@@ -79,23 +79,35 @@ async function recebimentoAsaas(campoId) {
   ligarForm();
 }
 
-/* ---------------- Operador: Pix com confirmação automática ---------------- */
-let pixAutoTimer = null;
-async function pixAutomatico(ingressoId, total) {
+/* ---------------- Operador: pagamento online pelo Asaas do campo (Pix, débito ou crédito) ----------------
+   O operador paga ingresso + "Taxa Administrativa do Site" (o que o Asaas desconta daquela forma de pagamento).
+   O total cai na conta do campo; depois do desconto do Asaas, o campo fica com o valor do ingresso. */
+const TAXAS_ONLINE = { pix: { fixo: 215, pct: 0, nome: 'Pix' }, debito: { fixo: 35, pct: 0.0189, nome: 'Cartão de débito' }, credito: { fixo: 49, pct: 0.0299, nome: 'Cartão de crédito' } };
+function comTaxa(centavos, metodo) {
+  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix;
+  const total = Math.ceil((centavos + t.fixo) / (1 - t.pct));
+  return { ingressos: centavos, taxa: total - centavos, total };
+}
+const contaTaxa = (centavos, metodo, qtd = 1) => { const c = comTaxa(centavos, metodo);
+  return `<div class="conta-taxa"><span>${qtd > 1 ? qtd + ' ingressos' : 'Ingresso'}</span><b>${brl(c.ingressos)}</b><span>Taxa Administrativa do Site</span><b>${brl(c.taxa)}</b>
+    <span class="conta-total">Total a pagar</span><b class="conta-total">${brl(c.total)}</b></div>`; };
+// Botões das três formas, com o total de cada uma
+const opcoesPagamentoOnline = (ingressoId, centavos, evento = '') => `<div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => {
+  const c = comTaxa(centavos, k);
+  return `<button type="button" class="pag-opcao" data-pagar-online="${ingressoId}" data-metodo="${k}" data-centavos="${centavos}" data-evento="${evento}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`;
+}).join('')}</div>`;
+function ligarPagamentoOnline(raiz = document) {
+  $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo)));
+}
+
+let pixAutoTimer = null, CPF_PAGANTE = ''; // CPF só na memória desta aba (não fica gravado no aparelho)
+const pixAutomatico = (ingressoId, centavos) => pagarOnline(ingressoId, centavos, 'pix');
+async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
   clearTimeout(pixAutoTimer);
-  const m = abrirModal(`<h2>Pix de ${brl(total)}</h2><div id="pa-corpo"><p class="vazio">Gerando o Pix…</p></div>`);
+  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix, conta = comTaxa(centavos, metodo);
+  const m = abrirModal(`<h2>${t.nome} · ${brl(conta.total)}</h2>${contaTaxa(centavos, metodo)}<div id="pa-corpo"><p class="vazio">Preparando o pagamento…</p></div>`);
   const corpo = $('#pa-corpo', m);
-  const mostrar = (r) => {
-    if (r.status === 'pago') { fecharModal(); aviso('Pagamento confirmado! O QR de entrada está liberado e foi para o seu e-mail.'); rotear(); return; }
-    if (!r.pix) { corpo.innerHTML = '<p>O Pix não pôde ser gerado agora. Tente de novo em instantes.</p>'; return; }
-    corpo.innerHTML = `${r.teste ? '<p class="ck-alerta">Ambiente de teste do Asaas: nenhum valor real é cobrado.</p>' : ''}
-      <p class="ck-passo">Abra o app do banco, escolha <b>Pix</b> e leia o QR Code. O dinheiro vai direto para a conta do campo.</p>
-      <div class="ck-qr"><img src="data:image/png;base64,${r.pix.imagem}" alt="QR Code Pix de ${brl(r.valor_centavos)}" width="220" height="220"></div>
-      <label class="ck-copia">Pix copia e cola<span><input readonly value="${esc(r.pix.copiaecola)}" id="pa-copia"><button class="btn" type="button" id="pa-copiar">Copiar</button></span></label>
-      <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Aguardando o pagamento… esta tela confirma sozinha.</p>`;
-    $('#pa-copiar', m).addEventListener('click', async (e) => {
-      try { await navigator.clipboard.writeText(r.pix.copiaecola); e.currentTarget.textContent = 'Copiado!'; } catch { $('#pa-copia', m).select(); }
-    });
+  const esperar = () => {
     const conferir = async () => {
       if (!document.body.contains(corpo)) return;
       try { const n = await chamarAsaasCampo({ acao: 'consultar', ingresso_id: ingressoId }); if (n.status === 'pago') { mostrar(n); return; } } catch { /* tenta de novo */ }
@@ -103,19 +115,40 @@ async function pixAutomatico(ingressoId, total) {
     };
     pixAutoTimer = setTimeout(conferir, 5000);
   };
+  const mostrar = (r) => {
+    if (r.status === 'pago') { fecharModal(); aviso('Pagamento confirmado! O QR de entrada está liberado e foi para o seu e-mail.'); rotear(); return; }
+    const teste = r.teste ? '<p class="ck-alerta">Ambiente de teste do Asaas: nenhum valor real é cobrado.</p>' : '';
+    if (metodo !== 'pix') {
+      if (!r.pagina) { corpo.innerHTML = '<p>O pagamento com cartão não pôde ser aberto agora. Tente de novo em instantes.</p>'; return; }
+      corpo.innerHTML = `${teste}<p class="ck-passo">Toque no botão para pagar com <b>${t.nome.toLowerCase()}</b> na página segura do Asaas.${metodo === 'debito' ? ' Lá, escolha <b>Cartão de débito</b>.' : ''} O valor vai direto para a conta do campo.</p>
+        <a class="btn" href="${esc(r.pagina)}" target="_blank" rel="noopener">Pagar ${brl(r.valor_centavos)} no cartão</a>
+        <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Depois de pagar, volte aqui: esta tela confirma sozinha.</p>`;
+      esperar(); return;
+    }
+    if (!r.pix) { corpo.innerHTML = '<p>O Pix não pôde ser gerado agora. Tente de novo em instantes.</p>'; return; }
+    corpo.innerHTML = `${teste}
+      <p class="ck-passo">Abra o app do banco, escolha <b>Pix</b> e leia o QR Code. O dinheiro vai direto para a conta do campo.</p>
+      <div class="ck-qr"><img src="data:image/png;base64,${r.pix.imagem}" alt="QR Code Pix de ${brl(r.valor_centavos)}" width="220" height="220"></div>
+      <label class="ck-copia">Pix copia e cola<span><input readonly value="${esc(r.pix.copiaecola)}" id="pa-copia"><button class="btn" type="button" id="pa-copiar">Copiar</button></span></label>
+      <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Aguardando o pagamento… esta tela confirma sozinha.</p>`;
+    $('#pa-copiar', m).addEventListener('click', async (e) => {
+      try { await navigator.clipboard.writeText(r.pix.copiaecola); e.currentTarget.textContent = 'Copiado!'; } catch { $('#pa-copia', m).select(); }
+    });
+    esperar();
+  };
   const pedirCpf = (msg) => {
-    corpo.innerHTML = `<p>${esc(msg || 'Para gerar o Pix, o Asaas pede o CPF de quem está pagando.')}</p>
+    corpo.innerHTML = `<p>${esc(msg || 'Para gerar o pagamento, o Asaas pede o CPF de quem está pagando.')}</p>
       <form id="pa-cpf"><label>CPF de quem paga<input id="pa-doc" required inputmode="numeric" maxlength="18" placeholder="Só números" autocomplete="off"></label>
-      <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Gerar Pix</button></div></form>`;
+      <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Continuar</button></div></form>`;
     $('[data-f]', m).addEventListener('click', fecharModal);
     $('#pa-cpf', m).addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const bt = $('#pa-cpf [type=submit]', m); bt.disabled = true; bt.textContent = 'Gerando…';
-      try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, cpf: $('#pa-doc', m).value })); }
+      try { const cpf = $('#pa-doc', m).value; const r = await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo, cpf }); CPF_PAGANTE = cpf; mostrar(r); }
       catch (e) { if (/CPF/i.test(e.message)) pedirCpf(e.message); else corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
     });
   };
-  try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId })); }
+  try { mostrar(await chamarAsaasCampo({ acao: 'pagar', ingresso_id: ingressoId, metodo, cpf: CPF_PAGANTE || undefined })); }
   catch (e) { if (/CPF/i.test(e.message)) pedirCpf(); else corpo.innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 

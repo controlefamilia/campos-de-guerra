@@ -100,7 +100,7 @@ function renderNavAntigo() {
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
       html += link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
-        + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
+        + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
     html = `<span class="chip">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
@@ -458,7 +458,14 @@ function cadastro() {
       email: $('#email').value.trim(), password: $('#senha').value,
       options: { data: { nome: $('#nome').value.trim(), telefone: $('#telefone').value.trim(), aceite_termos: 'true', data_nascimento: nasc } },
     });
-    if (error) return aviso(/already registered/i.test(error.message) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.' : error.message, true);
+    if (error) {
+      const m = error.message || '';
+      return aviso(/already registered|already been registered/i.test(m) ? 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" no login.'
+        : /invalid/i.test(m) && /email/i.test(m) ? 'Este e-mail não é válido. Confira se digitou certo.'
+        : /password/i.test(m) ? 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.'
+        : /rate limit|too many|seconds/i.test(m) ? 'Muitas tentativas seguidas. Espere um minuto e tente de novo.'
+        : /fetch|network/i.test(m) ? 'Sem conexão. Confira a internet e tente de novo.' : m, true);
+    }
     rastrear('cadastro', {});
     if (!data.session) { app.innerHTML = '<div class="caixa estreita"><h1>Confirme seu e-mail</h1><p>Enviamos um link de confirmação para o seu e-mail. Abra o link e depois entre com sua senha.</p><a class="btn" href="#/entrar">Ir para o login</a></div>'; return; }
     await carregarSessao();
@@ -544,6 +551,7 @@ async function painel() {
       <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
   }
   app.innerHTML = html;
+  if (typeof carregarMenuPainel === 'function') carregarMenuPainel(true).then(() => renderLateral()).catch(() => {});
   atalhosDeJogo().catch(() => {});
   reservasPendentes().catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
@@ -614,10 +622,12 @@ async function painelCampo(id) {
       ${ehAdmin() ? `<label class="inline"><input type="checkbox" id="c-aprovado"${c.aprovado ? ' checked' : ''}> Campo aprovado pelo Admin Master</label>
       <label>Organização (cliente da plataforma)<select id="c-org"><option value="">Sem organização</option>${orgs.map((o) => `<option value="${o.id}"${o.id === c.organizacao_id ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></label>` : ''}
       <button class="btn" type="submit">Salvar dados do campo</button></form>
-    </div><div class="caixa" id="recebimento-asaas" data-perm="equipe.gerenciar"></div>${gerentesHtml}`;
+    </div><div class="caixa" id="recebimento-asaas" data-perm="equipe.gerenciar"></div>${gerentesHtml}
+    <div class="caixa" data-perm="sancoes.gerenciar"><h2>Advertências e exclusões</h2><div id="sancoes-campo"><p class="carregando">Carregando…</p></div></div>`;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   if (perms.includes('equipe.gerenciar')) { equipeDoCampo(id, perms); recebimentoAsaas(id); }
-  if (perms.includes('campo.editar')) imagensDoCampo(c);
+  if (perms.includes('sancoes.gerenciar') && typeof sancoesDoCampo === 'function') sancoesDoCampo(id, perms).catch(falha);
+  if (perms.includes('campo.editar')) { imagensDoCampo(c); ligarClassesCampo().catch(() => {}); }
   app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div><div id="fidelidade-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
   if (perms.includes('fidelidade.gerenciar')) campanhasPainel('#fidelidade-campo', id).catch(falha);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
@@ -658,7 +668,7 @@ async function painelCampo(id) {
 async function painelEvento(id) {
   if (!exigirLogin()) return;
   const [gerencia, lerQr] = await Promise.all([q(sb.rpc('gerencia_evento', { p_evento: id })), q(sb.rpc('pode_ler_qr', { p_evento: id }))]);
-  const e = await q(sb.from('eventos').select('*, campo:campos(id, nome, limites_fps, aceita_iniciante)').eq('id', id).maybeSingle());
+  const e = await q(sb.from('eventos').select('*, campo:campos(id, nome, limites_fps, aceita_iniciante, bbs_aceitas)').eq('id', id).maybeSingle());
   const minha = (await q(sb.from('evento_colaboradores').select('funcao').eq('evento_id', id).eq('user_id', user.id)))[0];
   if (!e || (!gerencia && !minha)) return negado('Este jogo não está liberado para o seu login.');
   const perms = e.campo ? await q(sb.rpc('minhas_permissoes', { p_campo: e.campo.id })) : [];
@@ -668,7 +678,10 @@ async function painelEvento(id) {
     ${lerQr ? `<a class="btn grande" href="#/painel/evento/${id}/qr">Portaria: QR Code, busca por nome e venda na hora</a>` : '<p class="vazio">A portaria não está liberada para o seu login neste jogo.</p>'}`;
   if (perms.includes('jogo.conduzir') || perms.includes('jogo.registrar')) html += `<a class="btn grande" href="#/painel/evento/${id}/jogo">Jogo ao vivo: cronômetro, placar e registros</a>`;
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
+  if (perms.includes('transmissao.exibir') || perms.includes('jogo.conduzir')) html += `<a class="btn sec" href="#/painel/evento/${id}/transmissao">Transmissão ao vivo (telão)</a>`;
   html += '<div id="mapa-painel"></div>';
+  if (perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) html += '<div class="caixa"><h2>Times do jogo</h2><div id="times-jogo"><p class="carregando">Carregando…</p></div></div>';
+  html += '<div class="caixa" data-perm="cronagem.registrar"><h2>Cronagem</h2><div id="cronagem-jogo"><p class="carregando">Carregando…</p></div></div>';
   if (gerencia) {
     const [ings, cols, lancs] = await Promise.all([
       q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at')),
@@ -743,6 +756,8 @@ async function painelEvento(id) {
   app.innerHTML = html;
   $$('[data-perm]').forEach((el) => { if (!perms.includes(el.dataset.perm)) el.remove(); });
   blocoMapaMissao('#mapa-painel', id).catch(() => {});
+  if (perms.includes('cronagem.registrar') && typeof cronagemDoJogo === 'function') cronagemDoJogo(e).catch(falha);
+  if ((perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) && typeof timesDoJogoPainel === 'function') timesDoJogoPainel(e).catch(falha);
   if (!gerencia) return;
   ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at'))));
   $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
@@ -1309,9 +1324,10 @@ async function usuarioPermissoes(id) {
 
 // Funções de colaborador: cada uma é um pacote pronto de permissões, que o Comando aplica e ainda pode ajustar
 const FUNCOES_COLAB = {
-  portaria: { nome: 'Portaria', resumo: 'Lê o QR Code, registra entrada e saída, confirma pagamento e cuida do aluguel de equipamentos.', chaves: ['ingressos.ver', 'ingressos.confirmar_pagamento', 'portaria.ler_qr', 'estoque.gerenciar'] },
-  arbitro: { nome: 'Árbitro de campo', resumo: 'Conduz o jogo: inicia, pausa e encerra, registra pontuação e ocorrências e lança a súmula.', chaves: ['ingressos.ver', 'jogo.conduzir', 'jogo.registrar', 'ocorrencias.gerenciar', 'resultados.lancar'] },
+  portaria: { nome: 'Portaria', resumo: 'Lê o QR Code, registra entrada e saída, confirma pagamento e cuida do aluguel de equipamentos.', chaves: ['ingressos.ver', 'ingressos.confirmar_pagamento', 'portaria.ler_qr', 'estoque.gerenciar', 'cronagem.registrar'] },
+  arbitro: { nome: 'Árbitro de campo', resumo: 'Conduz o jogo: inicia, pausa e encerra, registra pontuação e ocorrências e lança a súmula.', chaves: ['ingressos.ver', 'jogo.conduzir', 'jogo.registrar', 'ocorrencias.gerenciar', 'resultados.lancar', 'cronagem.registrar'] },
   suporte: { nome: 'Suporte de campo', resumo: 'Apoia o jogo em campo: registra acontecimentos e ocorrências com foto em tempo real.', chaves: ['jogo.registrar'] },
+  transmissor: { nome: 'Transmissor', resumo: 'Abre a transmissão ao vivo no telão: tempo, placar, baixas, objetivos, infrações e o mapa com os operadores.', chaves: ['transmissao.exibir'] },
 };
 
 // Comando com "equipe.gerenciar": colaboradores do campo e o que cada um pode fazer
@@ -1369,7 +1385,7 @@ async function equipeDoCampo(campoId, minhas) {
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
   [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/assinar\/([a-z_]+)(?:\?(.*))?$/, checkoutPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/app$/, baixarApp], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
-  [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/senha$/, senha],
+  [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/alugueis$/, (...x) => meusAlugueis(...x)], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
   [/^\/hall$/, hallPage], [/^\/lojas$/, (...a) => (VITRINE_LIGADA ? lojas(...a) : lojasEmBreve())], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/minha-loja(?:\/([0-9a-f-]{36}))?(?:\?.*)?$/, (...a) => (VITRINE_LIGADA || ehAdmin() || ehLojista ? minhaLoja(...a) : lojasEmBreve())], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
@@ -1379,14 +1395,20 @@ const rotas = AREA === 'site' ? [
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
-  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo],
+  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo], [new RegExp(`^/painel/evento/${ID}/transmissao$`), (...x) => transmissaoPagina(...x)], [new RegExp(`^/painel/campo/${ID}/aluguel$`), (...x) => lojaAluguel(...x)],
 ];
 let navegacao = 0;
 async function rotear() {
   const atual = ++navegacao;
+  rotear.carregando = Date.now();
   await pararLeitor();
   renderNav();
-  const caminho = location.hash.slice(1) || ROTA_INICIAL || '/';
+  if (AREA !== 'site' && user && typeof carregarMenuPainel === 'function' && !MENU_PAINEL) carregarMenuPainel().then(() => renderLateral()).catch(() => {});
+  const bruto = location.hash.slice(1) || ROTA_INICIAL || '/';
+  const caminho = typeof separarSecao === 'function' ? separarSecao(bruto) : bruto;
+  // Mesma tela de novo (depois de salvar): não pisca "Carregando" e a tela fica onde estava
+  const mesmaTela = rotear.ultima === location.hash, yAntes = window.scrollY;
+  rotear.ultima = location.hash;
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
@@ -1401,16 +1423,38 @@ async function rotear() {
   for (const [re, fn] of rotas) {
     const m = caminho.match(re);
     if (!m) continue;
-    app.innerHTML = '<p class="carregando">Carregando…</p>';
+    if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
-    try { await fn(...m.slice(1)); }
-    catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
-    window.scrollTo(0, 0);
+    ROTA_FN = fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1] || '';
+    const nomeRota = ROTA_FN;
+    for (const [n, nav] of ROTAS_EM_CURSO) if (nav !== atual && n !== nomeRota) ROTAS_VELHAS.add(n);
+    ROTAS_VELHAS.delete(nomeRota); ROTAS_EM_CURSO.set(nomeRota, atual);
+    const fimRota = () => { if (ROTAS_EM_CURSO.get(nomeRota) === atual) ROTAS_EM_CURSO.delete(nomeRota); else if (nomeRota !== ROTA_FN) ROTAS_VELHAS.delete(nomeRota); };
+    try { await fn(...m.slice(1)); fimRota(); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
+    catch (err) { fimRota(); if (atual === navegacao) rotear.carregando = false; const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
+    window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;
   }
   app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="#/">Voltar ao início</a></div>';
 }
 
+// Toque rápido entre telas: uma tela antiga que termina de carregar depois não pode apagar a tela nova
+const NOMES_ROTA = new Set(rotas.map(([, fn]) => fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1]).filter(Boolean));
+let ROTA_FN = '';
+const ROTAS_EM_CURSO = new Map(), ROTAS_VELHAS = new Set(); // telas que ainda carregam de navegações antigas
+(() => {
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (!d?.set) return;
+  Object.defineProperty(app, 'innerHTML', { configurable: true, get() { return d.get.call(this); },
+    set(v) {
+      if (ROTA_FN) {
+        const pilha = new Error().stack || '';
+        const nomes = [...pilha.matchAll(/(?:at (?:async )?([\w$]+)[ (]|^([\w$]+)@)/gm)].map((x) => x[1] || x[2]);
+        if (nomes.some((n) => ROTAS_VELHAS.has(n)) && !nomes.includes(ROTA_FN)) return; // tela antiga: ignora
+      }
+      d.set.call(this, v);
+    } });
+})();
 window.addEventListener('hashchange', rotear);
 renderRodape();
 carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});

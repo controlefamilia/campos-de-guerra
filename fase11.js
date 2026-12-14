@@ -83,7 +83,7 @@ function atualizarNuvem() {
   el.className = 'nuvem ' + (OFF.online ? 'on' : 'off');
   el.title = OFF.online ? 'Online: conectado ao servidor' : 'Offline: sem conexão com o servidor. O que você fizer fica guardado neste aparelho.';
   el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10.5a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.4 10.1 4 4 0 0 0 7 18z"/>${OFF.online ? '' : '<path d="M4 4l16 16" class="corte"/>'}</svg>
-    <span class="nuvem-nome">${esc((perfil?.nome || '').split(' ')[0] || 'Conta')}</span>${n ? `<span class="nuvem-fila" title="Registros guardados neste aparelho">${n}</span>` : ''}
+    <span class="nuvem-nome">${esc((perfil?.nome || '').split(' ')[0] || 'Conta')}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}</span>${n ? `<span class="nuvem-fila" title="Registros guardados neste aparelho">${n}</span>` : ''}
     <span class="so-leitor">${OFF.online ? 'Sistema online' : 'Sistema offline'}</span>`;
 }
 
