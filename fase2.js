@@ -172,13 +172,15 @@ function chavePixPadrao(chave) {
   if ((d.length === 12 || d.length === 13) && d.startsWith('55')) return '+' + d;
   return k;
 }
-function pixBrCode({ chave, nome, cidade, centavos, txid }) {
+function pixBrCode({ chave, nome, cidade, centavos }) {
   const campo = (id, v) => id + String(v.length).padStart(2, '0') + v;
   const limpo = (s, max) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').trim().toUpperCase().slice(0, max);
   const corpo = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', chavePixPadrao(chave)))
     + campo('52', '0000') + campo('53', '986') + (centavos > 0 ? campo('54', (centavos / 100).toFixed(2)) : '')
     + campo('58', 'BR') + campo('59', limpo(nome, 25) || 'CAMPO') + campo('60', limpo(String(cidade || '').split(' - ')[0], 15) || 'BRASIL')
-    + campo('62', campo('05', limpo(txid, 25).replace(/ /g, '') || '***')) + '6304';
+    // Identificador sempre "***": muitos bancos recebedores (Mercado Pago, PicPay, Nubank...) recusam Pix de chave fixa
+    // com identificador próprio. O código da reserva vai na tela e na mensagem do comprovante.
+    + campo('62', campo('05', '***')) + '6304';
   return corpo + crc16Pix(corpo);
 }
 const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;

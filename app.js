@@ -231,7 +231,7 @@ async function eventosPagina() {
   app.innerHTML = `
     ${capaPagina('eventos', 'Agenda', 'Jogos', 'Todos os jogos abertos nos campos da plataforma.')}
     <div class="caixa busca busca-compacta" id="busca-eventos">
-      ${barraBusca('b', 'Buscar jogo, campo ou cidade')}
+      ${barraBusca('b', 'Buscar jogo ou campo')}
       <div class="busca-filtros" id="b-filtros"><div class="busca-filtros-dentro"><div class="campos-form">
         <label>Estado<select id="b-uf"><option value="">Todos</option>${opcoes(ufs)}</select></label>
         <label>Modalidade<select id="b-mod"><option value="">Todas</option>${opcoes(modalidades)}</select></label>
