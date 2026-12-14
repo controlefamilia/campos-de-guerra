@@ -66,14 +66,16 @@ function organizarSecoes(caminho) {
       const lk = href && LINKS_SECAO.find(([re]) => re.test(href));
       // Botões grandes (Portaria, Jogo ao vivo, Súmulas, Financeiro) viram itens do menu; ficam guardados escondidos
       if (lk) { links.push({ rot: lk[1], ic: lk[2], href }); el.hidden = true; el.classList.add('sec-link'); return; }
+      // Bloco que só agrupa quadros que chegam depois (estoque, fidelidade, mapa da missão)
+      const grupo = el.tagName === 'DIV' && !el.matches('.caixa, .stats, .grade, .acoes, .linha, .sec-cabeca') && (el.id || !el.className || el.classList.contains('sec-grupo'));
+      if (grupo) { el.classList.add('sec-grupo'); if (!el.querySelector(':scope > .caixa')) return; }
       if (el.classList.contains('sec-cabeca') || (noCabecalho && el.matches('.voltar, h1, span.chip, .meta, p') && !el.matches('.vazio'))) { el.classList.add('sec-cabeca'); return; }
       noCabecalho = false;
-      // Quadros com título viram partes; um bloco que agrupa quadros (estoque, fidelidade) é aberto
-      const caixas = el.matches('.caixa') ? [el] : (el.matches('div:not([class])') && el.querySelector(':scope > .caixa') ? [...el.children].filter((x) => x.matches('.caixa')) : []);
+      // Quadros com título viram partes
+      const caixas = el.matches('.caixa') ? [el] : (grupo ? [...el.children].filter((x) => x.matches('.caixa')) : []);
       const comTitulo = caixas.filter((cx) => cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
       if (comTitulo.length && comTitulo.length === caixas.length) {
         comTitulo.forEach((cx) => { const h = cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'); partes.push({ slug: slugSecao(h.textContent), rot: h.textContent.trim(), els: [cx] }); });
-        if (el !== caixas[0] && !caixas.includes(el)) el.classList.add('sec-grupo');
       } else if (el.matches('.carregando')) { /* nada */ } else resumo.push(el);
     });
     const temResumo = resumo.some((el) => el.textContent.trim() || el.querySelector('img, canvas, iframe, .stat'));
@@ -102,7 +104,7 @@ function organizarSecoes(caminho) {
       if (!document.body.classList.contains('com-secoes')) return;
       clearTimeout(agendado);
       agendado = setTimeout(() => {
-        const solto = [...app.querySelectorAll(':scope > .caixa, :scope > div:not([class]) > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
+        const solto = [...app.querySelectorAll(':scope > .caixa, :scope > .sec-grupo > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
         if (solto) organizarSecoes(location.hash.slice(1).replace(/\/s\/[a-z0-9-]+$/, ''));
       }, 120);
     }).observe(app, { childList: true, subtree: true });
