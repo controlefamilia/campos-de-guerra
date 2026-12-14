@@ -1426,8 +1426,12 @@ async function rotear() {
     if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
     ROTA_FN = fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1] || '';
-    try { await fn(...m.slice(1)); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
-    catch (err) { if (atual === navegacao) rotear.carregando = false; const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
+    const nomeRota = ROTA_FN;
+    for (const [n, nav] of ROTAS_EM_CURSO) if (nav !== atual && n !== nomeRota) ROTAS_VELHAS.add(n);
+    ROTAS_VELHAS.delete(nomeRota); ROTAS_EM_CURSO.set(nomeRota, atual);
+    const fimRota = () => { if (ROTAS_EM_CURSO.get(nomeRota) === atual) ROTAS_EM_CURSO.delete(nomeRota); else if (nomeRota !== ROTA_FN) ROTAS_VELHAS.delete(nomeRota); };
+    try { await fn(...m.slice(1)); fimRota(); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
+    catch (err) { fimRota(); if (atual === navegacao) rotear.carregando = false; const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;
   }
@@ -1437,6 +1441,7 @@ async function rotear() {
 // Toque rápido entre telas: uma tela antiga que termina de carregar depois não pode apagar a tela nova
 const NOMES_ROTA = new Set(rotas.map(([, fn]) => fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1]).filter(Boolean));
 let ROTA_FN = '';
+const ROTAS_EM_CURSO = new Map(), ROTAS_VELHAS = new Set(); // telas que ainda carregam de navegações antigas
 (() => {
   const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
   if (!d?.set) return;
@@ -1445,7 +1450,7 @@ let ROTA_FN = '';
       if (ROTA_FN) {
         const pilha = new Error().stack || '';
         const nomes = [...pilha.matchAll(/(?:at (?:async )?([\w$]+)[ (]|^([\w$]+)@)/gm)].map((x) => x[1] || x[2]);
-        if (nomes.some((n) => NOMES_ROTA.has(n)) && !nomes.includes(ROTA_FN)) return; // tela antiga: ignora
+        if (nomes.some((n) => ROTAS_VELHAS.has(n)) && !nomes.includes(ROTA_FN)) return; // tela antiga: ignora
       }
       d.set.call(this, v);
     } });
