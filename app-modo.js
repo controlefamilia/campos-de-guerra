@@ -67,6 +67,10 @@ function tituloApp() {
   const padrao = AREA === 'site' ? 'Início' : AREA === 'admin' ? 'Admin Master' : 'Painel';
   t = t === TITULO_BASE || !t.endsWith(' · Airsoft Base Brasil') ? padrao : t.replace(' · Airsoft Base Brasil', '');
   if (t === 'Equipe' || t === 'Admin Master') t = padrao;
+  // Telas sem título próprio na aba: usa o título da página (Meus ingressos, Jogos, Avisos…)
+  const h1 = $('main h1')?.textContent.trim();
+  const inicio = /^#?\/?$/.test(location.hash.replace(/^#/, '')) || location.hash === '#/';
+  if (t === padrao && h1 && !inicio && h1.length < 40) t = h1.charAt(0).toUpperCase() + h1.slice(1).toLowerCase();
   el.textContent = t;
 }
 async function contarSino() {
@@ -82,6 +86,7 @@ function renderApp() {
     $('.topo .marca')?.insertAdjacentHTML('afterend', '<b id="app-titulo"></b>');
     const t = document.querySelector('title');
     if (t) new MutationObserver(tituloApp).observe(t, { childList: true });
+    let espera = 0; new MutationObserver(() => { clearTimeout(espera); espera = setTimeout(tituloApp, 150); }).observe(app, { childList: true });
   }
   tituloApp();
   $('#nav').innerHTML = `<span id="nuvem" class="nuvem"></span><a class="app-sino" href="${elo('site', '#/avisos')}" aria-label="Avisos">${ic('sino')}<i id="app-sino-n" hidden></i></a>`;
