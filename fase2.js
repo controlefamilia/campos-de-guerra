@@ -116,8 +116,8 @@ async function evento(id) {
     if (online && metodo && metodo !== 'dinheiro') {
       const c = comTaxa(precoAtual() * ops.length, metodo);
       $('#conta-compra').innerHTML = contaTaxa(precoAtual() * ops.length, metodo, ops.length);
-      $('#total').textContent = brl(c.total);
-    } else { if ($('#conta-compra')) $('#conta-compra').innerHTML = ''; $('#total').textContent = brl(precoAtual() * ops.length); }
+      $('#total').textContent = brl(c.total); $('#total').closest('.total-compra').hidden = true;
+    } else { if ($('#total').closest('.total-compra')) $('#total').closest('.total-compra').hidden = false; if ($('#conta-compra')) $('#conta-compra').innerHTML = ''; $('#total').textContent = brl(precoAtual() * ops.length); }
     $('button[type=submit]', form).textContent = ops.length > 1 ? `Garantir ${ops.length} vagas` : 'Garantir a vaga';
     $$('[data-op-tirar]').forEach((b) => b.addEventListener('click', () => { ops.splice(+b.dataset.opTirar, 1); desenhar(); }));
     $('[data-op-eu]')?.addEventListener('click', () => { if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true); ops.unshift({ id: user.id, nome: perfil?.nome || 'Você', eu: true }); desenhar(); });
