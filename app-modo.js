@@ -47,7 +47,7 @@ function portaApp(caminho) {
 
 // O app é o resumo do site: só o que se usa no dia a dia. Configurações ficam no site completo.
 function menusDoApp(menus) {
-  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
+  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/alugueis', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
   const extra = {
     site: user ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'hall', rot: 'Hall dos Operadores', href: '#/hall' }] : [],
     admin: [{ ic: 'financeiro', rot: 'Recebimentos', href: '#/painel/recebimentos' }],
