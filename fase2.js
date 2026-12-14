@@ -190,7 +190,7 @@ const linkWhats = (numero, texto) => `https://wa.me/${String(numero).replace(/\D
 async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas, classesJogo] = await Promise.all([
-    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp, pix_automatico))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
+    q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp, pix_automatico, classes_aceitas))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
     q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
     q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem')),
   ]);
@@ -202,7 +202,7 @@ async function ingressos() {
     : `<div class="caixa"><span class="chip alerta">Lista de espera</span><h3>${esc(w.evento.titulo)}</h3>
         <p class="vazio">${dataBR(w.evento.data_inicio)} · ${w.quantidade} ${w.quantidade > 1 ? 'vagas' : 'vaga'}. O aviso aparece aqui quando a vaga abrir.</p>
         <a class="btn sec mini" href="/evento/${w.evento_id}">Ver jogo</a></div>`)).join('');
-  app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}${avisos}
+  app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}<div id="em-jogo"></div>${avisos}
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;
       const expirada = i.status === 'aguardando_pagamento' && i.expira_em && new Date(i.expira_em) < agora;
@@ -253,7 +253,7 @@ async function ingressos() {
           <div class="meta"><span>${esc(c.nome)}${c.endereco ? ' · ' + esc(c.endereco) : ''}</span><span>${dataBR(i.evento.data_inicio)}</span>
           <span>${brl(i.valor_centavos)} · ${pagto(i.forma_pagamento)}${i.lote ? ' · ' + esc(i.lote.nome) : ''}</span></div>
           ${i.participante_nome ? `<p>${souTitular ? 'Operador' : 'Ingresso de'}: <b>${esc(i.participante_nome)}</b>${souTitular ? '' : ' <span class="vazio">(comprado por você)</span>'}</p>` : ''}
-          ${editavel && souTitular ? `<label>Função que pretende jogar (opcional; a organização confirma no dia)<select data-classe="${i.id}"><option value="">Sem preferência</option>${classesJogo.map((c) => `<option value="${c.chave}"${c.chave === i.classe ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
+          ${editavel && souTitular ? `<label>Função que pretende jogar (opcional; a organização confirma no dia)<select data-classe="${i.id}"><option value="">Sem preferência</option>${classesJogo.filter((c) => !(i.evento.campo?.classes_aceitas || []).length || i.evento.campo.classes_aceitas.includes(c.chave)).map((c) => `<option value="${c.chave}"${c.chave === i.classe ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>` : ''}
           ${i.status === 'cancelado' && i.cancelado_motivo ? `<p class="vazio">Motivo: ${esc(i.cancelado_motivo)}</p>` : ''}
           ${i.estorno_centavos != null ? `<p class="vazio">${i.estorno_centavos > 0 ? `Valor devolvido: ${brl(i.estorno_centavos)} (${pagto(i.estorno_forma)}) em ${dataBR(i.estornado_em)}.` : 'Cancelado sem devolução de valor.'}</p>` : ''}
           ${pagamento}
@@ -261,6 +261,7 @@ async function ingressos() {
           ${i.status === 'aguardando_pagamento' ? `<button class="btn sec mini" type="button" data-cancelar="${i.id}">Cancelar reserva</button>` : ''}</div>
         </div></div>`;
     }).join('') : (avisos ? '' : '<p class="vazio">Você ainda não tem ingressos.</p><a class="btn" href="#/eventos">Ver jogos</a>')}`;
+  if (typeof cartaoEmJogo === 'function') cartaoEmJogo($('#em-jogo')).catch(() => {});
   $$('[data-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.qr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); });
   $$('[data-pix-qr]').forEach((el) => { const qr = qrcode(0, 'M'); qr.addData(el.dataset.pixQr); qr.make(); el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); });
   $$('[data-pix-auto]').forEach((b) => b.addEventListener('click', () => pixAutomatico(b.dataset.pixAuto, Number(b.dataset.total))));
@@ -505,6 +506,26 @@ async function leitor(id) {
       <div id="pt-ocorrencias"></div></div>`;
   const painelRes = $('#resultado');
   let ocupado = false, ultimo = '', ultimoEm = 0, termoAtual = null;
+  // Times do jogo (da última partida criada; sem partida, os times padrão da modalidade)
+  const faccoesJogo = await comCache('portaria-times:' + id, async () => {
+    const ps = await q(sb.from('partidas').select('faccoes').eq('evento_id', id).order('ordem', { ascending: false }).limit(1)).catch(() => []);
+    if (ps[0]?.faccoes?.length) return ps[0].faccoes;
+    const ev = await q(sb.from('eventos').select('modalidade').eq('id', id).maybeSingle()).catch(() => null);
+    const rg = ev ? await q(sb.from('modalidade_regras').select('faccoes').eq('modalidade', ev.modalidade).maybeSingle()).catch(() => null) : null;
+    return rg?.faccoes?.length ? rg.faccoes : ['Alfa', 'Bravo'];
+  }).catch(() => ['Alfa', 'Bravo']);
+  // Na entrada, a portaria escolhe o time; o sistema dá o número do operador neste jogo
+  const blocoTime = (ingressoId, atual, numero) => `<div class="pt-time" data-pt-ing="${ingressoId}"><b>Time do operador neste jogo</b>
+    <div class="pt-times">${faccoesJogo.map((f) => `<button type="button" class="btn sec${f === atual ? ' ativo' : ''}" data-pt-time="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+    <p class="vazio pt-num">${numero ? `Operador <b>#${numero}</b>${atual ? ' · ' + esc(atual) : ''}` : 'Escolha o time: o número sai na hora.'}</p></div>`;
+  const ligarTime = () => $$('[data-pt-time]', painelRes).forEach((b) => b.addEventListener('click', async () => {
+    const caixa = b.closest('[data-pt-ing]'), ing = caixa.dataset.ptIng;
+    $$('[data-pt-time]', caixa).forEach((x) => x.classList.toggle('ativo', x === b));
+    try {
+      const x = await acaoOuFila(() => q(sb.rpc('definir_time', { p_ingresso: ing, p_faccao: b.dataset.ptTime })), 'time', { evento: id, ingresso: ing, faccao: b.dataset.ptTime }, 'Time ' + b.dataset.ptTime);
+      $('.pt-num', caixa).innerHTML = x.offline ? `Time <b>${esc(b.dataset.ptTime)}</b> guardado neste aparelho. O número sai quando a conexão voltar.` : `Operador <b>#${x.dado?.jogo_numero || '?'}</b> · ${esc(b.dataset.ptTime)}`;
+    } catch (err) { falha(err); }
+  }));
   const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}${extra}`; };
   const vivo = () => location.hash === `#/painel/evento/${id}/qr`;
 
@@ -568,12 +589,13 @@ async function leitor(id) {
       const comprador = r.comprador && r.comprador !== r.cliente ? `Comprado por ${esc(r.comprador)}` : '';
       const menor = r.menor ? `<span class="chip alerta">Menor de idade</span> Responsável: <b>${esc(r.responsavel || '')}</b>${r.parentesco ? ' (' + ({ pai: 'pai', mae: 'mãe', responsavel_legal: 'responsável legal' }[r.parentesco] || '') + ')' : ''}. Confira o documento do responsável e a autorização assinada.` : '';
       const offTxt = r.offline ? '<span class="chip pendente-envio">Offline</span> Registrado neste aparelho: será enviado quando a conexão voltar.' : '';
-      if (r.resultado === 'liberado') mostrar('liberado', 'Entrada liberada', [quem, menor, comprador, offTxt]);
+      if (r.resultado === 'liberado') { mostrar('liberado', 'Entrada liberada', [quem, menor, comprador, offTxt], r.ingresso_id ? blocoTime(r.ingresso_id, r.jogo_faccao, r.jogo_numero) : ''); ligarTime(); }
       else if (r.resultado === 'fora_da_lista') mostrar('negado', 'Não está na lista deste aparelho', ['Sem conexão, só dá para conferir os ingressos baixados até a queda. Busque pelo nome ou faça a venda na hora.']);
       else if (r.resultado === 'fora_do_dia') mostrar('pendente', 'Ainda não é o dia do jogo', [quem, 'A entrada só é registrada a partir de 12 horas antes do início (' + dataBR(r.data_inicio) + ').']);
       else if (r.resultado === 'ja_utilizado') {
         mostrar('negado', r.checkout_em ? 'Já saiu do campo' : 'Já utilizado', [quem, 'Este ingresso entrou em ' + dataBR(r.checkin_em) + '.', r.checkout_em ? 'Saída registrada em ' + dataBR(r.checkout_em) + '.' : ''],
-          `<button class="btn sec" type="button" id="res-saida">${r.checkout_em ? 'Registrar retorno ao campo' : 'Registrar saída'}</button>`);
+          `<button class="btn sec" type="button" id="res-saida">${r.checkout_em ? 'Registrar retorno ao campo' : 'Registrar saída'}</button>${r.ingresso_id && !r.checkout_em ? blocoTime(r.ingresso_id, r.jogo_faccao, r.jogo_numero) : ''}`);
+        ligarTime();
         $('#res-saida').addEventListener('click', async () => { await saida(r.ingresso_id, !r.checkout_em); ultimo = ''; painelRes.innerHTML = '<p class="vazio">Aguardando leitura…</p>'; painelRes.className = 'resultado'; });
       } else if (r.resultado === 'aguardando_pagamento') {
         mostrar('pendente', 'Pagamento pendente', [quem, menor, comprador, `${pagto(r.forma_pagamento)} · ${brl(r.valor_centavos)}`],

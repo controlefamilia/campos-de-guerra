@@ -44,7 +44,7 @@ function itensMenuPainel() {
 
 // Monta o 2º menu a partir das partes da página (cada quadro com título vira uma parte)
 const LINKS_SECAO = [ // botões grandes que viram itens do 2º menu
-  [/\/qr$/, 'Portaria', 'ingresso'], [/\/jogo$/, 'Jogo ao vivo', 'evento'], [/\/resultados$/, 'Súmulas e resultados', 'hall'], [/\/financeiro$/, 'Financeiro', 'financeiro'],
+  [/\/qr$/, 'Portaria', 'ingresso'], [/\/jogo$/, 'Jogo ao vivo', 'evento'], [/\/resultados$/, 'Súmulas e resultados', 'hall'], [/\/financeiro$/, 'Financeiro', 'financeiro'], [/\/transmissao$/, 'Transmissão ao vivo (telão)', 'painel'],
 ];
 function organizarSecoes(caminho) {
   fecharSecoes(true);
@@ -159,3 +159,105 @@ document.addEventListener('submit', (ev) => {
   if (!alvo) return;
   new MutationObserver(() => { if (alvo.textContent.trim()) $$('.salvando').forEach((b) => { b.classList.remove('salvando'); b.removeAttribute('aria-busy'); }); }).observe(alvo, { childList: true, subtree: true });
 })();
+
+/* ---------------- Advertências e expulsões do campo ----------------
+   Advertência: o dono escolhe quantos dias o jogador fica sem comprar ingresso neste campo.
+   3 advertências viram expulsão automática. Expulso não compra mais aqui; só o dono do campo retira a expulsão. */
+async function sancoesDoCampo(campoId, perms) {
+  const alvo = $('#sancoes-campo'); if (!alvo) return;
+  const dono = perms.includes('equipe.gerenciar') || ehAdmin();
+  const [lista, jogadores] = await Promise.all([
+    q(sb.from('campo_sancoes').select('*, jogador:profiles!campo_sancoes_user_id_fkey(nome, email)').eq('campo_id', campoId).order('created_at', { ascending: false }).limit(300)),
+    q(sb.from('ingressos').select('cliente_id, participante_nome, evento:eventos!inner(campo_id)').eq('evento.campo_id', campoId).not('cliente_id', 'is', null).order('created_at', { ascending: false }).limit(600)).catch(() => []),
+  ]);
+  const unicos = [...new Map(jogadores.map((j) => [j.cliente_id, j.participante_nome])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const ativas = lista.filter((s) => !s.retirada_em), hist = lista.filter((s) => s.retirada_em);
+  const advDe = (uid) => lista.filter((s) => s.user_id === uid && s.tipo === 'advertencia' && !s.retirada_em).length;
+  const situacao = (s) => s.tipo === 'expulsao' ? '<span class="chip vermelho">Expulso</span>'
+    : s.bloqueado_ate && new Date(s.bloqueado_ate) > new Date() ? `<span class="chip alerta">Advertência · até ${new Date(s.bloqueado_ate).toLocaleDateString('pt-BR')}</span>` : '<span class="chip cinza">Advertência · prazo cumprido</span>';
+  const linha = (s, retirada) => `<tr><td><b>${esc(s.jogador?.nome || 'Jogador')}</b><br><span class="vazio">${esc(s.jogador?.email || '')}</span></td>
+    <td>${retirada ? '<span class="chip cinza">Retirada</span>' : situacao(s)}${s.automatica ? ' <span class="chip">Automática</span>' : ''}</td>
+    <td>${s.tipo === 'advertencia' ? `${advDe(s.user_id)} de 3` : '—'}</td><td>${esc(s.motivo || '')}<br><span class="vazio">${dataBR(s.created_at)}</span></td>
+    <td>${retirada ? '' : s.tipo === 'expulsao' && !dono ? '<span class="vazio">Só o dono retira</span>' : `<button class="btn sec mini" type="button" data-retirar-sancao="${s.id}">${s.tipo === 'expulsao' ? 'Retirar expulsão' : 'Retirar'}</button>`}</td></tr>`;
+  alvo.innerHTML = `<p class="vazio">Advertência bloqueia a compra de ingresso neste campo pelos dias que você escolher. Com 3 advertências o jogador é expulso automaticamente. Expulso não compra mais ingresso aqui, e só o dono do campo pode retirar a expulsão.</p>
+    <form id="sc-form"><div class="campos-form">
+      <label>Jogador<select id="sc-jogador"><option value="">Escolha quem já jogou aqui…</option>${unicos.map(([uid, nome]) => `<option value="${uid}">${esc(nome || 'Sem nome')}</option>`).join('')}</select></label>
+      <label>Ou o e-mail do jogador<input type="email" id="sc-email" placeholder="email@exemplo.com"></label>
+      <label>Tipo<select id="sc-tipo"><option value="advertencia">Advertência</option><option value="expulsao">Expulsão</option></select></label>
+      <label id="sc-dias-l">Dias sem poder comprar ingresso aqui<input type="number" id="sc-dias" min="0" max="3650" step="1" value="30"></label></div>
+      <label>Motivo<input id="sc-motivo" maxlength="500" required placeholder="Ex.: não assumiu baixas e discutiu com a arbitragem"></label>
+      <button class="btn" type="submit">Aplicar</button></form>
+    <h3>Ativas</h3>
+    ${ativas.length ? `<div class="tabela-box"><table><thead><tr><th>Jogador</th><th>Situação</th><th>Advertências</th><th>Motivo</th><th></th></tr></thead><tbody>${ativas.map((s) => linha(s, false)).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma advertência ou expulsão ativa.</p>'}
+    ${hist.length ? `<details><summary>Histórico (${hist.length})</summary><div class="tabela-box"><table><thead><tr><th>Jogador</th><th>Situação</th><th>Advertências</th><th>Motivo</th><th></th></tr></thead><tbody>${hist.map((s) => linha(s, true)).join('')}</tbody></table></div></details>` : ''}`;
+  $('#sc-tipo').addEventListener('change', () => { $('#sc-dias-l').hidden = $('#sc-tipo').value !== 'advertencia'; });
+  $('#sc-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    try {
+      let uid = $('#sc-jogador').value;
+      if (!uid && $('#sc-email').value.trim()) { const [u] = await q(sb.rpc('buscar_usuario_por_email', { p_email: $('#sc-email').value.trim() })); uid = u?.id; }
+      if (!uid) return aviso('Escolha o jogador na lista ou digite o e-mail dele.', true);
+      const r = await q(sb.rpc('aplicar_sancao', { p_campo: campoId, p_user: uid, p_tipo: $('#sc-tipo').value, p_dias: +$('#sc-dias').value || 0, p_motivo: $('#sc-motivo').value }));
+      aviso(r?.expulso && $('#sc-tipo').value === 'advertencia' ? 'Terceira advertência: o jogador foi expulso do campo.' : $('#sc-tipo').value === 'expulsao' ? 'Expulsão aplicada.' : 'Advertência aplicada.');
+      sancoesDoCampo(campoId, perms);
+    } catch (e) { falha(e); }
+  });
+  $$('[data-retirar-sancao]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return; }
+    try { await q(sb.rpc('retirar_sancao', { p_id: b.dataset.retirarSancao })); aviso('Retirada.'); sancoesDoCampo(campoId, perms); } catch (e) { falha(e); }
+  }));
+}
+
+/* ---------------- Cronagem do jogo ----------------
+   Cada réplica cronada fica registrada no jogo: operador, classe, FPS, peso da BB, energia e se passou no limite. */
+async function cronagemDoJogo(e) {
+  const alvo = $('#cronagem-jogo'); if (!alvo) return;
+  const [lista, inscritos] = await Promise.all([
+    q(sb.from('cronagens').select('*').eq('evento_id', e.id).order('em', { ascending: false })),
+    q(sb.from('ingressos').select('id, participante_nome, status, checkin_em').eq('evento_id', e.id).in('status', ['pago', 'utilizado']).order('participante_nome')).catch(() => []),
+  ]);
+  const lim = e.limites_fps || e.campo?.limites_fps || {};
+  const bbs = (e.bbs_aceitas?.length ? e.bbs_aceitas : e.campo?.bbs_aceitas?.length ? e.campo.bbs_aceitas : PESOS_BB).map(Number);
+  const cronados = new Set(lista.filter((c) => c.aprovado && c.ingresso_id).map((c) => c.ingresso_id));
+  const faltam = inscritos.filter((i) => !cronados.has(i.id));
+  alvo.innerHTML = `<div class="stats"><div class="stat"><b>${inscritos.length - faltam.length} / ${inscritos.length}</b><span>Operadores com réplica aprovada</span></div>
+      <div class="stat"><b>${lista.length}</b><span>Medições registradas</span></div><div class="stat"><b>${lista.filter((c) => !c.aprovado).length}</b><span>Reprovadas</span></div></div>
+    ${faltam.length && inscritos.length ? `<p class="vazio">Faltam cronar: ${faltam.slice(0, 30).map((i) => esc(i.participante_nome || 'Sem nome')).join(', ')}${faltam.length > 30 ? '…' : ''}</p>` : inscritos.length ? '<p><span class="chip ok">Todas as réplicas cronadas</span></p>' : ''}
+    <form id="cr-form"><div class="campos-form">
+      <label>Operador<select id="cr-op" required><option value="">Escolha…</option>${inscritos.map((i) => `<option value="${i.id}">${esc(i.participante_nome || 'Sem nome')}${cronados.has(i.id) ? ' ✓' : ''}</option>`).join('')}</select></label>
+      <label>Classe da réplica<select id="cr-classe">${CLASSES_FPS.map((k) => `<option value="${k.k}"${k.k === 'aeg' ? ' selected' : ''}>${k.rot}${lim[k.k] ? ' · até ' + numBR(lim[k.k]) + ' FPS' : ''}</option>`).join('')}</select></label>
+      <label>Réplica (opcional)<input id="cr-rep" maxlength="120" placeholder="Ex.: M4 elétrica"></label>
+      <label>FPS medido<input type="number" id="cr-fps" min="50" max="1000" step="1" inputmode="numeric" required placeholder="Ex.: 380"></label>
+      <label>BB usada<select id="cr-bb">${bbs.map((g) => `<option value="${g}"${g === 0.2 ? ' selected' : ''}>${pesoTxt(g)}</option>`).join('')}</select></label></div>
+      <p class="pix" id="cr-res">Preencha o FPS para ver a energia e se passa no limite.</p>
+      <button class="btn" type="submit">Registrar cronagem</button></form>
+    ${lista.length ? `<div class="tabela-box"><table><thead><tr><th>Operador</th><th>Réplica</th><th>Medição</th><th>Resultado</th><th></th></tr></thead><tbody>${lista.map((c) => `<tr>
+      <td><b>${esc(c.operador)}</b><br><span class="vazio">${new Date(c.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></td>
+      <td>${esc(CLASSES_FPS.find((k) => k.k === c.classe)?.rot || c.classe)}${c.replica ? '<br><span class="vazio">' + esc(c.replica) + '</span>' : ''}</td>
+      <td>${numBR(c.fps)} FPS · ${pesoTxt(Number(c.bb))}<br><span class="vazio">${numBR(Number(c.joules), 2)} J</span></td>
+      <td>${c.aprovado ? '<span class="chip ok">Aprovada</span>' : '<span class="chip vermelho">Acima do limite</span>'}</td>
+      <td><button class="btn sec mini" type="button" data-apagar-cron="${c.id}">Apagar</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma réplica cronada ainda.</p>'}`;
+  const calc = () => {
+    const fps = Number($('#cr-fps').value), g = Number($('#cr-bb').value), k = $('#cr-classe').value, limite = Number(lim[k]) || null;
+    if (!(fps > 0)) { $('#cr-res').textContent = 'Preencha o FPS para ver a energia e se passa no limite.'; return null; }
+    const j = joules(fps, g), jLim = limite ? joules(limite, 0.20) : null, ok = jLim == null || j <= jLim + 1e-9;
+    $('#cr-res').innerHTML = `<b>${numBR(j, 2)} J</b> (equivale a ${numBR(fpsDe(j, 0.20))} FPS com 0,20 g). ${jLim == null ? 'Sem limite informado para esta classe.' : ok ? `<span class="chip ok">Passa</span> Limite ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J).` : `<span class="chip vermelho">Acima do limite</span> Limite ${numBR(limite)} FPS com 0,20 g (${numBR(jLim, 2)} J).`}`;
+    return { fps, g, k, j, limite, ok };
+  };
+  ['#cr-fps', '#cr-bb', '#cr-classe'].forEach((s) => $(s).addEventListener('input', calc));
+  $('#cr-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const r = calc(); if (!r) return;
+    const op = inscritos.find((i) => i.id === $('#cr-op').value);
+    try {
+      await q(sb.from('cronagens').insert({ evento_id: e.id, ingresso_id: op?.id || null, operador: op?.participante_nome || 'Operador', classe: r.k, replica: $('#cr-rep').value.trim() || null,
+        fps: Math.round(r.fps), bb: r.g, joules: Math.round(r.j * 1000) / 1000, limite_fps: r.limite, aprovado: r.ok }));
+      aviso(r.ok ? 'Cronagem registrada: aprovada.' : 'Cronagem registrada: acima do limite.', !r.ok);
+      cronagemDoJogo(e);
+    } catch (err) { falha(err); }
+  });
+  $$('[data-apagar-cron]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    if (!b.dataset.certeza) { b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return; }
+    try { await q(sb.from('cronagens').delete().eq('id', b.dataset.apagarCron)); cronagemDoJogo(e); } catch (err) { falha(err); }
+  }));
+}

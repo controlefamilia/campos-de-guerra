@@ -133,7 +133,7 @@ async function inicioApp() {
   const atalho = (i, r, href) => `<a href="${href}">${ic(i)}<span>${r}</span></a>`;
   app.innerHTML = `<div class="app-inicio">
     <div class="app-ola"><p class="rotulo">// Bem-vindo de volta</p><h1>Olá, ${esc(nome)}</h1></div>
-    <div id="app-push"></div>
+    <div id="em-jogo"></div><div id="app-push"></div>
     ${prox ? `<a class="app-prox" href="#/ingressos"><span class="rotulo">// Seu próximo jogo</span><b>${esc(prox.evento.titulo)}</b>
       <span>${dataBR(prox.evento.data_inicio)} · ${esc(prox.evento.campo?.nome || '')}</span>
       <span class="app-prox-pe">${chipStatus(prox.status)}<em>${prox.status === 'pago' ? 'Abrir QR Code →' : 'Pagar agora →'}</em></span></a>` : ''}
@@ -143,6 +143,7 @@ async function inicioApp() {
     ${eventos.length ? `<div class="agenda-grade">${eventos.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto agora. Veja os campos e acompanhe a agenda.</p>'}
   </div>`;
   if (typeof cartaoPush === 'function') cartaoPush($('#app-push'));
+  if (typeof cartaoEmJogo === 'function') cartaoEmJogo($('#em-jogo')).catch(() => {});
 }
 
 // Área de download: APP para iOS (guia para pôr na tela de início) e APP para Android (arquivo direto)
