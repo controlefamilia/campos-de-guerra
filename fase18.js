@@ -61,11 +61,13 @@ function organizarSecoes(caminho) {
     let noCabecalho = true;
     const titulo = $('h1', app)?.textContent.trim() || '';
     filhos.forEach((el) => {
-      if (noCabecalho && (el.matches('.voltar, h1, span.chip, .meta, p') && !el.matches('.vazio'))) { el.classList.add('sec-cabeca'); return; }
-      noCabecalho = false;
+      if (el.id === 'secoes-barra') return;
       const href = el.matches('a.btn') && el.getAttribute('href');
       const lk = href && LINKS_SECAO.find(([re]) => re.test(href));
-      if (lk) { links.push({ rot: lk[1], ic: lk[2], href }); el.remove(); return; }
+      // Botões grandes (Portaria, Jogo ao vivo, Súmulas, Financeiro) viram itens do menu; ficam guardados escondidos
+      if (lk) { links.push({ rot: lk[1], ic: lk[2], href }); el.hidden = true; el.classList.add('sec-link'); return; }
+      if (el.classList.contains('sec-cabeca') || (noCabecalho && el.matches('.voltar, h1, span.chip, .meta, p') && !el.matches('.vazio'))) { el.classList.add('sec-cabeca'); return; }
+      noCabecalho = false;
       // Quadros com título viram partes; um bloco que agrupa quadros (estoque, fidelidade) é aberto
       const caixas = el.matches('.caixa') ? [el] : (el.matches('div:not([class])') && el.querySelector(':scope > .caixa') ? [...el.children].filter((x) => x.matches('.caixa')) : []);
       const comTitulo = caixas.filter((cx) => cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
@@ -100,7 +102,7 @@ function organizarSecoes(caminho) {
       if (!document.body.classList.contains('com-secoes')) return;
       clearTimeout(agendado);
       agendado = setTimeout(() => {
-        const solto = [...app.querySelectorAll(':scope > .caixa, :scope > div:not([class]) > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2'));
+        const solto = [...app.querySelectorAll(':scope > .caixa, :scope > div:not([class]) > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
         if (solto) organizarSecoes(location.hash.slice(1).replace(/\/s\/[a-z0-9-]+$/, ''));
       }, 120);
     }).observe(app, { childList: true, subtree: true });
