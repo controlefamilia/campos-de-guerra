@@ -42,6 +42,13 @@ async function mapaOperadores(el, centro) {
   };
 }
 
+// A partida que está rolando (a iniciada por último); sem nenhuma rolando, a mais recente
+function partidaDaVez(lista = []) {
+  const quando = (p) => new Date(p.iniciada_em || p.created_at || 0).getTime();
+  const rodando = lista.filter((p) => p.status === 'em_andamento' || p.status === 'pausada').sort((a, b) => quando(b) - quando(a));
+  return rodando[0] || [...lista].sort((a, b) => quando(b) - quando(a))[0] || null;
+}
+
 let transTimer = null, transRelogio = null;
 function pararTransmissao() { clearInterval(transTimer); clearInterval(transRelogio); transTimer = transRelogio = null; document.body.classList.remove('tela-transmissao'); }
 window.addEventListener('hashchange', pararTransmissao);
@@ -64,7 +71,7 @@ async function transmissaoPagina(id) {
   const mapa = await mapaOperadores($('#tv-mapa'), { lat: d.evento?.lat, lng: d.evento?.lng }).catch(() => null);
   if (!mapa) $('#tv-mapa').innerHTML = '<p class="vazio">Não foi possível carregar o mapa.</p>';
   let base = d;
-  const partidaAtual = () => base.partidas.find((p) => p.status === 'em_andamento' || p.status === 'pausada') || base.partidas[base.partidas.length - 1] || null;
+  const partidaAtual = () => partidaDaVez(base.partidas);
   const tique = () => {
     const p = partidaAtual(), el = $('#tv-tempo'); if (!el || !p) return;
     const s = segundosDaPartida(p);
@@ -112,7 +119,7 @@ async function mapaAoVivoNoJogo(id) {
     <div class="jg-mapa-vivo" id="jg-mapa-vivo"></div><p class="vazio" id="jg-mapa-txt"></p>`;
   const m = await mapaOperadores($('#jg-mapa-vivo'), { lat: d.evento?.lat, lng: d.evento?.lng }).catch(() => null);
   const pinta = () => {
-    const times = (d.partidas.find((p) => p.status === 'em_andamento' || p.status === 'pausada') || d.partidas[d.partidas.length - 1])?.faccoes || [];
+    const times = partidaDaVez(d.partidas)?.faccoes || [];
     m?.atualizar(d.operadores, times);
     const n = d.operadores.filter((o) => o.lat != null).length;
     if ($('#jg-mapa-txt')) $('#jg-mapa-txt').textContent = `${d.operadores.length} operadores em campo · ${n} com localização ligada.`;
