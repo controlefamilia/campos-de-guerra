@@ -70,7 +70,7 @@ async function transmissaoPagina(id) {
     <footer class="tv-rodape" id="tv-rodape"></footer></div>`;
   $('#tv-cheia').addEventListener('click', () => { const el = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.())?.catch?.(() => {}); });
   const mapa = await mapaOperadores($('#tv-mapa'), { lat: d.evento?.lat, lng: d.evento?.lng }).catch(() => null);
-  if (!mapa) $('#tv-mapa').innerHTML = '<p class="vazio">Não foi possível carregar o mapa.</p>';
+  if (!mapa && $('#tv-mapa')) $('#tv-mapa').innerHTML = '<p class="vazio">Não foi possível carregar o mapa.</p>';
   let base = d;
   const partidaAtual = () => partidaDaVez(base.partidas);
   const tique = () => {
@@ -81,6 +81,7 @@ async function transmissaoPagina(id) {
     el.classList.toggle('estourado', resta < 0 && p.status === 'em_andamento');
   };
   const desenhar = () => {
+    if (!$('#tv-feed')) return;
     CORES_DO_JOGO = Object.fromEntries((base.times || []).map((t) => [t.nome, t.cor]));
     const p = partidaAtual(), times = p?.faccoes || [];
     const regs = base.registros.filter((r) => !p || r.partida_id === p.id);

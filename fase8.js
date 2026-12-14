@@ -90,6 +90,7 @@ async function jogoAoVivo(id) {
   const fotoUrl = async (path) => (await sb.storage.from('jogo').createSignedUrl(path, 600)).data?.signedUrl;
 
   const desenharLista = () => {
+    if (!$('#jg-partidas')) return; // saiu da tela antes de terminar de carregar
     $('#jg-partidas').innerHTML = `<div class="caixa"><div class="linha"><h2>Partidas</h2><span class="vazio">${partidas.length} ${partidas.length === 1 ? 'partida' : 'partidas'}</span></div>
       ${partidas.length ? `<div class="jg-abas" role="tablist">${partidas.map((p) => `<button type="button" role="tab" aria-selected="${atual?.id === p.id}" class="${atual?.id === p.id ? 'ativa' : ''}" data-partida="${p.id}">${esc(p.nome)} <span class="chip ${STATUS_PARTIDA[p.status][1]}">${STATUS_PARTIDA[p.status][0]}</span></button>`).join('')}</div>` : '<p class="vazio">Nenhuma partida criada. Crie a primeira para liberar o cronômetro.</p>'}
       ${conduz ? `<details${partidas.length ? '' : ' open'}><summary>Nova partida</summary><form id="jg-nova" class="campos-form">

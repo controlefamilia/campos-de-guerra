@@ -180,6 +180,7 @@ async function lojaAluguel(campoId) {
   let filtro = 'abertos';
   const desenharLista = () => {
     const l = locs.filter((x) => filtro === 'todos' || (filtro === 'abertos' ? !x.devolvido_em : !x.pago && x.total_centavos > 0));
+    if (!$('#lj-lista')) return;
     $('#lj-lista').innerHTML = l.length ? `<div class="lj-alugueis">${l.map((x) => `<article class="lj-aluguel">
       <div class="pessoa-item fixo">${linhaPessoa(x.cliente || {})}</div>
       <div class="lj-al-info"><span>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'} · ${dataBR(x.created_at)}</span>

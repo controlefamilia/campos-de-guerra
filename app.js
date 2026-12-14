@@ -1417,6 +1417,7 @@ async function rotear() {
     if (!m) continue;
     if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
+    ROTA_FN = fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1] || '';
     try { await fn(...m.slice(1)); if (atual === navegacao && typeof organizarSecoes === 'function') organizarSecoes(caminho); }
     catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, mesmaTela ? yAntes : 0);
@@ -1425,6 +1426,22 @@ async function rotear() {
   app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="#/">Voltar ao início</a></div>';
 }
 
+// Toque rápido entre telas: uma tela antiga que termina de carregar depois não pode apagar a tela nova
+const NOMES_ROTA = new Set(rotas.map(([, fn]) => fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1]).filter(Boolean));
+let ROTA_FN = '';
+(() => {
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (!d?.set) return;
+  Object.defineProperty(app, 'innerHTML', { configurable: true, get() { return d.get.call(this); },
+    set(v) {
+      if (ROTA_FN) {
+        const pilha = new Error().stack || '';
+        const nomes = [...pilha.matchAll(/(?:at (?:async )?([\w$]+)[ (]|^([\w$]+)@)/gm)].map((x) => x[1] || x[2]);
+        if (nomes.some((n) => NOMES_ROTA.has(n)) && !nomes.includes(ROTA_FN)) return; // tela antiga: ignora
+      }
+      d.set.call(this, v);
+    } });
+})();
 window.addEventListener('hashchange', rotear);
 renderRodape();
 carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});
