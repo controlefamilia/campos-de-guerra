@@ -544,6 +544,7 @@ async function painel() {
       <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
   }
   app.innerHTML = html;
+  if (typeof carregarMenuPainel === 'function') carregarMenuPainel(true).then(() => renderLateral()).catch(() => {});
   atalhosDeJogo().catch(() => {});
   reservasPendentes().catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
@@ -1386,7 +1387,12 @@ async function rotear() {
   const atual = ++navegacao;
   await pararLeitor();
   renderNav();
-  const caminho = location.hash.slice(1) || ROTA_INICIAL || '/';
+  if (AREA !== 'site' && user && typeof carregarMenuPainel === 'function' && !MENU_PAINEL) carregarMenuPainel().then(() => renderLateral()).catch(() => {});
+  const bruto = location.hash.slice(1) || ROTA_INICIAL || '/';
+  const caminho = typeof separarSecao === 'function' ? separarSecao(bruto) : bruto;
+  // Mesma tela de novo (depois de salvar): não pisca "Carregando" e a tela fica onde estava
+  const mesmaTela = rotear.ultima === location.hash, yAntes = window.scrollY;
+  rotear.ultima = location.hash;
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
@@ -1401,11 +1407,11 @@ async function rotear() {
   for (const [re, fn] of rotas) {
     const m = caminho.match(re);
     if (!m) continue;
-    app.innerHTML = '<p class="carregando">Carregando…</p>';
+    if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
-    try { await fn(...m.slice(1)); }
+    try { await fn(...m.slice(1)); if (atual === navegacao && typeof organizarSecoes === 'function') organizarSecoes(caminho); }
     catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
-    window.scrollTo(0, 0);
+    window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;
   }
   app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="#/">Voltar ao início</a></div>';

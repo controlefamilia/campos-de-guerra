@@ -56,12 +56,14 @@ function menusLaterais() {
   ] });
   const daEquipe = perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro;
   if (daEquipe && !ehAdmin()) menus.push({ id: 'equipe', rot: 'Equipe', itens: [
-    { ic: 'painel', rot: 'Painel dos campos', href: '#/' },
+    { ic: 'painel', rot: 'Painel', href: '#/' },
+    ...(typeof itensMenuPainel === 'function' ? itensMenuPainel() : []),
     { ic: 'comunidade', rot: 'Solicitar suporte', href: '#/painel/chamados' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
   if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
     { ic: 'painel', rot: 'Painel e campos', href: '#/' },
+    ...(AREA !== 'site' && typeof itensMenuPainel === 'function' ? itensMenuPainel() : []),
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
     { ic: 'usuarios', rot: 'Usuários e papéis', href: '#/painel/usuarios' },
     { ic: 'usuarios', rot: 'Menores de idade', href: '#/painel/menores' },
