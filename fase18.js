@@ -44,7 +44,7 @@ function itensMenuPainel() {
 
 // Monta o 2º menu a partir das partes da página (cada quadro com título vira uma parte)
 const LINKS_SECAO = [ // botões grandes que viram itens do 2º menu
-  [/\/qr$/, 'Portaria', 'ingresso'], [/\/jogo$/, 'Jogo ao vivo', 'evento'], [/\/resultados$/, 'Súmulas e resultados', 'hall'], [/\/financeiro$/, 'Financeiro', 'financeiro'], [/\/transmissao$/, 'Transmissão ao vivo (telão)', 'painel'],
+  [/\/qr$/, 'Portaria', 'ingresso'], [/\/jogo$/, 'Jogo ao vivo', 'evento'], [/\/resultados$/, 'Súmulas e resultados', 'hall'], [/\/financeiro$/, 'Financeiro', 'financeiro'], [/\/transmissao$/, 'Transmissão ao vivo (telão)', 'painel'], [/\/aluguel$/, 'Loja de aluguel', 'comercial'],
 ];
 function organizarSecoes(caminho) {
   fecharSecoes(true);

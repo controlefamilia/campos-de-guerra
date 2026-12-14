@@ -436,35 +436,17 @@ function ligarFase2(id, ings) {
 async function estoqueDoCampo(campoId, perms) {
   const alvo = $('#estoque-campo');
   if (!alvo || !perms.includes('estoque.gerenciar')) return;
-  const [itens, fora] = await Promise.all([
-    q(sb.from('equipamentos').select('*').eq('campo_id', campoId).order('nome')),
-    q(sb.from('emprestimos').select('equipamento_id, quantidade').eq('campo_id', campoId).is('devolvido_em', null)),
+  const [itens, fora, receber] = await Promise.all([
+    q(sb.from('equipamentos').select('id, quantidade_total, ativo').eq('campo_id', campoId)),
+    q(sb.from('emprestimos').select('quantidade').eq('campo_id', campoId).is('devolvido_em', null)),
+    q(sb.from('locacoes').select('total_centavos').eq('campo_id', campoId).eq('pago', false).gt('total_centavos', 0)).catch(() => []),
   ]);
-  const emUso = (x) => fora.filter((m) => m.equipamento_id === x).reduce((s, m) => s + m.quantidade, 0);
+  const total = itens.filter((i) => i.ativo).reduce((s, i) => s + i.quantidade_total, 0), uso = fora.reduce((s, m) => s + m.quantidade, 0);
   alvo.innerHTML = `<div class="caixa"><h2>Equipamentos de aluguel e estoque</h2>
-    <p class="sub">O que o campo empresta ou aluga na portaria: máscaras, réplicas, coletes, rádios. A retirada e a devolução são registradas na portaria do jogo.</p>
-    ${itens.length ? `<div class="tabela-box"><table><thead><tr><th>Item</th><th>Total</th><th>Emprestados agora</th><th>Aluguel (R$)</th><th></th></tr></thead><tbody>
-      ${itens.map((it) => `<tr><td>${esc(it.nome)}${it.ativo ? '' : ' <span class="chip cinza">Desligado</span>'}</td>
-        <td><input type="number" min="0" step="1" value="${it.quantidade_total}" data-eq-total="${it.id}" aria-label="Quantidade total de ${esc(it.nome)}"></td><td>${emUso(it.id)}</td>
-        <td><input type="number" min="0" step="0.01" value="${(it.aluguel_centavos / 100).toFixed(2)}" data-eq-preco="${it.id}" aria-label="Aluguel de ${esc(it.nome)}"></td>
-        <td><div class="acoes"><button class="btn mini" type="button" data-eq-salvar="${it.id}">Salvar</button><button class="btn sec mini" type="button" data-eq-ativo="${it.id}" data-para="${it.ativo ? '0' : '1'}">${it.ativo ? 'Desligar' : 'Ligar'}</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum equipamento cadastrado.</p>'}
-    <form id="novo-eq"><div class="campos-form">
-      <label>Item<input id="eq-nome" required maxlength="80"></label>
-      <label>Quantidade no estoque<input type="number" id="eq-total" min="0" step="1" required value="1"></label>
-      <label>Aluguel por unidade (R$, 0 = empréstimo sem cobrança)<input type="number" id="eq-preco" min="0" step="0.01" value="0"></label></div>
-      <button class="btn" type="submit">Adicionar equipamento</button></form></div>`;
-  const recarregar = () => estoqueDoCampo(campoId, perms);
-  $('#novo-eq').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try { await q(sb.from('equipamentos').insert({ campo_id: campoId, nome: $('#eq-nome').value.trim(), quantidade_total: parseInt($('#eq-total').value, 10), aluguel_centavos: reais('#eq-preco') })); aviso('Equipamento adicionado.'); recarregar(); } catch (err) { falha(err); }
-  });
-  $$('[data-eq-salvar]').forEach((b) => b.addEventListener('click', async () => {
-    const k = b.dataset.eqSalvar;
-    try { await q(sb.from('equipamentos').update({ quantidade_total: parseInt($(`[data-eq-total="${k}"]`).value, 10), aluguel_centavos: Math.round(parseFloat($(`[data-eq-preco="${k}"]`).value || '0') * 100) }).eq('id', k)); aviso('Estoque salvo.'); recarregar(); } catch (err) { falha(err); }
-  }));
-  $$('[data-eq-ativo]').forEach((b) => b.addEventListener('click', async () => {
-    try { await q(sb.from('equipamentos').update({ ativo: b.dataset.para === '1' }).eq('id', b.dataset.eqAtivo)); recarregar(); } catch (err) { falha(err); }
-  }));
+    <p class="sub">Máscaras, réplicas, coletes, rádios: cadastre na loja, alugue para operadores cadastrados (com ou sem jogo) e acompanhe quem pagou.</p>
+    <div class="stats"><div class="stat"><b>${itens.length}</b><span>equipamentos</span></div><div class="stat"><b>${uso} de ${total}</b><span>com operadores</span></div>
+      <div class="stat"><b>${brl(receber.reduce((s, l) => s + l.total_centavos, 0))}</b><span>a receber</span></div></div>
+    <a class="btn" href="#/painel/campo/${campoId}/aluguel">Abrir a loja de aluguel</a></div>`;
 }
 
 /* ---------------- Portaria completa ---------------- */

@@ -17,8 +17,8 @@ function movimentos(lancs, ings) {
     origem: 'automatico', tipo: 'despesa', categoria: 'Estornos', valor: Number(i.total), data: i.dia, situacao: 'recebido', qtd: 0,
     descricao: `Estornos de ingressos · ${forma(i)} (${i.qtd})`, campo_id: i.campo_id, evento_id: i.evento_id,
   } : i.situacao === 'aluguel' ? {
-    origem: 'automatico', tipo: 'receita', categoria: 'Aluguel de equipamentos', valor: Number(i.total), data: i.dia, situacao: 'recebido', qtd: 0,
-    descricao: `Aluguel de equipamentos na portaria · ${forma(i)} (${i.qtd})`, campo_id: i.campo_id, evento_id: i.evento_id,
+    origem: 'automatico', tipo: 'receita', categoria: 'Aluguel de equipamentos', valor: Number(i.total), data: i.dia, situacao: i.pago === false ? 'pendente' : 'recebido', qtd: 0,
+    descricao: i.pago === false ? `Aluguel de equipamentos a receber (${i.qtd} ${i.qtd === 1 ? 'item' : 'itens'})` : `Aluguel de equipamentos · ${forma(i)} (${i.qtd} ${i.qtd === 1 ? 'item' : 'itens'})`, campo_id: i.campo_id, evento_id: i.evento_id,
   } : {
     origem: 'automatico', tipo: 'receita', categoria: 'Ingressos', valor: Number(i.total), data: i.dia, situacao: i.situacao, qtd: i.qtd,
     descricao: `Inscrições ${i.situacao === 'recebido' ? 'pagas' : 'aguardando pagamento'} · ${forma(i)} (${i.qtd})`,
