@@ -1476,3 +1476,4 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .nuvem-nome .cod, .eu .cod { font-size: .72em; opacity: .75; }
 .app-perfil .cod { font-size: .75em; }
 .cartao.operador h3 .cod { font-family: var(--corpo); font-size: 12px; }
+@media (max-width: 430px) { .nuvem-nome .cod { display: none; } }

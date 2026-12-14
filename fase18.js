@@ -151,8 +151,10 @@ function fecharSecoes(semAnimar) { document.body.classList.remove('secoes-aberto
 document.addEventListener('submit', (ev) => {
   const bt = ev.submitter || ev.target.querySelector('button[type=submit], button:not([type])');
   if (!bt || bt.classList.contains('salvando')) return;
+  // buscas e leituras não têm aviso de salvo: sem bolinha
+  if (ev.target.matches('#pt-busca, #manual, #bo, #bu, [role=search]') || ev.target.querySelector('input[type=search]') || /buscar|pesquisar|validar|filtrar/i.test(bt.textContent)) return;
   bt.classList.add('salvando'); bt.setAttribute('aria-busy', 'true');
-  setTimeout(() => { bt.classList.remove('salvando'); bt.removeAttribute('aria-busy'); }, 15000);
+  setTimeout(() => { bt.classList.remove('salvando'); bt.removeAttribute('aria-busy'); }, 8000);
 }, true);
 (() => {
   const alvo = document.getElementById('aviso');
