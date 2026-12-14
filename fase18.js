@@ -101,9 +101,10 @@ function organizarSecoes(caminho) {
     organizarSecoes.observando = true;
     let agendado = 0;
     new MutationObserver(() => {
-      if (!document.body.classList.contains('com-secoes')) return;
+      if (!document.body.classList.contains('com-secoes') || (rotear.carregando && Date.now() - rotear.carregando < 15000)) return;
       clearTimeout(agendado);
       agendado = setTimeout(() => {
+        if ((rotear.carregando && Date.now() - rotear.carregando < 15000) || !/^(painelCampo|painelEvento)$/.test(ROTA_FN)) return;
         const solto = [...app.querySelectorAll(':scope > .caixa, :scope > .sec-grupo > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
         if (solto) organizarSecoes(location.hash.slice(1).replace(/\/s\/[a-z0-9-]+$/, ''));
       }, 120);

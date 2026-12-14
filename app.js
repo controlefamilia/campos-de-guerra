@@ -1400,6 +1400,7 @@ const rotas = AREA === 'site' ? [
 let navegacao = 0;
 async function rotear() {
   const atual = ++navegacao;
+  rotear.carregando = Date.now();
   await pararLeitor();
   renderNav();
   if (AREA !== 'site' && user && typeof carregarMenuPainel === 'function' && !MENU_PAINEL) carregarMenuPainel().then(() => renderLateral()).catch(() => {});
@@ -1425,8 +1426,8 @@ async function rotear() {
     if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
     ROTA_FN = fn.name || (String(fn).match(/=>\s*\(?\s*(?:VITRINE_LIGADA[^?]*\?\s*)?([\w$]+)\(/) || [])[1] || '';
-    try { await fn(...m.slice(1)); if (atual === navegacao && typeof organizarSecoes === 'function') organizarSecoes(caminho); }
-    catch (err) { const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
+    try { await fn(...m.slice(1)); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
+    catch (err) { if (atual === navegacao) rotear.carregando = false; const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;
   }
