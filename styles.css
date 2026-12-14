@@ -1431,3 +1431,8 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
   .loja-topo h3 { font-size: 14px; }
   .loja-estoque span:last-child { width: 100%; }
 }
+@media (max-width: 700px) {
+  .lj-al-acoes { flex-wrap: wrap; }
+  .lj-al-acoes select { flex: 1 1 100%; }
+  .lj-al-acoes .btn { flex: 1 1 0; white-space: nowrap; }
+}
