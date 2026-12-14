@@ -75,7 +75,7 @@ async function jogoAoVivo(id) {
         escolher();
         registros = atual ? await q(sb.from('partida_registros').select('*, autor:profiles!partida_registros_registrado_por_fkey(nome)').eq('partida_id', atual.id).order('em', { ascending: false }).limit(200)) : [];
         destaques = atual ? await q(sb.from('partida_destaques').select('id, tipo, motivo, ingresso_id').eq('partida_id', atual.id).eq('anulado', false)) : [];
-        try { presentes = await q(sb.from('ingressos').select('id, participante_nome, jogo_faccao, jogo_numero').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome')); } catch { /* sem acesso à lista: lança sem operador */ }
+        try { presentes = (await q(sb.from('ingressos').select('id, participante_nome, jogo_faccao, jogo_numero, cliente:profiles!ingressos_cliente_id_fkey(nome)').eq('evento_id', id).not('checkin_em', 'is', null).order('participante_nome'))).map((o) => ({ ...o, participante_nome: o.participante_nome || o.cliente?.nome || null })); } catch { /* sem acesso à lista: lança sem operador */ }
         cache.partidas = partidas; if (atual) { cache.regs[atual.id] = registros; cache.dest[atual.id] = destaques; } cache.presentes = presentes;
         guardarCache('jogo:' + id, cache);
         partidas = JSON.parse(JSON.stringify(partidas)); escolher(); registros = [...registros];

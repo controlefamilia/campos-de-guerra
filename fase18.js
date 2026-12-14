@@ -170,9 +170,9 @@ async function sancoesDoCampo(campoId, perms) {
   const dono = perms.includes('equipe.gerenciar') || ehAdmin();
   const [lista, jogadores] = await Promise.all([
     q(sb.from('campo_sancoes').select('*, jogador:profiles!campo_sancoes_user_id_fkey(nome, email)').eq('campo_id', campoId).order('created_at', { ascending: false }).limit(300)),
-    q(sb.from('ingressos').select('cliente_id, participante_nome, evento:eventos!inner(campo_id)').eq('evento.campo_id', campoId).not('cliente_id', 'is', null).order('created_at', { ascending: false }).limit(600)).catch(() => []),
+    q(sb.from('ingressos').select('cliente_id, participante_nome, cliente:profiles!ingressos_cliente_id_fkey(nome, codigo), evento:eventos!inner(campo_id)').eq('evento.campo_id', campoId).not('cliente_id', 'is', null).order('created_at', { ascending: false }).limit(600)).catch(() => []),
   ]);
-  const unicos = [...new Map(jogadores.map((j) => [j.cliente_id, j.participante_nome])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const unicos = [...new Map(jogadores.map((j) => [j.cliente_id, (j.cliente?.nome || j.participante_nome || 'Operador') + (j.cliente?.codigo ? ' #' + j.cliente.codigo : '')])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
   const ativas = lista.filter((s) => !s.retirada_em), hist = lista.filter((s) => s.retirada_em);
   const advDe = (uid) => lista.filter((s) => s.user_id === uid && s.tipo === 'advertencia' && !s.retirada_em).length;
   const situacao = (s) => s.tipo === 'expulsao' ? '<span class="chip vermelho">Expulso</span>'
@@ -216,8 +216,10 @@ async function cronagemDoJogo(e) {
   const alvo = $('#cronagem-jogo'); if (!alvo) return;
   const [lista, inscritos] = await Promise.all([
     q(sb.from('cronagens').select('*').eq('evento_id', e.id).order('em', { ascending: false })),
-    q(sb.from('ingressos').select('id, participante_nome, status, checkin_em').eq('evento_id', e.id).in('status', ['pago', 'utilizado']).order('participante_nome')).catch(() => []),
+    q(sb.from('ingressos').select('id, participante_nome, jogo_numero, status, checkin_em, cliente:profiles!ingressos_cliente_id_fkey(nome)').eq('evento_id', e.id).in('status', ['pago', 'utilizado']).order('participante_nome')).catch(() => []),
   ]);
+  inscritos.forEach((i) => { i.participante_nome = (i.jogo_numero ? '#' + i.jogo_numero + ' · ' : '') + (i.participante_nome || i.cliente?.nome || 'Operador'); });
+  inscritos.sort((a, b) => a.participante_nome.localeCompare(b.participante_nome));
   const lim = e.limites_fps || e.campo?.limites_fps || {};
   const bbs = (e.bbs_aceitas?.length ? e.bbs_aceitas : e.campo?.bbs_aceitas?.length ? e.campo.bbs_aceitas : PESOS_BB).map(Number);
   const cronados = new Set(lista.filter((c) => c.aprovado && c.ingresso_id).map((c) => c.ingresso_id));
