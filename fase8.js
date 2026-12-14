@@ -256,11 +256,12 @@ async function jogoAoVivo(id) {
         ${tipoLanc === 'infracao' ? `<label>Infração<select id="jl-inf" required>${INFRACOES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}
         <label>Time${tipoLanc === 'infracao' ? ' (de quem cometeu)' : ''}<select id="jl-fac"${tipoLanc === 'infracao' ? '' : ' required'}>${tipoLanc === 'infracao' ? '<option value="">Sem time</option>' : ''}${(p.faccoes || []).map((f) => `<option>${esc(f)}</option>`).join('')}</select></label>
         <label>${tipoLanc === 'baixa' ? 'Quem fez a baixa' : tipoLanc === 'objetivo' ? 'Quem cumpriu' : 'Quem cometeu'}<select id="jl-op"><option value="">Não identificado</option>${ops(tipoLanc === 'infracao' ? '' : (p.faccoes || [])[0])}</select></label>
-        ${tipoLanc === 'baixa' ? `<label>Quem foi eliminado (opcional)<select id="jl-alvo"><option value="">Não identificado</option>${ops('')}</select></label>` : ''}
+        ${tipoLanc === 'baixa' ? `<label>Quem levou a baixa (opcional)<select id="jl-alvo"><option value="">Não identificado</option>${ops('')}</select></label>` : ''}
         ${tipoLanc === 'infracao' ? `<label>Pontos a descontar do time<input type="number" id="jl-pen" min="0" max="1000" step="1" value="${pen}"></label>
           <label>Gravidade<select id="jl-grav"><option value="leve">Leve</option><option value="media" selected>Média</option><option value="grave">Grave</option></select></label>
           <label>Detalhes (opcional)<input id="jl-desc" maxlength="300" placeholder="Ex.: atirou de dentro da área segura"></label>` : ''}
       </div>
+      ${tipoLanc === 'baixa' ? '<p class="vazio">A baixa só conta ponto: quem leva continua no jogo e volta pelo médico ou pela base.</p>' : ''}
       ${!presentes.length ? '<p class="vazio">Os operadores aparecem aqui depois da entrada na portaria.</p>' : ''}
       <button class="btn" type="submit">${tipoLanc === 'baixa' ? 'Lançar baixa' : tipoLanc === 'objetivo' ? 'Lançar objetivo cumprido' : 'Lançar infração'}</button></form></div>`;
   }
