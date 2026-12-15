@@ -283,7 +283,10 @@ async function formatoPainel(id) {
     } catch (e) { falha(e); }
   });
   $('#fm-sortear-times')?.addEventListener('click', async () => {
-    try { const n = await q(sb.rpc('formato_sortear_times', { p_evento: id })); aviso(n ? `${n} ${n === 1 ? 'operador sorteado' : 'operadores sorteados'} nos times.` : 'Todo mundo já tem time.'); recarregar(); } catch (e) { falha(e); }
+    try {
+      const r = await q(sb.rpc('formato_sortear_times', { p_evento: id }));
+      aviso(`${r.sorteados ? `${r.sorteados} ${r.sorteados === 1 ? 'operador sorteado' : 'operadores sorteados'} nos times.` : 'Ninguém para sortear.'}${r.sem_vaga ? ` ${r.sem_vaga} ${r.sem_vaga === 1 ? 'ficou' : 'ficaram'} sem time: os times estão cheios. Aumente as vagas dos times e sorteie de novo.` : ''}`, !!r.sem_vaga); recarregar();
+    } catch (e) { falha(e); }
   });
   ligarModoRei(alvo, id, f, recarregar);
   $('#fm-gerar')?.addEventListener('click', async (ev) => {

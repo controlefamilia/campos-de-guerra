@@ -69,8 +69,9 @@ end $$;
 revoke all on function public.formato_desafiante(uuid, uuid) from public, anon;
 grant execute on function public.formato_desafiante(uuid, uuid) to authenticated;
 
+-- (retorna quantos foram sorteados e quantos ficaram sem vaga)
 -- 4) Forfun: sortear nos times do jogo quem ainda não escolheu (equilibrando a quantidade e respeitando as vagas)
-create or replace function public.formato_sortear_times(p_evento uuid) returns int
+create or replace function public.formato_sortear_times(p_evento uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare r record; alvo text; n int := 0;
 begin
@@ -86,7 +87,7 @@ begin
     perform public.definir_time(r.id, alvo);
     n := n + 1;
   end loop;
-  return n;
+  return jsonb_build_object('sorteados', n, 'sem_vaga', (select count(*) from public.ingressos where evento_id = p_evento and jogo_faccao is null and status in ('aguardando_pagamento', 'pago', 'utilizado')));
 end $$;
 revoke all on function public.formato_sortear_times(uuid) from public, anon;
 grant execute on function public.formato_sortear_times(uuid) to authenticated;
