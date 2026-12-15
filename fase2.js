@@ -100,7 +100,7 @@ async function evento(id) {
     abrirModal(`<p class="rotulo">// Cadastro obrigatório</p><h2>Crie sua conta para comprar</h2>
       <p>Todo ingresso é nominal: para comprar, cada pessoa precisa ter cadastro no Airsoft Base Brasil. Leva 1 minuto.</p>
       <p class="vazio">Depois da compra, o ingresso aparece no site, no app e chega no seu e-mail.</p>
-      <div class="acoes"><a class="btn" href="#/cadastro" data-fechar>Criar minha conta</a><a class="btn sec" href="#/entrar" data-fechar>Já tenho conta · Entrar</a></div>
+      <div class="acoes"><a class="btn" href="#/cadastro" data-fechar>Criar conta</a><a class="btn sec" href="#/entrar" data-fechar>Já tenho conta</a></div>
       <button class="btn sec mini" type="button" data-fechar>Agora não</button>`);
     $$('.modal-rede [data-fechar]').forEach((b) => b.addEventListener('click', fecharModal));
   });
