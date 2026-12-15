@@ -1801,3 +1801,7 @@ body.tvf-telao .tf-geral-lado .tf-relogio .tv-tempo { font-size: 110px; }
 body.tvf-telao .tf-times.mini .tv-pts { font-size: 54px; }
 @media (max-width: 900px) { .tf-geral { grid-template-columns: 1fr; } .tf-geral .tf-mapa { height: 45vh; } }
 .tvf .tv-ev { grid-template-columns: 52px 1fr auto; }
+.tf-geral-lado .tv-tempo { white-space: nowrap; }
+.tf-geral-lado .rotulo { margin: 0; }
+body.tvf-telao .tvf-teclas, .tvf-teclas { flex-wrap: wrap; }
+@media (max-width: 900px) { .tvf-teclas { flex-wrap: nowrap; } }
