@@ -1833,3 +1833,5 @@ label.check input { width: auto; }
 form .lj-cf-item, .lj-cf-itens label.lj-cf-item { flex-direction: row; text-align: left; align-items: center; justify-content: space-between; }
 .lj-cf-item span { flex: 1; min-width: 0; }
 .lj-cf-item input { flex: 0 0 64px; padding: 6px; }
+/* Texto pré-montado pelo servidor (para Google e leitores de tela): não aparece cru na tela enquanto a página carrega */
+#app > .ssr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
