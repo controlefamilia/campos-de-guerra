@@ -90,3 +90,30 @@ begin
 end $$;
 revoke all on function public.formato_sortear_times(uuid) from public, anon;
 grant execute on function public.formato_sortear_times(uuid) to authenticated;
+
+-- 5) Trocar o formato apaga a disputa montada no formato anterior (a chave do torneio não vira fila do rei)
+create or replace function public.formato_salvar(p_evento uuid, p_formato text, p_config jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare antigo text;
+begin
+  if not public.pode_formato(p_evento) then raise exception 'Seu login não organiza este jogo.'; end if;
+  if p_formato not in ('forfun', 'torneio', 'rei', 'liga') then raise exception 'Formato inválido.'; end if;
+  select formato into antigo from public.eventos where id = p_evento;
+  if antigo is distinct from p_formato then
+    delete from public.formato_confrontos where evento_id = p_evento;
+    update public.formato_equipes set fila_pos = null where evento_id = p_evento;
+  end if;
+  update public.eventos set formato = p_formato, formato_config = coalesce(p_config, '{}'::jsonb) where id = p_evento;
+end $$;
+
+-- A equipe nova só entra sozinha na fila quando o rei já foi sorteado
+create or replace function public.formato_equipe_na_fila() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.fila_pos is null
+     and exists (select 1 from public.eventos where id = new.evento_id and formato = 'rei')
+     and exists (select 1 from public.formato_confrontos where evento_id = new.evento_id and fase = 'duelo') then
+    select coalesce(max(fila_pos), 0) + 1 into new.fila_pos from public.formato_equipes where evento_id = new.evento_id;
+  end if;
+  return new;
+end $$;

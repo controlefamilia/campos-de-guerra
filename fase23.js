@@ -260,6 +260,12 @@ async function formatoPainel(id) {
     ${f.formato === 'rei' ? modoRei(f) : ''}`}
     <p class="vazio">Transmissão: F1 a F10 (ou 1 a 9 e 0) trocam a tela no telão; a F10 é a visão geral (mapa, cronômetro, objetivos e times em campo). No celular é só passar o dedo para o lado.</p>`;
   $$('input[name=fm-tipo]', alvo).forEach((r) => r.addEventListener('change', async () => {
+    // Já tem disputa sorteada: trocar o formato apaga. Pede um segundo toque para confirmar.
+    if (k.cs.length && alvo.dataset.trocar !== r.value) {
+      alvo.dataset.trocar = r.value; $(`input[name=fm-tipo][value="${f.formato}"]`, alvo).checked = true;
+      return aviso(`Trocar para ${FORMATOS[r.value].nome} apaga a disputa sorteada e os placares. Toque de novo em ${FORMATOS[r.value].nome} para confirmar.`, true);
+    }
+    delete alvo.dataset.trocar;
     try { await q(sb.rpc('formato_salvar', { p_evento: id, p_formato: r.value, p_config: f.config || {} })); aviso(`Formato: ${FORMATOS[r.value].nome}.`); recarregar(); } catch (e) { falha(e); }
   }));
   $('#fm-salvar-pts')?.addEventListener('click', async () => {
