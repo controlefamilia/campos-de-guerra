@@ -114,8 +114,11 @@ function renderNavAntigo() {
 }
 const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() || ehSuporte() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {
+  // Admin ou Suporte que entrou pela Área Restrita da equipe: vai direto para a área do Admin
+  if (AREA === 'equipe' && (ehAdmin() || (typeof ehSuporte === 'function' && ehSuporte()))) { location.replace('../admin/' + (MODO_APP ? '?app=1' : '') + '#/'); return; }
+  if (AREA === 'equipe' && ehLojista && !(perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro)) { location.replace('../' + (MODO_APP ? '?app=1' : '') + '#/minha-loja'); return; }
   app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
-    <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para Comandos e colaboradores.'}</p>
+    <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master e o Suporte do site.' : 'Esta área é para Comandos e colaboradores.'}</p>
     ${AREA === 'equipe' && ehAdmin() ? '<a class="btn" href="../admin/">Ir para a área do Admin Master</a>' : ''}
     ${ehLojista ? '<a class="btn" href="../#/minha-loja">Ir para a área do Lojista</a>' : ''}
     <a class="btn sec" href="../">Ir para o site</a></div>`;

@@ -1665,3 +1665,15 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
 .doc-fotos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .doc-fotos a img { width: 100%; height: auto; display: block; border-radius: 8px; }
 @media (max-width: 600px) { .doc-fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tm-nomes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tm-nomes em { font-style: normal; font-size: 10.5px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--borda-forte); }
+.tm-nomes em.tm-pago { color: #fff; }
+.tm-nomes em.tm-reservado, em.tm-reservado { color: #e8c547; border-color: rgba(232, 197, 71, .45); font-style: normal; }
+.tm-nomes em.tm-eu { font-weight: 700; }
+.tm-opcao .tm-nomes { justify-content: flex-start; }
+.tm-quadro { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.tm-q { border: 1px solid var(--borda); border-left: 4px solid var(--cor); border-radius: 10px; padding: 8px 10px; }
+.tm-q-topo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.tm-q-topo i { width: 10px; height: 10px; border-radius: 50%; background: var(--cor); }
+.tm-q-topo span { margin-left: auto; font-size: 11px; color: var(--verde-claro); }
+.pix-qr { max-width: 220px; background: #fff; padding: 8px; border-radius: 10px; }
