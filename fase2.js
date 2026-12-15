@@ -1,10 +1,19 @@
 /* Fase 2: venda (lotes, grupo nominativo, lista de espera, estorno), portaria completa, estoque,
    ocorrências, fechamento e conciliação. Usa os utilitários de app.js. */
 
-let PRECOS = {};
+let PRECOS = (() => { try { return JSON.parse(localStorage.getItem('cdb-cache:precos'))?.valor || {}; } catch { return {}; } })();
 const precoDe = (e) => (PRECOS[e.id] ?? e.preco_centavos);
-async function carregarPrecos() {
-  try { PRECOS = Object.fromEntries((await q(sb.rpc('precos_atuais'))).map((p) => [p.evento_id, p.preco_centavos])); } catch { PRECOS = {}; }
+// Preço do lote atual: uma consulta só, que começa junto com a abertura da página e vale por 1 minuto
+// (antes cada tela esperava essa consulta terminar para só então buscar o resto)
+let PRECOS_EM = 0, PRECOS_BUSCA = null;
+function carregarPrecos(forcar = false) {
+  if (!forcar && PRECOS_EM && Date.now() - PRECOS_EM < 60000) return Promise.resolve();
+  if (PRECOS_BUSCA) return PRECOS_BUSCA;
+  PRECOS_BUSCA = q(sb.rpc('precos_atuais'))
+    .then((l) => { PRECOS = Object.fromEntries(l.map((p) => [p.evento_id, p.preco_centavos])); PRECOS_EM = Date.now(); try { guardarCache('precos', PRECOS); } catch { /* sem cache */ } })
+    .catch(() => { PRECOS = PRECOS || {}; })
+    .finally(() => { PRECOS_BUSCA = null; });
+  return PRECOS_BUSCA;
 }
 const pagto = (f) => (f === 'pix' ? 'Pix' : 'Dinheiro');
 const reais = (id) => Math.round(parseFloat(($(id).value || '0').replace(',', '.')) * 100);

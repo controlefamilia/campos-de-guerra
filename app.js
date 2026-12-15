@@ -1473,4 +1473,5 @@ const ROTAS_EM_CURSO = new Map(), ROTAS_VELHAS = new Set(); // telas que ainda c
 window.addEventListener('hashchange', rotear);
 renderRodape();
 carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});
+if (AREA === 'site') carregarPrecos(); // já sai junto com a sessão
 carregarSessao().then(() => { if (RECUPERANDO && user) location.hash = '#/senha'; else rotear(); });

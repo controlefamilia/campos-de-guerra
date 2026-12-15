@@ -241,11 +241,20 @@ function capaPagina(chave, rotulo, titulo, apoio) {
 
 async function inicio() {
   if (typeof MODO_APP !== 'undefined' && MODO_APP && user) return inicioApp();
-  await carregarPrecos();
-  const [eventos, listaCampos] = await Promise.all([
+  // Abre na hora com o que ficou guardado da última visita e atualiza por trás; na primeira visita espera a rede
+  const buscar = () => Promise.all([carregarPrecos(),
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
     q(sb.from('campos').select('id, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
-  ]);
+  ]).then(([, evs, cs]) => { const d = { evs, cs, precos: PRECOS }; guardarCache('inicio', d); return d; });
+  const guardado = lerCache('inicio');
+  const fresco = buscar();
+  let dados = guardado && Array.isArray(guardado.evs) && Array.isArray(guardado.cs) ? guardado : null;
+  if (dados) {
+    const hashAqui = location.hash;
+    fresco.then((d) => { if (JSON.stringify(d) !== JSON.stringify(dados) && location.hash === hashAqui && $('#app .inicio')) rotear(); }).catch(() => {});
+    dados = { ...dados, evs: dados.evs.filter((e) => new Date(e.data_inicio) >= new Date()) };
+  } else dados = await fresco;
+  const eventos = dados.evs, listaCampos = dados.cs;
   const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
   const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
   const recurso = (icone, titulo, texto) => `<div class="recurso"><span class="recurso-ic">${ic(icone)}</span><h3>${titulo}</h3><p>${texto}</p></div>`;
