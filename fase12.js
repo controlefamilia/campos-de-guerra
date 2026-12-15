@@ -32,7 +32,7 @@ async function calculadoraPagina(consulta) {
   const pesoIni = Number(p.get('peso')) || 0.25;
   app.innerHTML = `${capaPagina('central', 'Ferramenta', 'Calculadora de FPS', 'Converta FPS em joules, compare pesos de BB e veja se a sua réplica passa no limite do campo ou do jogo.')}
     <div class="duas calc">
-      <form class="caixa campos-form" id="calc" onsubmit="return false">
+      <form class="caixa campos-form" id="calc">
         <div class="grupo-radio"><b>O que você sabe?</b>
           <label class="inline"><input type="radio" name="modo" value="fps"${p.get('j') ? '' : ' checked'}> A velocidade em FPS</label>
           <label class="inline"><input type="radio" name="modo" value="j"${p.get('j') ? ' checked' : ''}> A energia em joules</label></div>
@@ -93,6 +93,7 @@ async function calculadoraPagina(consulta) {
     $('#calc-tabela').innerHTML = `<div class="tabela-box"><table class="tab-calc"><thead><tr><th>BB</th><th>FPS</th><th>m/s</th>${limite ? '<th>No limite?</th>' : ''}</tr></thead><tbody>
       ${PESOS_BB.map((b) => { const f = fpsDe(j, b); return `<tr${Math.abs(b - g) < 0.001 ? ' class="destaque"' : ''}><td>${pesoTxt(b)}</td><td>${numBR(f)}</td><td>${numBR(f / PES_POR_METRO, 1)}</td>${limite ? `<td>${j <= joules(limite, 0.20) ? 'Sim' : 'Não'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>`;
   };
+  $('#calc').addEventListener('submit', (ev) => ev.preventDefault());
   $('#calc').addEventListener('input', desenhar);
   $('#calc').addEventListener('change', desenhar);
   desenhar();

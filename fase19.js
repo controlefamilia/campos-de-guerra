@@ -27,10 +27,13 @@ async function mapaOperadores(el, centro) {
   const mapa = L.map(el, { zoomControl: true, attributionControl: true }).setView(centro?.lat ? [centro.lat, centro.lng] : [-15.78, -47.93], centro?.lat ? 17 : 4);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: 'Imagens © Esri' }).addTo(mapa);
   const camada = L.layerGroup().addTo(mapa);
-  let ajustado = false;
+  let ajustado = false, ultimo = null;
   return {
     mapa,
+    // Mapa criado numa tela escondida (tamanho zero): enquadra os operadores quando a tela aparece
+    reajustar() { mapa.invalidateSize(); if (!ajustado && ultimo) this.atualizar(...ultimo); },
     atualizar(ops, times) {
+      ultimo = [ops, times];
       camada.clearLayers();
       const com = ops.filter((o) => o.lat != null && o.lng != null);
       com.forEach((o) => {
@@ -38,7 +41,7 @@ async function mapaOperadores(el, centro) {
         L.marker([o.lat, o.lng], { icon: L.divIcon({ className: 'op-marca', html: `<span style="background:${cor}">${o.numero || '?'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
           .bindTooltip(`${o.numero ? '#' + o.numero + ' ' : ''}${esc(o.nome || 'Operador')}${o.faccao ? ' · ' + esc(o.faccao) : ''}`, { direction: 'top', offset: [0, -14] }).addTo(camada);
       });
-      if (!ajustado && com.length) { mapa.fitBounds(L.latLngBounds(com.map((o) => [o.lat, o.lng])).pad(0.35), { maxZoom: 18 }); ajustado = true; }
+      if (!ajustado && com.length && el.clientWidth > 0 && el.clientHeight > 0) { mapa.fitBounds(L.latLngBounds(com.map((o) => [o.lat, o.lng])).pad(0.35), { maxZoom: 18 }); ajustado = true; }
     },
   };
 }

@@ -1092,7 +1092,7 @@ async function historico() {
   const TABELAS = { profiles: 'Usuário', campos: 'Campo', eventos: 'Jogo', ingressos: 'Ingresso', lancamentos: 'Financeiro', campo_gerentes: 'Comando do campo', evento_colaboradores: 'Colaborador' };
   const resumo = (l) => {
     let txt;
-    if (l.acao === 'alterou') txt = Object.keys(l.depois || {}).map((k) => `${k}: ${JSON.stringify(l.antes?.[k])} → ${JSON.stringify(l.depois[k])}`).join('; ');
+    if (l.acao === 'alterou') txt = Object.keys(l.depois || {}).map((k) => `${k}: ${l.antes?.[k] == null ? 'vazio' : JSON.stringify(l.antes[k])} → ${l.depois[k] == null ? 'vazio' : JSON.stringify(l.depois[k])}`).join('; ');
     else { const d = l.depois || l.antes || {}; txt = d.titulo || d.nome || d.descricao || (d.user_id ? pessoas.find((p) => p.id === d.user_id)?.nome : '') || ''; }
     return txt.length > 180 ? txt.slice(0, 180) + '…' : txt;
   };

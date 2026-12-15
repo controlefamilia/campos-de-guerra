@@ -143,13 +143,15 @@ function marcarTela() {
   $$('[data-tela]').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.tela) === TF.tela));
   $$('[data-ponto]').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.ponto) === TF.tela));
   $$('.tvf-tela').forEach((s) => s.classList.toggle('ativa', Number(s.dataset.n) === TF.tela));
+  const rod = $('#tv-rodape span'); const nomeTela = TELAS_FORMATO[TF.f?.formato || 'forfun']?.[TF.tela - 1];
+  if (rod && nomeTela) rod.textContent = rod.textContent.replace(/Tela \d+: .*$/, `Tela ${TF.tela}: ${nomeTela}`);
 }
 function irTela(n, meu) {
   if (!TF || !$('#tvf-trilho')) return;
   TF.tela = n; marcarTela();
   const s = $(`.tvf-tela[data-n="${n}"]`);
   if (!document.body.classList.contains('tvf-telao')) $('#tvf-trilho').scrollTo({ left: (n - 1) * $('#tvf-trilho').clientWidth, behavior: meu ? 'smooth' : 'auto' });
-  if (s?.querySelector('.tf-mapa')) setTimeout(() => { window.dispatchEvent(new Event('resize')); TF.mapas.forEach((m) => m?.mapa?.invalidateSize?.()); }, 80);
+  if (s?.querySelector('.tf-mapa')) setTimeout(() => { window.dispatchEvent(new Event('resize')); TF.mapas.forEach((m) => (m?.reajustar ? m.reajustar() : m?.mapa?.invalidateSize?.())); }, 80);
   if (meu) TF.mexeu = Date.now();
   if (meu && TF.f?.pode && TF.seguir) sb.rpc('formato_tela', { p_evento: TF.id, p_tela: n }).then(() => {}, () => {});
 }

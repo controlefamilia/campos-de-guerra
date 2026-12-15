@@ -21,10 +21,11 @@ async function evento(id) {
   const e = await q(sb.from('vitrine_eventos').select('*').eq('id', id).maybeSingle());
   if (!e) return negado('Jogo não encontrado.');
   tituloPagina(`${e.titulo} · ${e.campo_nome}`);
-  const [lotes, extra, espera] = await Promise.all([
+  const [lotes, extra, espera, reservas] = await Promise.all([
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
     q(sb.from('eventos').select('limite_por_pessoa, campo:campos(pix_automatico)').eq('id', id).maybeSingle()),
     user ? q(sb.from('lista_espera').select('*').eq('evento_id', id).eq('cliente_id', user.id).in('status', ['aguardando', 'convocado'])) : [],
+    user ? q(sb.from('ingressos').select('id').eq('evento_id', id).eq('status', 'aguardando_pagamento').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).limit(1)).catch(() => []) : [],
   ]);
   const limite = extra?.limite_por_pessoa || 4;
   const online = !!extra?.campo?.pix_automatico && typeof comTaxa === 'function';
@@ -48,6 +49,7 @@ async function evento(id) {
     : `${aVenda.length > 1 ? `<div class="lotes-ver">${aVenda.map((l) => `<span class="chip">${esc(l.nome)} · ${brl(l.preco_centavos)}</span>`).join('')}</div>` : ''}${ativos.length && !aVenda.length ? '<p><span class="chip vermelho">Vendas fechadas no momento</span></p>' : '<button class="btn grande" id="entrar-comprar" type="button">Comprar ingresso</button>'}`;
   else if (ehAdmin()) compra = '<p><span class="chip alerta">Conta Admin</span> A conta Admin Master não compra ingressos. Para jogar, saia e entre com a sua conta de jogador.</p>';
   else if (perfil?.responsavel_id) compra = '<p>O ingresso de menor de idade é comprado pelo responsável, na conta dele.</p>';
+  else if (reservas?.length) compra = '<p><span class="chip alerta">Reserva aguardando pagamento</span></p><p>Você já tem uma reserva neste jogo. Pague por ela (ou cancele) antes de fazer outra compra.</p><a class="btn" href="#/ingressos">Ver e pagar minha reserva</a>';
   else if (naFila) {
     const pos = await q(sb.rpc('minha_posicao_espera', { p_evento: id }));
     compra = `<p><span class="chip alerta">Lista de espera</span></p><p>Você está na lista de espera${pos ? `, na posição ${pos}` : ''}, pedindo ${minha.quantidade} ${minha.quantidade > 1 ? 'vagas' : 'vaga'}. Quando a vaga abrir, o aviso aparece em Meus ingressos.</p>
@@ -778,7 +780,10 @@ async function financeiroFase2({ escopo, campoId, eventoId, podeEditar, lancs, e
     escopo === 'evento' ? q(sb.from('fechamentos').select('*, quem:profiles!fechamentos_fechado_por_fkey(nome)').eq('evento_id', eventoId).order('fechado_em', { ascending: false })) : [],
   ]);
   const atual = fechs.find((f) => !f.reaberto_em);
-  const R = atual?.resumo;
+  // Fechamentos antigos guardaram um resumo menor: completa com zero para não aparecer "NaN"
+  const R0 = atual?.resumo || {};
+  const R = atual ? { estornos: 0, alugueis: 0, outras_receitas: 0, despesas_pagas: 0, dinheiro_esperado: 0, ...R0,
+    ingressos_recebidos: R0.ingressos_recebidos ?? R0.receita_centavos ?? 0, resultado: R0.resultado ?? R0.receita_centavos ?? 0, entradas: R0.entradas ?? R0.ingressos ?? 0 } : null;
   const linhaResumo = (rot, v, forte) => `<tr><td>${rot}</td><td>${forte ? '<b>' + v + '</b>' : v}</td></tr>`;
   let fechamento = '';
   if (escopo === 'evento') {
