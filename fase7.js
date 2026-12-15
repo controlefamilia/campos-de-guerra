@@ -8,6 +8,13 @@ window.addEventListener('online', () => { aviso('Conexão de volta.'); rotear();
 let convitePwa = null;
 window.addEventListener('beforeinstallprompt', (ev) => {
   ev.preventDefault(); convitePwa = ev;
+  // O rodapé já tem "Baixar o app": em vez de um segundo botão, esse mesmo link abre a instalação quando o navegador oferece
+  const link = $('.rodape a[href$="#/app"]');
+  if (link && !link.dataset.instalar) {
+    link.dataset.instalar = '1';
+    link.addEventListener('click', async (e) => { if (!convitePwa) return; e.preventDefault(); convitePwa.prompt(); await convitePwa.userChoice.catch(() => {}); convitePwa = null; });
+    return;
+  }
   if ($('#instalar-app') || !$('.rodape')) return;
   $('.rodape').insertAdjacentHTML('beforeend', ' <button class="btn sec mini" type="button" id="instalar-app">Instalar aplicativo</button>');
   $('#instalar-app').addEventListener('click', async () => { if (!convitePwa) return; convitePwa.prompt(); await convitePwa.userChoice.catch(() => {}); convitePwa = null; $('#instalar-app')?.remove(); });

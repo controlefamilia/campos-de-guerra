@@ -196,9 +196,17 @@ function cartaoEvento(e) {
     <span class="chip ${esgotado ? 'vermelho' : 'cinza'}">${esgotado ? 'Esgotado' : `${e.vagas_restantes} de ${e.vagas} vagas`}</span></div>
   </a>`;
 }
+// Modalidades escritas pelo campo do jeito que vier ("MILSIN", "cqb", "pre sar"): mostra sempre no mesmo padrão
+const NOMES_MODALIDADE = { cqb: 'CQB', sar: 'SAR', presar: 'Pré-SAR', milsim: 'Milsim', milsin: 'Milsim', speedsoft: 'Speedsoft', forfun: 'Forfun', woodland: 'Woodland', mata: 'Mata', urbano: 'Urbano', noturno: 'Noturno', treinamento: 'Treinamento', ctf: 'CTF' };
+const nomeModalidade = (m) => { const k = slug(m).replace(/-/g, ''); return NOMES_MODALIDADE[k] || (m.trim().charAt(0).toUpperCase() + m.trim().slice(1).toLowerCase()); };
+const listaModalidades = (txt) => [...new Set(String(txt || '').split(/[,;/]+/).map((m) => m.trim()).filter(Boolean).map(nomeModalidade))];
+// Campo que ainda não subiu foto: usa uma foto do banco de imagens (sempre a mesma para o mesmo campo)
+const FOTOS_CAMPO_PADRAO = ['https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', 'https://images.unsplash.com/photo-1687349150004-9aceffe89a42',
+  'https://images.unsplash.com/photo-1661339050715-007ee06d4dc7', 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', 'https://images.unsplash.com/photo-1541513982013-5dc4f56697f9'];
+const fotoPadraoCampo = (id, w = 720) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `${FOTOS_CAMPO_PADRAO[h % FOTOS_CAMPO_PADRAO.length]}?auto=format&fit=crop&q=60&w=${w}`; };
 const cartaoCampo = (c) => `<a class="campo-cartao" href="/campo/${c.id}">
-  ${c.banner_path ? `<img src="${esc(urlMidia(c.banner_path))}" alt="" loading="lazy">` : '<span class="sem-foto" aria-hidden="true"></span>'}
-  <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${c.modalidades ? ' · ' + esc(c.modalidades) : ''}</span></span></a>`;
+  <img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt="" loading="lazy"${c.banner_path ? '' : ' class="foto-banco"'}>
+  <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${listaModalidades(c.modalidades).length ? ' · ' + esc(listaModalidades(c.modalidades).join(', ')) : ''}</span></span></a>`;
 
 // Links de navegação até a ENTRADA cadastrada do campo. Sem coordenadas, não inventa: mostra estado pendente.
 function blocoMapa(c) {
@@ -303,7 +311,7 @@ async function campo(id) {
   const texto = (rot, v) => (v ? `<h3>${rot}</h3><p class="regras">${esc(v)}</p>` : '');
   app.innerHTML = `${cabecaDetalhe({ foto: c.banner_path ? urlMidia(c.banner_path) : '', voltar: { href: '#/campos', texto: 'Todos os campos' }, etiqueta: 'Campo', titulo: c.nome, linhas: [linkCidade(c.cidade, c.uf) ? `<a href="${linkCidade(c.cidade, c.uf)}">${esc(localTxt(c.cidade, c.uf))}</a>` : esc(localTxt(c.cidade, c.uf))],
       acoes: `<button class="btn sec mini" type="button" id="favoritar" hidden></button>${c.video_url ? `<a class="btn sec mini" href="${esc(c.video_url)}" target="_blank" rel="noopener">Assistir ao vídeo do campo</a>` : ''}<button class="btn sec mini" type="button" id="compartilhar">Compartilhar o campo</button>` })}
-    ${c.modalidades || c.aceita_iniciante || c.aluga_equipamento ? `<div class="acoes">${(c.modalidades || '').split(',').map((m) => m.trim()).filter(Boolean).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}${chipsCampo(c)}</div>` : ''}
+    ${c.modalidades || c.aceita_iniciante || c.aluga_equipamento ? `<div class="acoes">${listaModalidades(c.modalidades).map((m) => `<span class="chip">${esc(m)}</span>`).join('')}${chipsCampo(c)}</div>` : ''}
     <div class="duas">
       <div class="caixa"><h2>Sobre o campo</h2>${c.descricao ? `<p class="regras">${esc(c.descricao)}</p>` : '<p class="vazio">O campo ainda não publicou a descrição.</p>'}
         ${texto('Estrutura', c.estrutura)}${texto('Contato oficial', c.contato)}</div>
@@ -520,6 +528,7 @@ async function painel() {
   let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Jogos, portaria, resultados e financeiro do seu campo.');
   if (!ehAdmin()) html += '<div class="acoes"><a class="btn sec" href="#/painel/chamados">Solicitar suporte</a></div>';
   html += '<div id="reservas-pendentes"></div>';
+  if (AREA === 'equipe') html += '<div id="plano-usuarios"></div>';
   if (ehAdmin()) {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
@@ -570,6 +579,7 @@ async function painel() {
   if (typeof carregarMenuPainel === 'function') carregarMenuPainel(true).then(() => renderLateral()).catch(() => {});
   atalhosDeJogo().catch(() => {});
   reservasPendentes().catch(() => {});
+  if (typeof planoUsuariosPainel === 'function') planoUsuariosPainel($('#plano-usuarios')).catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {

@@ -245,7 +245,8 @@ async function inicio() {
   const buscar = () => Promise.all([carregarPrecos(),
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
     q(sb.from('campos').select('id, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
-  ]).then(([, evs, cs]) => { const d = { evs, cs, precos: PRECOS }; guardarCache('inicio', d); return d; });
+    sb.from('vitrine_eventos').select('id', { count: 'exact', head: true }).eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).then((r) => r.count || 0, () => 0),
+  ]).then(([, evs, cs, abertos]) => { const d = { evs, cs, abertos, precos: PRECOS }; guardarCache('inicio', d); return d; });
   const guardado = lerCache('inicio');
   const fresco = buscar();
   let dados = guardado && Array.isArray(guardado.evs) && Array.isArray(guardado.cs) ? guardado : null;
@@ -254,13 +255,21 @@ async function inicio() {
     fresco.then((d) => { if (JSON.stringify(d) !== JSON.stringify(dados) && location.hash === hashAqui && $('#app .inicio')) rotear(); }).catch(() => {});
     dados = { ...dados, evs: dados.evs.filter((e) => new Date(e.data_inicio) >= new Date()) };
   } else dados = await fresco;
-  const eventos = dados.evs, listaCampos = dados.cs;
+  const eventos = dados.evs, listaCampos = dados.cs, abertos = Math.max(dados.abertos || 0, eventos.length);
+  // Onde tem airsoft: cidades com campo ativo (link para a página da cidade)
+  const cidades = [...new Map(listaCampos.filter((c) => c.cidade && c.uf).map((c) => { const nome = String(c.cidade).replace(/\s*-\s*[A-Z]{2}$/, '');
+    return [linkCidade(c.cidade, c.uf), { nome, uf: c.uf, href: linkCidade(c.cidade, c.uf) }]; })).values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  const estados = new Set(listaCampos.map((c) => c.uf).filter(Boolean));
+  // A agenda mostra 3 espaços: com menos jogos, o que sobra vira atalho (não fica uma faixa esticada)
+  const vagasAgenda = eventos.length && eventos.length < 3 ? `<a class="linha-evento linha-evento-mais" href="#/eventos"><span class="linha-evento-info"><b>Mais jogos sendo marcados</b><span>Veja a agenda completa e os campos perto de você</span></span><span class="seta-mais" aria-hidden="true">→</span></a>` : '';
+  const numero = (n, rot) => `<div class="inicio-numero"><b>${n}</b><span>${rot}</span></div>`;
+  const passo = (n, icone, titulo, texto) => `<li class="passo"><span class="passo-n">${n}</span><span class="recurso-ic">${ic(icone)}</span><div><h3>${titulo}</h3><p>${texto}</p></div></li>`;
   const destaque = [...listaCampos].sort((a, b) => (b.banner_path ? 1 : 0) - (a.banner_path ? 1 : 0)).slice(0, 3);
   const rotulo = (t) => `<p class="rotulo">// ${t}</p>`;
   const recurso = (icone, titulo, texto) => `<div class="recurso"><span class="recurso-ic">${ic(icone)}</span><h3>${titulo}</h3><p>${texto}</p></div>`;
   app.innerHTML = `<div class="inicio">
     <section class="hero-cine com-foto">
-      <img class="hero-foto" src="${fotoHero(1280)}" srcset="${fotoHero(720)} 720w, ${fotoHero(1280)} 1280w, ${fotoHero(1920)} 1920w" sizes="100vw" alt="" fetchpriority="high" decoding="async">
+      <img class="hero-foto" id="hero-foto" src="${fotoHero(1280)}" srcset="${fotoHero(720)} 720w, ${fotoHero(1280)} 1280w, ${fotoHero(1920)} 1920w" sizes="100vw" alt="" fetchpriority="high" decoding="async">
       <div class="hero-cine-texto">
         ${rotulo('Airsoft esportivo · Brasil')}
         <h1>Sua próxima missão <em>começa aqui.</em></h1>
@@ -272,14 +281,24 @@ async function inicio() {
     <section class="faixa agenda-hero" aria-labelledby="t-agenda">
       <div class="agenda-caixa">
         <div class="linha"><div>${rotulo('Agenda')}<h2 id="t-agenda">Próximos jogos</h2></div>${eventos.length ? '<a class="seta" href="#/eventos">Ver agenda completa →</a>' : ''}</div>
-        ${eventos.length ? `<div class="agenda-grade">${eventos.map(linhaEvento).join('')}</div>`
+        ${eventos.length ? `<div class="agenda-grade">${eventos.map(linhaEvento).join('')}${vagasAgenda}</div>`
           : `<p class="vazio">Nenhum jogo aberto na agenda agora. Conheça os campos e acompanhe o calendário de cada um.</p><div class="acoes"><a class="btn acao" href="#/campos">Explorar campos</a></div>`}
+        <div class="inicio-numeros">${numero(abertos, abertos === 1 ? 'jogo aberto' : 'jogos abertos')}${numero(listaCampos.length, listaCampos.length === 1 ? 'campo no site' : 'campos no site')}${numero(cidades.length, cidades.length === 1 ? 'cidade' : 'cidades')}${numero(estados.size, estados.size === 1 ? 'estado' : 'estados')}</div>
       </div>
     </section>
     ${destaque.length ? `<section class="faixa" aria-labelledby="t-campos">
       <div class="linha"><div>${rotulo('Onde jogar')}<h2 id="t-campos">Campos em destaque</h2></div><a class="seta" href="#/campos">Ver todos os campos →</a></div>
       <div class="campos-grade">${destaque.map(cartaoCampo).join('')}</div>
+      ${cidades.length ? `<div class="inicio-cidades"><span class="vazio">Airsoft em:</span>${cidades.map((c) => `<a class="chip" href="${c.href}">${esc(c.nome)} · ${esc(c.uf)}</a>`).join('')}</div>` : ''}
     </section>` : ''}
+    <section class="faixa" aria-labelledby="t-como">
+      <div>${rotulo('Como funciona')}<h2 id="t-como">Da reserva ao campo em 3 passos</h2></div>
+      <ol class="passos">
+        ${passo(1, 'evento', 'Escolha o jogo', 'Veja data, modalidade, regras e vagas de cada campo.')}
+        ${passo(2, 'financeiro', 'Pague pelo site', 'Pix na hora. Dá para reservar para você e para o seu grupo.')}
+        ${passo(3, 'ingresso', 'Entre com o QR Code', 'O ingresso fica no celular e chega no seu e-mail. A portaria lê e libera.')}
+      </ol>
+    </section>
     <section class="faixa" aria-labelledby="t-jogador">
       <div>${rotulo('Para o jogador')}<h2 id="t-jogador">Do ingresso à carreira</h2></div>
       <div class="recursos-grade">
@@ -296,6 +315,9 @@ async function inicio() {
       <div id="patrocinio-home"></div>
     </section></div>`;
   faixaParceiros('home', null, '#patrocinio-home').catch(() => {});
+  // Foto do topo entra suave quando termina de carregar (antes "pulava" na tela)
+  const foto = $('#hero-foto');
+  if (foto) { const pronta = () => foto.classList.add('carregada'); if (foto.complete && foto.naturalWidth) pronta(); else { foto.addEventListener('load', pronta, { once: true }); foto.addEventListener('error', () => foto.remove(), { once: true }); } }
 }
 
 // Atalho do menu: abre a unidade do jogador; se ele não tem uma, mostra como entrar ou criar
@@ -310,7 +332,8 @@ async function minhaUnidade() {
 
 /* ---------------- Movimento: revela os blocos ao entrarem na tela ---------------- */
 (() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  // Desligado: o conteúdo aparecia só ao rolar (ficava área vazia e texto meio transparente). Tudo aparece direto.
+  if (true) return;
   document.documentElement.classList.add('anima');
   const SEL = '.faixa, .caixa, .cartao, .campo-cartao, .linha-evento, .capa-pagina, .cabeca-detalhe, .stat, .medalha, .recurso, .tabela-box';
   const ver = new IntersectionObserver((itens) => itens.forEach((i) => { if (i.isIntersecting) { i.target.classList.add('visivel'); ver.unobserve(i.target); } }), { rootMargin: '0px 0px 12% 0px' });
