@@ -1800,3 +1800,4 @@ body.tvf-telao .tf-geral-lado .tf-relogio .tv-tempo { font-size: 110px; }
 .tf-times.mini .tv-time { min-height: 0; }
 body.tvf-telao .tf-times.mini .tv-pts { font-size: 54px; }
 @media (max-width: 900px) { .tf-geral { grid-template-columns: 1fr; } .tf-geral .tf-mapa { height: 45vh; } }
+.tvf .tv-ev { grid-template-columns: 52px 1fr auto; }
