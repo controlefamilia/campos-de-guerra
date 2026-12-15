@@ -90,9 +90,9 @@ async function campanhasPainel(seletor, campoId) {
 
 async function contarAvisos() {
   if (typeof MODO_APP !== 'undefined' && MODO_APP) return contarSino();
-  const elo = $('#nav a[href="#/avisos"]'); if (!elo || !user) return;
+  const elo = $('#nav a[href="#/avisos"], #nav a[href="/avisos"]'); if (!elo || !user) return;
   const { count } = await sb.from('notificacoes').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('lida_em', null);
-  if (count && $('#nav a[href="#/avisos"]')) $('#nav a[href="#/avisos"]').innerHTML = `Avisos <span class="chip alerta">${count > 99 ? '99+' : count}</span>`;
+  if (count && $('#nav a[href="#/avisos"], #nav a[href="/avisos"]')) $('#nav a[href="#/avisos"], #nav a[href="/avisos"]').innerHTML = `Avisos <span class="chip alerta">${count > 99 ? '99+' : count}</span>`;
 }
 async function avisos() {
   if (!exigirLogin()) return;

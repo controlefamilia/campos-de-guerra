@@ -1528,6 +1528,14 @@ window.addEventListener('hashchange', () => {
   rotear();
 });
 if (URL_LIMPA) window.addEventListener('popstate', () => rotear());
+// Links da tela sem "#": ao passar o mouse, copiar ou abrir em nova aba já aparece o endereço limpo
+if (URL_LIMPA) {
+  const limpa = (a) => { if (!a.closest('#secoes')) a.setAttribute('href', a.getAttribute('href').slice(1) || '/'); };
+  const limpar = (raiz) => raiz.querySelectorAll?.('a[href^="#/"]').forEach(limpa);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType !== 1) return; if (n.matches('a[href^="#/"]')) limpa(n); limpar(n); })))
+    .observe(document.body, { childList: true, subtree: true });
+  limpar(document);
+}
 if (URL_LIMPA && /^#\//.test(location.hash)) history.replaceState(null, '', location.hash.slice(1));
 if (URL_LIMPA && /[?&]app=/.test(location.search)) { const p = new URLSearchParams(location.search); p.delete('app'); history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '') + location.hash); }
 renderRodape();

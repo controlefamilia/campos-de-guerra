@@ -157,7 +157,7 @@ async function aar(id) {
       ${aberta ? '' : new Date() <= prazo ? `<form id="aar-ct"><label>Algo está errado? Explique o que e em qual partida (prazo até ${dataBR(prazo.toISOString())})<textarea id="aar-texto" required minlength="10" maxlength="1000"></textarea></label><button class="btn sec" type="submit">Enviar contestação</button></form>` : '<p class="vazio">O prazo de contestação deste resultado terminou.</p>'}</div>`;
   q(sb.from('xp_ledger').select('xp').eq('evento_id', id).eq('user_id', user.id)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.xp, 0) + ' XP'; }).catch(() => {});
   $('#aar-compartilhar')?.addEventListener('click', async () => {
-    const link = new URL(RAIZ || '.', document.baseURI).href + '#/resultado/' + id;
+    const link = AREA === 'site' ? location.origin + '/resultado/' + id : new URL(RAIZ || '.', document.baseURI).href + '#/resultado/' + id;
     const texto = `Missão concluída: ${r.titulo}, no campo ${r.campo}. ${L.filter((l) => l.resultado === 'vitoria').length} vitórias em ${L.length} ${L.length === 1 ? 'partida' : 'partidas'}${somaDe('objetivos') != null ? `, ${somaDe('objetivos')} objetivos` : ''}.`;
     try { if (navigator.share) await navigator.share({ title: 'Airsoft Base Brasil', text: texto, url: link }); else { await navigator.clipboard.writeText(texto + ' ' + link); aviso('Texto e link copiados.'); } } catch (err) { if (err?.name !== 'AbortError') aviso('Não foi possível compartilhar.', true); }
   });

@@ -28,7 +28,7 @@ function vestirApp(tela) {
   tela.classList.add('acesso-app');
   const form = tela.querySelector('.acesso-form'), caixa = tela.querySelector('.caixa.estreita');
   form.insertAdjacentHTML('afterbegin', `<img class="app-logo" src="${RAIZ}assets/logo-360.webp" alt="Airsoft Base Brasil" width="168" height="168">`);
-  const cad = [...caixa.querySelectorAll('p')].find((p) => p.querySelector('a[href="#/cadastro"]'));
+  const cad = [...caixa.querySelectorAll('p')].find((p) => p.querySelector('a[href="#/cadastro"], a[href="/cadastro"]'));
   if (cad) cad.outerHTML = '<div class="app-ou"><span>ou</span></div><a class="btn sec" href="#/cadastro">Criar conta de operador</a>';
   const rodape = AREA === 'site'
     ? `<a class="app-restrita" href="equipe/#/entrar">${ic('seguranca')}<span>Área Restrita<small>Comando · Equipe · Lojista · Admin</small></span></a>`
