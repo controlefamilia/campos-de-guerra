@@ -238,7 +238,11 @@ async function emailIngressos(chave: string) {
   const chaveResend = Deno.env.get("RESEND_API_KEY");
   if (!chaveResend) return;
   const sel = "id, codigo, status, participante_nome, cliente_id, comprador_id, valor_centavos, evento:eventos(titulo, data_inicio, campo:campos(nome, endereco, cidade, uf))";
-  const { data: lista } = await adm.from("ingressos").select(sel).or(`compra_id.eq.${chave},id.eq.${chave}`).eq("status", "pago");
+  // Marca antes de enviar: quem chega primeiro (aviso do Asaas, confirmação manual, portaria) envia; os outros não repetem
+  const { data: marcados } = await adm.from("ingressos").update({ email_enviado_em: new Date().toISOString() })
+    .or(`compra_id.eq.${chave},id.eq.${chave}`).eq("status", "pago").is("email_enviado_em", null).select("id");
+  if (!marcados?.length) return;
+  const { data: lista } = await adm.from("ingressos").select(sel).in("id", marcados.map((x: any) => x.id));
   if (!lista?.length) return;
   const ids = [...new Set(lista.flatMap((x: any) => [x.comprador_id || x.cliente_id, x.cliente_id]))];
   const { data: pessoas } = await adm.from("profiles").select("id, nome, email").in("id", ids);
@@ -252,7 +256,7 @@ async function emailIngressos(chave: string) {
   }
   const ev = lista[0].evento, campo = ev.campo;
   const quando = new Date(ev.data_inicio).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
   for (const [para, itens] of envios) {
     const unicos = [...new Map(itens.map((x) => [x.id, x])).values()];
     const anexos = [], blocos = [];
@@ -277,6 +281,49 @@ async function emailIngressos(chave: string) {
       body: JSON.stringify({ from: de, to: [para], subject: `Ingresso confirmado: ${ev.titulo}`, html, attachments: anexos }) });
     if (!r.ok) console.error("Resend", r.status, await r.text());
   }
+}
+
+async function emailReserva(chave: string) {
+  const chaveResend = Deno.env.get("RESEND_API_KEY");
+  if (!chaveResend) return;
+  const { data: marcados } = await adm.from("ingressos").update({ email_reserva_em: new Date().toISOString() })
+    .or(`compra_id.eq.${chave},id.eq.${chave}`).eq("status", "aguardando_pagamento").is("email_reserva_em", null).select("id");
+  if (!marcados?.length) return;
+  const { data: lista } = await adm.from("ingressos").select("id, participante_nome, cliente_id, comprador_id, valor_centavos, forma_pagamento, expira_em, evento:eventos(titulo, data_inicio, campo:campos(nome, cidade, uf))").in("id", marcados.map((x: any) => x.id));
+  if (!lista?.length) return;
+  const dono = lista[0].comprador_id || lista[0].cliente_id;
+  const { data: pessoas } = await adm.from("profiles").select("id, nome, email").in("id", [...new Set(lista.flatMap((x: any) => [dono, x.cliente_id]))]);
+  const nomeDe = (id: string) => (pessoas ?? []).find((p: any) => p.id === id)?.nome;
+  const para = (pessoas ?? []).find((p: any) => p.id === dono)?.email;
+  if (!para) return;
+  const ev = lista[0].evento, campo = ev.campo;
+  const quando = new Date(ev.data_inicio).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const total = lista.reduce((t: number, x: any) => t + (x.valor_centavos || 0), 0);
+  const forma = ({ pix: "Pix", dinheiro: "Dinheiro na portaria", debito: "Cartão de débito", credito: "Cartão de crédito" } as Record<string, string>)[lista[0].forma_pagamento] || lista[0].forma_pagamento;
+  const nomes = lista.map((x: any) => `<li>${escH(x.participante_nome || nomeDe(x.cliente_id) || "Participante")}</li>`).join("");
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
+  const html = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:28px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:26px">
+    <h1 style="font-size:22px;margin:0 0 6px;color:#E0D6C4">Recebemos a sua reserva</h1>
+    <p style="margin:0 0 16px;color:#A09D90">${escH(ev.titulo)} · ${escH(campo?.nome)}</p>
+    <p style="margin:0 0 4px"><b>Quando:</b> ${escH(quando)}</p>
+    <p style="margin:0 0 4px"><b>Pagamento:</b> ${escH(forma)} · ${(total / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+    <p style="margin:12px 0 4px"><b>Participantes:</b></p><ul style="margin:0 0 12px">${nomes}</ul>
+    <p>${lista[0].forma_pagamento === "dinheiro" ? "Pague na portaria no dia do jogo. Assim que o campo confirmar, o ingresso com o QR Code chega no site, no app e aqui no seu e-mail." : "Assim que o pagamento for confirmado, o ingresso com o QR Code chega no site, no app e aqui no seu e-mail."}</p>
+    <p style="text-align:center;margin:20px 0 6px"><a href="${SITE}/#/ingressos" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;display:inline-block">Ver meus ingressos</a></p></div></div>`;
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chaveResend}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: de, to: [para], subject: `Reserva recebida: ${ev.titulo}`, html }) });
+  if (!r.ok) console.error("Resend", r.status, await r.text());
+}
+
+// Chamado pelo banco quando um ingresso é reservado ou confirmado (cabeçalho x-segredo = config_privada.segredo_interno)
+async function interno(req: Request) {
+  const { data: cfg } = await adm.from("config_privada").select("valor").eq("chave", "segredo_interno").maybeSingle();
+  if (!cfg?.valor || !iguais(req.headers.get("x-segredo") ?? "", cfg.valor)) return erro("não autorizado", 401);
+  const d = await req.json().catch(() => ({}));
+  if (!UUID.test(String(d?.chave ?? ""))) return erro("Compra inválida.");
+  if (d.tipo === "pago") await emailIngressos(d.chave);
+  else if (d.tipo === "reserva") await emailReserva(d.chave);
+  return json({ ok: true });
 }
 
 async function consultar(u: any, d: any) {
@@ -309,6 +356,7 @@ Deno.serve(async (req) => {
   try {
     const m = new URL(req.url).pathname.match(/\/webhook\/([^/]+)$/);
     if (m) return await webhook(req, m[1]);
+    if (/\/interno$/.test(new URL(req.url).pathname)) return await interno(req);
     const u = await usuario(req);
     if (!u) return erro("Entre no sistema.", 401);
     const d = await req.json().catch(() => ({}));

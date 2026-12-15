@@ -44,7 +44,8 @@ async function evento(id) {
   let compra;
   if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Jogo encerrado</span> Este jogo já aconteceu e fica aqui como histórico.</p>';
   else if (e.status !== 'publicado') compra = '<p><span class="chip vermelho">Vendas encerradas</span></p>';
-  else if (!user) compra = `${livres <= 0 ? '<p><span class="chip vermelho">Vagas esgotadas</span> Entre na sua conta para entrar na lista de espera.</p>' : '<p>Entre na sua conta para garantir a vaga.</p>'}<button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>`;
+  else if (!user) compra = livres <= 0 ? '<p><span class="chip vermelho">Vagas esgotadas</span></p><button class="btn" id="entrar-comprar" type="button">Entrar na lista de espera</button>'
+    : `${aVenda.length > 1 ? `<div class="lotes-ver">${aVenda.map((l) => `<span class="chip">${esc(l.nome)} · ${brl(l.preco_centavos)}</span>`).join('')}</div>` : ''}${ativos.length && !aVenda.length ? '<p><span class="chip vermelho">Vendas fechadas no momento</span></p>' : '<button class="btn grande" id="entrar-comprar" type="button">Comprar ingresso</button>'}`;
   else if (ehAdmin()) compra = '<p><span class="chip alerta">Conta Admin</span> A conta Admin Master não compra ingressos. Para jogar, saia e entre com a sua conta de jogador.</p>';
   else if (perfil?.responsavel_id) compra = '<p>O ingresso de menor de idade é comprado pelo responsável, na conta dele.</p>';
   else if (naFila) {
@@ -94,7 +95,15 @@ async function evento(id) {
   blocoResultado(id).catch(() => {});
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
   rastrear('ver_evento', { id, nome: e.titulo, centavos: precoBase });
-  $('#entrar-comprar')?.addEventListener('click', exigirLogin);
+  $('#entrar-comprar')?.addEventListener('click', () => {
+    sessionStorage.setItem('voltar', location.hash);
+    abrirModal(`<p class="rotulo">// Cadastro obrigatório</p><h2>Crie sua conta para comprar</h2>
+      <p>Todo ingresso é nominal: para comprar, cada pessoa precisa ter cadastro no Airsoft Base Brasil. Leva 1 minuto.</p>
+      <p class="vazio">Depois da compra, o ingresso aparece no site, no app e chega no seu e-mail.</p>
+      <div class="acoes"><a class="btn" href="#/cadastro" data-fechar>Criar conta</a><a class="btn sec" href="#/entrar" data-fechar>Já tenho conta</a></div>
+      <button class="btn sec mini" type="button" data-fechar>Agora não</button>`);
+    $$('.modal-rede [data-fechar]').forEach((b) => b.addEventListener('click', fecharModal));
+  });
   $('#compartilhar-evento').addEventListener('click', () => compartilharLink(`/evento/${id}`, `${e.titulo} · ${e.campo_nome}`, `Bora jogar? ${e.titulo} em ${e.campo_nome}, ${dataBR(e.data_inicio)}.`));
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();

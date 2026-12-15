@@ -8,7 +8,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const NUVEMSHOP_APP_ID = "57853";
 const SHOPIFY_API = "2026-10";
 const SHOPIFY_ESCOPOS = "read_products,read_orders";
-const UA = "Airsoft Base Brasil (campodebatalhaapp@gmail.com)";
+const UA = "Airsoft Base Brasil (comando@airsoftbasebrasil.com.br)";
 
 const BASE = `${Deno.env.get("SUPABASE_URL")}/functions/v1/integracoes`;
 const SITE = Deno.env.get("SITE_URL") ?? "https://teste.airsoftbasebrasil.pages.dev";

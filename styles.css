@@ -1805,3 +1805,6 @@ body.tvf-telao .tf-times.mini .tv-pts { font-size: 54px; }
 .tf-geral-lado .rotulo { margin: 0; }
 body.tvf-telao .tvf-teclas, .tvf-teclas { flex-wrap: wrap; }
 @media (max-width: 900px) { .tvf-teclas { flex-wrap: nowrap; } }
+.lotes-ver { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.modal-rede-caixa .acoes .btn { flex: 1 1 0; text-align: center; }
+.modal-rede-caixa > .btn.mini { display: block; margin: 10px auto 0; }

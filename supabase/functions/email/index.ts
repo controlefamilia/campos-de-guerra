@@ -1,5 +1,5 @@
 // Envio de e-mails pelo Resend. A chave fica no segredo RESEND_API_KEY.
-// Enquanto não houver domínio verificado, o Resend só entrega no e-mail dono da conta.
+// Remetente sempre do domínio verificado airsoftbasebrasil.com.br (o resend.dev só entrega no dono da conta).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
@@ -10,8 +10,7 @@ const cors = {
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const REMETENTE = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
-const CONTA_RESEND = "campodebatalhaapp@gmail.com";
+const REMETENTE = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
 
 export async function enviarEmail(para: string, assunto: string, html: string) {
   const r = await fetch("https://api.resend.com/emails", {
@@ -38,7 +37,7 @@ Deno.serve(async (req: Request) => {
 
     const b = await req.json().catch(() => ({}));
     if (b.acao !== "teste") return json({ erro: "Ação desconhecida." }, 400);
-    const r = await enviarEmail(CONTA_RESEND, "Teste de e-mail · Airsoft Base Brasil",
+    const r = await enviarEmail(u.user.email!, "Teste de e-mail · Airsoft Base Brasil",
       `<div style="font-family:Arial,sans-serif;font-size:16px;color:#222">
         <h2 style="color:#4a5d23">Airsoft Base Brasil</h2>
         <p>Este é um e-mail de teste. Se chegou, o envio pelo Resend está funcionando.</p></div>`);

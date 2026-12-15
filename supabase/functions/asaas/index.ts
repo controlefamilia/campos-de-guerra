@@ -219,7 +219,7 @@ async function boasVindas(r: any) {
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Área do lojista</b><br>Abra <a href="${SITE}/" style="color:#B5A181">${SITE.replace("https://", "")}</a>, clique em <b>Login</b> no alto da tela e entre com o seu e-mail e a sua senha. Depois abra o menu ☰ → <b>Lojista</b> → <b>Minha loja</b>.</td></tr>
       <tr><td style="padding:10px;border:1px solid #3A4234"><b style="color:#E0D6C4">Primeiro passo</b><br>Em Minha loja, conecte a sua loja online (Nuvemshop ou Shopify) e escolha quais produtos vão para a vitrine.</td></tr></table>`}
     <p style="font-size:13px;color:#A09D90;margin-top:18px">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. ${({ cartao: "A próxima cobrança é feita sozinha no mesmo cartão de crédito, na data do vencimento.", pix: "Se você aceitou o Pix Automático no app do banco, a próxima mensalidade sai sozinha da sua conta no vencimento. Se não aceitou, o Pix da próxima chega por e-mail.", boleto: "O boleto da próxima mensalidade chega por e-mail e WhatsApp antes do vencimento." } as Record<string, string>)[r.forma] ?? "A próxima cobrança chega por e-mail antes do vencimento."} Para trocar a forma de pagamento ou cancelar, é só responder este e-mail.</p></div></div>`;
-  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
   const resp = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: de, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html,
       ...(r.publico === "comando" ? { attachments: [{ path: `${SITE}/assets/guia-comando-equipe.pdf`, filename: "Guia do Comando e da Equipe - Airsoft Base Brasil.pdf" }] } : {}) }) });
@@ -239,7 +239,7 @@ async function emailAcesso(publico: string, nome: string, email: string, senha: 
       <tr><td style="padding:8px;border:1px solid #3A4234;color:#A09D90">Senha provisória</td><td style="padding:8px;border:1px solid #3A4234"><b>${escH(senha)}</b></td></tr></table>
     <p style="text-align:center;margin:22px 0"><a href="${area}" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px;display:inline-block">Entrar agora</a></p>
     <p style="font-size:13px;color:#A09D90">Se você não fez esta compra, responda este e-mail.</p></div></div>`;
-  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
   await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: de, to: [email], subject: "Seu acesso ao Airsoft Base Brasil", html }) });
 }
