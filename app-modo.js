@@ -80,12 +80,13 @@ const ATALHOS_APP = {
 const atalhosDoApp = () => {
   if (AREA === 'admin' && typeof ehSuporte === 'function' && ehSuporte()) return ATALHOS_APP.suporte.filter((a) => !a[3] || podeSup(a[3]));
   if (AREA === 'site' && user && ehAdmin()) return ATALHOS_APP.siteAdmin;
+  if (AREA === 'site' && ehLojista) return [...ATALHOS_APP.site.slice(0, 3), ['comercial', 'Minha loja', '#/minha-loja']];
   return ATALHOS_APP[AREA] || ATALHOS_APP.site;
 };
 function tituloApp() {
   const el = $('#app-titulo'); if (!el) return;
   let t = document.title.replace(/^TESTE · /, '');
-  const padrao = AREA === 'site' ? 'Início' : AREA === 'admin' ? 'Admin Master' : 'Painel';
+  const padrao = AREA === 'site' ? 'Início' : AREA === 'admin' ? (typeof ehSuporte === 'function' && ehSuporte() ? 'Suporte' : 'Admin Master') : 'Painel';
   t = t === TITULO_BASE || !t.endsWith(' · Airsoft Base Brasil') ? padrao : t.replace(' · Airsoft Base Brasil', '');
   if (t === 'Equipe' || t === 'Admin Master') t = padrao;
   // Telas sem título próprio na aba: usa o título da página (Meus ingressos, Jogos, Avisos…)
