@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   if (!n) return json({ enviados: 0 });
   const { data: subs } = await adm.from("push_inscricoes").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id);
   if (!subs?.length) return json({ enviados: 0 });
-  webpush.setVapidDetails(c.vapid_contato || "mailto:contato@airsoftbasebrasil.com.br", c.vapid_publica, c.vapid_privada);
+  webpush.setVapidDetails(c.vapid_contato || "mailto:comando@airsoftbasebrasil.com.br", c.vapid_publica, c.vapid_privada);
   const carga = JSON.stringify({ id: n.id, tipo: n.tipo, titulo: n.titulo, texto: n.texto || "", link: n.link || "#/avisos" });
   let enviados = 0;
   await Promise.all(subs.map(async (s: { id: string; endpoint: string; p256dh: string; auth: string }) => {
