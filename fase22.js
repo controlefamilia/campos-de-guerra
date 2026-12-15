@@ -415,7 +415,9 @@ async function usuariosAdmin() {
     q(sb.from('parceiros').select('id, nome').eq('tipo', 'loja').order('nome')).catch(() => []),
     q(sb.from('pedidos_senha').select('*').eq('atendido', false).order('created_at')).catch(() => []),
   ]);
-  const doTipo = (p, k) => (k === 'suporte' ? sup.some((s) => s.user_id === p.id) : k === 'lojista' ? pu.some((x) => x.user_id === p.id) : p.papel === k);
+  const ehSup = (p) => sup.some((s) => s.user_id === p.id), ehLoj = (p) => pu.some((x) => x.user_id === p.id);
+  // Cada pessoa aparece só na aba do papel dela (Suporte e Lojista saem da aba Operadores)
+  const doTipo = (p, k) => (k === 'suporte' ? ehSup(p) : k === 'lojista' ? ehLoj(p) : k === 'cliente' ? p.papel === 'cliente' && !ehSup(p) && !ehLoj(p) : p.papel === k);
   const comComando = new Set(cg.map((x) => x.campo?.id));
   const cols = {
     cliente: ['Cidade', (p) => '—'],
