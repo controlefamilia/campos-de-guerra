@@ -214,14 +214,39 @@ function desenharTelas(primeira, soRelogio) {
 }
 
 /* ---------------- Comando: escolher o formato e montar a disputa ---------------- */
+// Rei da Colina: quem entra depois de quem perde
+const modoRei = (f) => { const m = f.config?.proximo === 'manual' ? 'manual' : 'auto';
+  return `<div class="fm-modo"><b>Quem entra depois de quem perde</b>
+    <label class="inline"><input type="radio" name="fm-proximo" value="auto"${m === 'auto' ? ' checked' : ''}> Escolha automática <small>(o próximo da fila)</small></label>
+    <label class="inline"><input type="radio" name="fm-proximo" value="manual"${m === 'manual' ? ' checked' : ''}> Escolha manual <small>(o Comando escolhe na hora)</small></label></div>`; };
+function ligarModoRei(alvo, id, f, recarregar) {
+  $$('input[name=fm-proximo]', alvo).forEach((r) => r.addEventListener('change', async () => {
+    try {
+      await q(sb.rpc('formato_salvar', { p_evento: id, p_formato: f.formato, p_config: { ...(f.config || {}), proximo: r.value } }));
+      // Mudou para automático com um duelo esperando desafiante: já chama o próximo da fila
+      const espera = (f.confrontos || []).find((c) => c.fase === 'duelo' && c.status === 'agendado' && !c.equipe_b);
+      if (r.value === 'auto' && espera) await q(sb.rpc('formato_desafiante', { p_conf: espera.id, p_equipe: null }));
+      aviso(r.value === 'auto' ? 'Escolha automática: entra o próximo da fila.' : 'Escolha manual: você escolhe quem entra.'); recarregar();
+    } catch (e) { falha(e); }
+  }));
+}
+
 async function formatoPainel(id) {
   const alvo = $('#formato-jogo'); if (!alvo) return;
   const f = await q(sb.rpc('formato_dados', { p_evento: id }));
   const k = calcFormato(f), cfg = cfgLiga(f.config);
   const recarregar = () => formatoPainel(id).catch(falha);
+  const noSorteio = new Set(k.cs.flatMap((c) => [c.equipe_a, c.equipe_b]).filter(Boolean));
+  const foraDoSorteio = f.formato === 'rei' || !k.cs.length ? [] : (f.equipes || []).filter((x) => !noSorteio.has(x.id));
+  const ordemSorteada = () => f.formato === 'rei'
+    ? `<ol class="fm-ordem">${k.rei ? `<li style="--cor:${k.cor(k.rei)}"><b>${esc(k.nome(k.rei))}</b><span>Rei da Colina</span></li>` : ''}${k.fila.map((x) => `<li style="--cor:${x.cor}"><b>${esc(x.nome)}</b><span>${x.fila_pos}º na fila</span></li>`).join('')}</ol>`
+    : f.formato === 'torneio' ? `<div class="fm-ordem-lista">${tvLista(k, k.cs.filter((c) => c.equipe_a || c.equipe_b).slice(0, 16), '')}</div>`
+    : `<div class="fm-ordem-lista">${tvLista(k, k.cs.filter((c) => c.rodada === 1), '')}</div>`;
   alvo.innerHTML = `<div class="fm-tipos">${Object.entries(FORMATOS).map(([c, x]) => `<label class="adm-papel"><input type="radio" name="fm-tipo" value="${c}"${f.formato === c ? ' checked' : ''}><span><b>${x.nome}</b><small>${x.txt}</small></span></label>`).join('')}</div>
     ${f.formato === 'liga' ? `<div class="campos-form fm-pontos"><label>Vitória<input type="number" id="fm-v" value="${cfg.v}" min="0" max="20"></label><label>Empate<input type="number" id="fm-e" value="${cfg.e}" min="0" max="20"></label><label>Derrota<input type="number" id="fm-d" value="${cfg.d}" min="0" max="20"></label><label>Objetivo cumprido<input type="number" id="fm-o" value="${cfg.obj}" min="0" max="20"></label><button class="btn sec mini" type="button" id="fm-salvar-pts">Salvar pontos</button></div>` : ''}
-    ${f.formato === 'forfun' ? '<p class="vazio">No Forfun o placar é por time, direto no Jogo ao vivo (baixas, objetivos e pontos). As 9 telas da transmissão já ficam prontas.</p>' : `
+    ${f.formato === 'forfun' ? `<p class="vazio">No Forfun o placar é por time, direto no Jogo ao vivo (baixas, objetivos e pontos).</p>
+      <div class="acoes"><button class="btn" type="button" id="fm-sortear-times">Sortear os times</button></div>
+      <p class="vazio">Coloca nos times do jogo quem ainda não escolheu, equilibrando a quantidade e respeitando as vagas. Quem já escolheu continua no time dele.</p>` : `
     <h3>Equipes (${(f.equipes || []).length})</h3>
     <div class="fm-equipes">${(f.equipes || []).map((x) => `<span class="fm-eq" style="--cor:${x.cor}"><i></i>${esc(x.nome)}${x.unidade_id ? ' <small>unidade</small>' : x.time_nome ? ' <small>time</small>' : ''}<button type="button" data-fm-tirar="${x.id}" aria-label="Tirar">×</button></span>`).join('') || '<span class="vazio">Nenhuma equipe ainda.</span>'}</div>
     <div class="acoes"><button class="btn sec mini" type="button" id="fm-times">Trazer os times do jogo</button></div>
@@ -229,9 +254,18 @@ async function formatoPainel(id) {
     <form class="campos-form fm-add" id="fm-avulsa"><label>Equipe avulsa<input id="fm-av-nome" maxlength="40" placeholder="Nome da equipe"></label><label>Cor<input type="color" id="fm-av-cor" value="#3f7fd6"></label><button class="btn sec mini" type="submit">Adicionar</button></form>
     <div class="acoes"><button class="btn" type="button" id="fm-gerar">${k.cs.length ? 'Sortear de novo' : f.formato === 'torneio' ? 'Sortear a chave' : f.formato === 'liga' ? 'Montar as rodadas' : 'Sortear o rei e a fila'}</button>
       <a class="btn sec" href="#/painel/evento/${id}/jogo">Lançar placares no Jogo ao vivo</a></div>
-    ${k.cs.length ? `<p class="vazio">${k.cs.length} ${k.cs.length === 1 ? 'confronto montado' : 'confrontos montados'}. ${k.cs.filter((c) => c.status === 'encerrado').length} encerrados.</p>` : ''}`}
+    ${(f.equipes || []).length < 2 ? '<p class="vazio">Cadastre pelo menos 2 equipes e depois sorteie. O jogo só começa depois do sorteio.</p>' : !k.cs.length ? '<p class="vazio">Equipes prontas? Toque em sortear antes de começar o jogo. Dá para sortear de novo enquanto nenhum confronto tiver começado.</p>' : ''}
+    ${foraDoSorteio.length ? `<p class="fm-alerta">${foraDoSorteio.length} ${foraDoSorteio.length === 1 ? 'equipe entrou' : 'equipes entraram'} depois do sorteio (${foraDoSorteio.map((x) => esc(x.nome)).join(', ')}). Sorteie de novo para incluir.</p>` : ''}
+    ${k.cs.length ? `<h3>Ordem sorteada</h3>${ordemSorteada()}<p class="vazio">${k.cs.length} ${k.cs.length === 1 ? 'confronto montado' : 'confrontos montados'}. ${k.cs.filter((c) => c.status === 'encerrado').length} encerrados.</p>` : ''}
+    ${f.formato === 'rei' ? modoRei(f) : ''}`}
     <p class="vazio">Transmissão: F1 a F10 (ou 1 a 9 e 0) trocam a tela no telão; a F10 é a visão geral (mapa, cronômetro, objetivos e times em campo). No celular é só passar o dedo para o lado.</p>`;
   $$('input[name=fm-tipo]', alvo).forEach((r) => r.addEventListener('change', async () => {
+    // Já tem disputa sorteada: trocar o formato apaga. Pede um segundo toque para confirmar.
+    if (k.cs.length && alvo.dataset.trocar !== r.value) {
+      alvo.dataset.trocar = r.value; $(`input[name=fm-tipo][value="${f.formato}"]`, alvo).checked = true;
+      return aviso(`Trocar para ${FORMATOS[r.value].nome} apaga a disputa sorteada e os placares. Toque de novo em ${FORMATOS[r.value].nome} para confirmar.`, true);
+    }
+    delete alvo.dataset.trocar;
     try { await q(sb.rpc('formato_salvar', { p_evento: id, p_formato: r.value, p_config: f.config || {} })); aviso(`Formato: ${FORMATOS[r.value].nome}.`); recarregar(); } catch (e) { falha(e); }
   }));
   $('#fm-salvar-pts')?.addEventListener('click', async () => {
@@ -248,6 +282,13 @@ async function formatoPainel(id) {
       $$('[data-fm-un]').forEach((b) => b.addEventListener('click', async () => { try { await q(sb.rpc('formato_equipe', { p_evento: id, p_nome: b.dataset.nome, p_cor: '#B5A181', p_unidade: b.dataset.fmUn, p_time: null })); recarregar(); } catch (e) { falha(e); } }));
     } catch (e) { falha(e); }
   });
+  $('#fm-sortear-times')?.addEventListener('click', async () => {
+    try {
+      const r = await q(sb.rpc('formato_sortear_times', { p_evento: id }));
+      aviso(`${r.sorteados ? `${r.sorteados} ${r.sorteados === 1 ? 'operador sorteado' : 'operadores sorteados'} nos times.` : 'Ninguém para sortear.'}${r.sem_vaga ? ` ${r.sem_vaga} ${r.sem_vaga === 1 ? 'ficou' : 'ficaram'} sem time: os times estão cheios. Aumente as vagas dos times e sorteie de novo.` : ''}`, !!r.sem_vaga); recarregar();
+    } catch (e) { falha(e); }
+  });
+  ligarModoRei(alvo, id, f, recarregar);
   $('#fm-gerar')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     if (k.cs.length && b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: apagar placares e sortear de novo'; return; }
@@ -264,22 +305,33 @@ async function formatoAoVivo(id) {
   const recarregar = () => formatoAoVivo(id).catch(falha);
   const abertos = k.cs.filter((c) => c.status !== 'encerrado' && c.equipe_a && c.equipe_b);
   const c = k.cs.find((x) => x.status === 'ao_vivo') || abertos[0];
+  const espera = f.formato === 'rei' ? k.cs.find((x) => x.fase === 'duelo' && x.status === 'agendado' && !x.equipe_b) : null;
+  const perdeu = espera ? (() => { const ant = k.cs.find((x) => x.fase === 'duelo' && x.rodada === espera.rodada - 1); return ant ? (ant.vencedor === ant.equipe_a ? ant.equipe_b : ant.equipe_a) : null; })() : null;
   const ultimo = [...k.cs].filter((x) => x.status === 'encerrado' && x.equipe_b).sort((a, b) => new Date(b.encerrado_em) - new Date(a.encerrado_em))[0];
   const ctrl = (lado) => `<div class="fm-ctrl" style="--cor:${k.cor(c['equipe_' + lado])}"><b>${esc(k.nome(c['equipe_' + lado]))}</b>
     <div class="fm-num"><button type="button" class="btn sec mini" data-mais="placar_${lado}" data-d="-1">−</button><span>${c['placar_' + lado]}</span><button type="button" class="btn mini" data-mais="placar_${lado}" data-d="1">+</button></div>
     <div class="fm-num obj"><small>Objetivos</small><button type="button" class="btn sec mini" data-mais="objetivos_${lado}" data-d="-1">−</button><span>${c['objetivos_' + lado]}</span><button type="button" class="btn sec mini" data-mais="objetivos_${lado}" data-d="1">+</button></div></div>`;
   alvo.innerHTML = `<div class="caixa"><div class="linha"><h2>${esc(FORMATOS[f.formato].curto)}: placar</h2><a class="btn sec mini" href="#/painel/evento/${id}/transmissao">Abrir transmissão</a></div>
-    ${!k.cs.length ? '<p class="vazio">A disputa ainda não foi montada. Na página do jogo, em "Formato do jogo", cadastre as equipes e sorteie.</p>'
+    ${f.formato === 'rei' ? modoRei(f) : ''}
+    ${espera ? `<div class="fm-escolha"><p><b>${esc(k.nome(perdeu))}</b> perdeu e sai do campo. Quem entra contra <b>${esc(k.nome(espera.equipe_a))}</b>?</p>
+      <div class="fm-equipes">${k.fila.filter((x) => x.id !== espera.equipe_a).map((x) => `<button type="button" class="fm-eq" style="--cor:${x.cor}" data-fm-entra="${x.id}"><i></i>${esc(x.nome)} <small>${x.fila_pos}º</small></button>`).join('')}</div>
+      <button class="btn sec mini" type="button" data-fm-entra="">Próximo da fila</button></div>` : ''}
+    ${!k.cs.length ? `<p class="vazio">A disputa ainda não foi sorteada. ${(f.equipes || []).length >= 2 ? `${(f.equipes || []).length} equipes cadastradas.` : 'Cadastre pelo menos 2 equipes em "Formato do jogo".'}</p>${(f.equipes || []).length >= 2 ? `<button class="btn" type="button" id="fm-sortear-vivo">${f.formato === 'torneio' ? 'Sortear a chave' : f.formato === 'liga' ? 'Montar as rodadas' : 'Sortear o rei e a fila'}</button>` : ''}`
       : c ? `<p class="rotulo">// ${NOME_FASE[c.fase] || ''} ${c.fase === 'rodada' || c.fase === 'duelo' ? c.rodada : ''} · ${c.status === 'ao_vivo' ? 'ao vivo' : 'próximo'}</p>
         <div class="fm-placar">${ctrl('a')}<i>×</i>${ctrl('b')}</div>
         <div class="acoes"><button class="btn" type="button" id="fm-encerrar">Encerrar e definir vencedor</button>${ultimo ? `<button class="btn sec mini" type="button" id="fm-reabrir">Reabrir o último encerrado</button>` : ''}</div>`
-      : `<p class="vazio">Todos os confrontos foram encerrados.</p>${ultimo ? '<button class="btn sec mini" type="button" id="fm-reabrir">Reabrir o último encerrado</button>' : ''}`}
+      : espera ? '' : `<p class="vazio">Todos os confrontos foram encerrados.</p>${ultimo ? '<button class="btn sec mini" type="button" id="fm-reabrir">Reabrir o último encerrado</button>' : ''}`}
     ${abertos.length > 1 ? `<details><summary>Próximos (${abertos.length - 1})</summary>${tvLista(k, abertos.filter((x) => x.id !== c?.id), '')}</details>` : ''}</div>`;
   $$('[data-mais]', alvo).forEach((b) => b.addEventListener('click', async () => {
     const v = { placar_a: c.placar_a, placar_b: c.placar_b, objetivos_a: c.objetivos_a, objetivos_b: c.objetivos_b };
     v[b.dataset.mais] = Math.max(0, v[b.dataset.mais] + Number(b.dataset.d));
     try { await q(sb.rpc('formato_placar', { p_conf: c.id, p_a: v.placar_a, p_b: v.placar_b, p_obj_a: v.objetivos_a, p_obj_b: v.objetivos_b })); recarregar(); } catch (e) { falha(e); }
   }));
+  ligarModoRei(alvo, id, f, recarregar);
+  $$('[data-fm-entra]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    try { const r = await q(sb.rpc('formato_desafiante', { p_conf: espera.id, p_equipe: b.dataset.fmEntra || null })); aviso(`${k.nome(r.equipe_b)} entra no campo.`); recarregar(); } catch (e) { falha(e); }
+  }));
+  $('#fm-sortear-vivo')?.addEventListener('click', async () => { try { await q(sb.rpc('formato_gerar', { p_evento: id })); aviso('Disputa sorteada.'); recarregar(); } catch (e) { falha(e); } });
   $('#fm-encerrar')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = `Confirmar: ${c.placar_a} × ${c.placar_b}`; return; }

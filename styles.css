@@ -1808,3 +1808,15 @@ body.tvf-telao .tvf-teclas, .tvf-teclas { flex-wrap: wrap; }
 .lotes-ver { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
 .modal-rede-caixa .acoes .btn { flex: 1 1 0; text-align: center; }
 .modal-rede-caixa > .btn.mini { display: block; margin: 10px auto 0; }
+.fm-ordem { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.fm-ordem li { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--painel); border-left: 3px solid var(--cor); font-size: 13px; }
+.fm-ordem li span { color: var(--texto-2); font-size: 12px; }
+.fm-ordem-lista .tf-lista { font-size: 13px; }
+.fm-alerta { padding: 8px 10px; border-radius: 10px; background: rgba(245, 197, 66, .1); border: 1px solid rgba(245, 197, 66, .35); font-size: 13px; }
+.fm-modo { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--painel); margin: 8px 0; font-size: 13px; }
+.fm-modo b { width: 100%; }
+.fm-escolha { padding: 10px; border-radius: 12px; border: 1px solid var(--caqui); background: rgba(181, 161, 129, .08); margin: 8px 0; }
+.fm-escolha p { margin: 0 0 8px; }
+.fm-modo label.inline { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 0; }
+.fm-modo label.inline small { color: var(--texto-2); font-size: 11px; }
+@media (max-width: 700px) { .fm-modo label.inline { width: 100%; } }
