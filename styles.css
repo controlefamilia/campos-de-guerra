@@ -582,7 +582,7 @@ img.medalha-icone.arte { width: 84px; height: 84px; object-fit: contain; filter:
 .ic-jogo { width: 16px; height: 16px; flex: none; color: var(--caqui); }
 .com-ic { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rotulo.com-ic .ic-jogo { width: 18px; height: 18px; }
-body { background-image: url('assets/textura.webp'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
+body { background-image: url('assets/textura.svg'); background-size: 1024px 1024px; background-attachment: scroll; background-repeat: repeat; }
 
 /* Barra superior: Login como botão de contorno, Cadastre-se cheio, os dois do tamanho dos links */
 #nav a.nav-login { border: 1px solid var(--caqui); color: var(--caqui-claro); padding: 6px 13px; font-weight: 600; }
@@ -1838,7 +1838,8 @@ form .lj-cf-item, .lj-cf-itens label.lj-cf-item { flex-direction: row; text-alig
 
 /* ===== Acabamento da página inicial ===== */
 /* Fundo: a textura de curvas fica bem mais discreta (antes competia com o conteúdo) */
-body { background-image: linear-gradient(rgba(16, 18, 15, .62), rgba(16, 18, 15, .62)), url('assets/textura.webp'); background-size: auto, 1024px 1024px; background-repeat: repeat; }
+/* Curvas de nível em vetor (SVG): nítidas em qualquer tela, sem serrilhado nem borrão; a cor já vem discreta no próprio desenho */
+body { background-image: url('assets/textura.svg'); background-size: 1024px 1024px; background-repeat: repeat; }
 /* Topo: a foto entra suave e se desfaz no fundo da página (sem corte reto nem bloco chapado) */
 .hero-cine { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 240px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 240px), transparent); }
 .hero-cine::after { display: none; }
