@@ -528,6 +528,7 @@ async function painel() {
   let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Jogos, portaria, resultados e financeiro do seu campo.');
   if (!ehAdmin()) html += '<div class="acoes"><a class="btn sec" href="#/painel/chamados">Solicitar suporte</a></div>';
   html += '<div id="reservas-pendentes"></div>';
+  if (AREA === 'equipe') html += '<div id="plano-usuarios"></div>';
   if (ehAdmin()) {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
@@ -578,6 +579,7 @@ async function painel() {
   if (typeof carregarMenuPainel === 'function') carregarMenuPainel(true).then(() => renderLateral()).catch(() => {});
   atalhosDeJogo().catch(() => {});
   reservasPendentes().catch(() => {});
+  if (typeof planoUsuariosPainel === 'function') planoUsuariosPainel($('#plano-usuarios')).catch(() => {});
   $('#novo-campo')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {

@@ -29,9 +29,20 @@ function chamadaPlanos(soCampo = false) {
 
 async function planosPagina(consulta) {
   tituloPagina('Planos para campos e lojas');
-  const [planos, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('ativo', true).in('publico', ['comando', 'loja']).order('ordem')), formasAtivas()]);
+  const [planos, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('ativo', true).in('publico', ['comando', 'loja', 'evento', 'adicional']).order('ordem')), formasAtivas()]);
   const comando = planos.filter((p) => p.publico === 'comando'), lojas = planos.filter((p) => p.publico === 'loja');
-  const gratis = Math.max(0, ...planos.map((p) => p.meses_gratis_anual));
+  const eventos = planos.filter((p) => p.publico === 'evento'), extra = planos.find((p) => p.codigo === 'usuario_extra');
+  const gratis = Math.max(0, ...planos.filter((p) => p.publico !== 'evento' && p.publico !== 'adicional').map((p) => p.meses_gratis_anual));
+  // Linha de usuários do plano (Comando e equipe) e o preço do usuário extra
+  const linhaUsuarios = (p) => p.usuarios_inclusos ? `<p class="plano-usuarios"><b>${p.usuarios_inclusos} usuários inclusos</b> · Comando ou equipe${extra && p.publico === 'comando' ? `<br><span>Precisa de mais? Usuário extra por ${brl(extra.preco_mensal_centavos)}, fixo todo mês ou só por 1 mês (para um evento no campo).</span>` : ''}</p>` : '';
+  const cartaoEvento = (p) => `<article class="plano destaque" id="plano-${p.codigo}">
+      <span class="plano-selo">Campeonatos e eventos</span>
+      <h3>${esc(p.nome)}</h3>${p.subtitulo ? `<p class="plano-sub">${esc(p.subtitulo)}</p>` : ''}
+      <p class="plano-preco"><b>${brlInteiro(p.preco_mensal_centavos)}</b><span>pagamento único</span></p>
+      <p class="plano-nota">${p.meses_validade || 4} meses de uso, sem mensalidade e sem renovação automática</p>
+      ${linhaUsuarios(p)}
+      <button class="btn grande" type="button" data-assinar="${p.codigo}">Contratar para o meu evento</button>
+      <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   const cartao = (p) => {
     const v = precoCiclo(p, cicloPlanos), eco = p.preco_mensal_centavos * 12 - v;
     return `<article class="plano${p.destaque ? ' destaque' : ''}" id="plano-${p.codigo}">
@@ -39,6 +50,7 @@ async function planosPagina(consulta) {
       <h3>${esc(p.nome)}</h3>${p.subtitulo ? `<p class="plano-sub">${esc(p.subtitulo)}</p>` : ''}
       <p class="plano-preco"><b>${brlInteiro(v)}</b><span>${cicloPlanos === 'anual' ? '/ano' : '/mês'}</span></p>
       <p class="plano-nota">${cicloPlanos === 'anual' ? `Equivale a ${brl(Math.round(v / 12))} por mês · você economiza ${brlInteiro(eco)}` : `Ou ${brlInteiro(precoCiclo(p, 'anual'))} por ano, com ${p.meses_gratis_anual} meses grátis`}</p>
+      ${linhaUsuarios(p)}
       <button class="btn grande" type="button" data-assinar="${p.codigo}">Assinar ${cicloPlanos === 'anual' ? 'anual' : 'mensal'}</button>
       <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   };
@@ -48,6 +60,9 @@ async function planosPagina(consulta) {
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
     <section class="planos-bloco" id="comando"><p class="rotulo">// Para donos de campo</p><h2>Plano Comando</h2>
       <div class="planos-grade um">${comando.map(cartao).join('')}</div></section>
+    ${eventos.length ? `<section class="planos-bloco" id="eventos"><p class="rotulo">// Campeonatos e eventos</p><h2>Vai fazer um campeonato ou evento?</h2>
+      <p class="vazio planos-intro">Use o sistema só para o seu evento: ingressos, portaria, ao vivo e financeiro, com a nossa equipe junto no dia.</p>
+      <div class="planos-grade um">${eventos.map(cartaoEvento).join('')}</div></section>` : ''}
     <section class="planos-bloco" id="lojistas"><p class="rotulo">// Para lojistas</p><h2>Planos para lojas</h2>
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
@@ -57,18 +72,21 @@ async function planosPagina(consulta) {
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
   $$('[data-ciclo]').forEach((b) => b.addEventListener('click', () => { cicloPlanos = b.dataset.ciclo; const y = window.scrollY; planosPagina(consulta).then(() => window.scrollTo(0, y)); }));
-  $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/assinar/${b.dataset.assinar}?ciclo=${cicloPlanos}`; }));
-  if (new URLSearchParams(consulta || '').get('para') === 'lojistas') setTimeout(() => $('#lojistas')?.scrollIntoView({ behavior: 'smooth' }), 60);
+  $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/assinar/${b.dataset.assinar}${b.dataset.assinar === 'evento' ? '' : `?ciclo=${cicloPlanos}`}`; }));
+  const alvo = new URLSearchParams(consulta || '').get('para');
+  if (alvo === 'lojistas' || alvo === 'eventos') setTimeout(() => $('#' + alvo)?.scrollIntoView({ behavior: 'smooth' }), 60);
 }
 
 /* ---------------- Checkout da assinatura (página própria) ---------------- */
 async function checkoutPagina(codigo, consulta) {
-  const ciclo = new URLSearchParams(consulta || '').get('ciclo') === 'anual' ? 'anual' : 'mensal';
-  const [lista, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('codigo', codigo).eq('ativo', true).in('publico', ['comando', 'loja'])), formasAtivas()]);
+  const [lista, formas] = await Promise.all([q(sb.from('planos_venda').select('*').eq('codigo', codigo).eq('ativo', true).in('publico', ['comando', 'loja', 'evento'])), formasAtivas()]);
   const p = lista[0];
   if (!p) { app.innerHTML = '<div class="caixa estreita"><h2>Plano não encontrado</h2><a class="btn sec" href="#/planos">Ver planos</a></div>'; return; }
+  // Evento: pagamento único, sem mensal/anual
+  const unico = p.cobranca === 'unica';
+  const ciclo = unico ? 'unico' : new URLSearchParams(consulta || '').get('ciclo') === 'anual' ? 'anual' : 'mensal';
   tituloPagina(`Assinar ${p.nome}`);
-  const v = precoCiclo(p, ciclo), eco = p.preco_mensal_centavos * 12 - precoCiclo(p, 'anual');
+  const v = unico ? p.preco_mensal_centavos : precoCiclo(p, ciclo), eco = p.preco_mensal_centavos * 12 - precoCiclo(p, 'anual');
   const foto = p.publico === 'loja' ? FOTOS_CAPA.lojas : FOTOS_CAPA.operadores;
   const forma = (k, ic, t, d, marcado) => `<label class="co-forma"><input type="radio" name="co-forma" value="${k}"${marcado ? ' checked' : ''}>
       <span class="co-forma-ic"><i class="ck-ic ${ic}" aria-hidden="true"></i></span><span class="co-forma-txt"><b>${t}</b><small>${d}</small></span></label>`;
@@ -76,12 +94,13 @@ async function checkoutPagina(codigo, consulta) {
     <aside class="co-foto">
       <img src="${fotoBanco(foto.base, 1000)}" alt="" style="object-position:${foto.pos || '50% 40%'}" decoding="async" fetchpriority="high">
       <div class="co-foto-texto">
-        <p class="rotulo">// ${p.publico === 'loja' ? 'Para lojistas' : 'Para donos de campo'}</p>
+        <p class="rotulo">// ${p.publico === 'loja' ? 'Para lojistas' : unico ? 'Campeonatos e eventos' : 'Para donos de campo'}</p>
         <h1>Plano ${esc(p.nome.replace(/^Loja /, 'Loja '))}</h1>
-        <p class="co-preco"><b>${brlInteiro(v)}</b><span>${ciclo === 'anual' ? '/ano' : '/mês'}</span></p>
-        <div class="co-ciclo" role="group" aria-label="Forma de cobrança">
+        <p class="co-preco"><b>${brlInteiro(v)}</b><span>${unico ? ' pagamento único' : ciclo === 'anual' ? '/ano' : '/mês'}</span></p>
+        ${unico ? `<p class="co-nota">${p.meses_validade || 4} meses de uso${p.usuarios_inclusos ? ` · até ${p.usuarios_inclusos} usuários (Comando ou equipe)` : ''}. Sem renovação automática.</p>` : `<div class="co-ciclo" role="group" aria-label="Forma de cobrança">
           <a class="${ciclo === 'mensal' ? 'ativa' : ''}" href="#/assinar/${p.codigo}?ciclo=mensal">Mensal</a>
-          <a class="${ciclo === 'anual' ? 'ativa' : ''}" href="#/assinar/${p.codigo}?ciclo=anual">Anual · ${p.meses_gratis_anual} meses grátis</a></div>
+          <a class="${ciclo === 'anual' ? 'ativa' : ''}" href="#/assinar/${p.codigo}?ciclo=anual">Anual · ${p.meses_gratis_anual} meses grátis</a></div>`}
+        ${!unico && p.usuarios_inclusos ? `<p class="co-nota">${p.usuarios_inclusos} usuários inclusos (Comando ou equipe).</p>` : ''}
         ${ciclo === 'anual' ? `<p class="co-nota">Equivale a ${brl(Math.round(v / 12))} por mês. Você economiza ${brlInteiro(eco)}.</p>` : ''}
         <ul class="co-lista">${p.beneficios.slice(0, 6).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
       </div>
@@ -90,20 +109,22 @@ async function checkoutPagina(codigo, consulta) {
       <a class="co-voltar" href="#/planos">← Todos os planos</a>
       <ol class="co-passos"><li class="ativo">Seus dados</li><li>Pagamento</li><li>Acesso liberado</li></ol>
       <form id="co-form" class="co-cartao" novalidate>
-        <h2>Finalize sua assinatura</h2>
+        <h2>${unico ? 'Finalize sua compra' : 'Finalize sua assinatura'}</h2>
         <div class="co-grade">
           <label class="co-largo">Nome completo ou razão social<input id="co-nome" required minlength="3" maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
           <label>CPF ou CNPJ<input id="co-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
           <label>WhatsApp com DDD<input id="co-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label>
           <label class="co-largo">E-mail (o acesso chega por aqui)<input type="email" id="co-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
         </div>
-        <p class="co-titulo">Forma de pagamento · ${ciclo === 'anual' ? 'renova todo ano' : 'cobrança automática todo mês'}</p>
+        <p class="co-titulo">Forma de pagamento · ${unico ? 'pagamento único' : ciclo === 'anual' ? 'renova todo ano' : 'cobrança automática todo mês'}</p>
         <div class="co-formas" style="--n:${formas.length}">
-          ${formas.map((k, i) => ({ pix: () => forma('pix', 'pix', 'Pix Automático', 'Autorize no app do banco uma vez', !i),
+          ${formas.map((k, i) => (unico ? { pix: () => forma('pix', 'pix', 'Pix', 'Pague na hora pelo app do banco', !i),
+            cartao: () => forma('cartao', 'cartao', 'Cartão de crédito', 'À vista, na página segura do Asaas', !i),
+            boleto: () => forma('boleto', 'boleto', 'Boleto', 'Vence em 3 dias, chega no WhatsApp', !i) } : { pix: () => forma('pix', 'pix', 'Pix Automático', 'Autorize no app do banco uma vez', !i),
             cartao: () => forma('cartao', 'cartao', 'Cartão de crédito', 'Recorrente, cadastrado no Asaas', !i),
             boleto: () => forma('boleto', 'boleto', 'Boleto', `Chega ${ciclo === 'anual' ? 'todo ano' : 'todo mês'} no WhatsApp`, !i) })[k]()).join('')}
         </div>
-        <div class="co-total"><span>Total ${ciclo === 'anual' ? 'por ano' : 'por mês'}</span><b>${brl(v)}</b></div>
+        <div class="co-total"><span>Total ${unico ? '(pagamento único)' : ciclo === 'anual' ? 'por ano' : 'por mês'}</span><b>${brl(v)}</b></div>
         <label class="inline co-aceite"><input type="checkbox" id="co-aceite"> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a></span></label>
         <button class="btn grande" type="submit">Continuar para o pagamento</button>
         <ul class="co-selos"><li><i class="ck-ic cadeado" aria-hidden="true"></i>Conexão protegida</li><li><i class="ck-ic escudo" aria-hidden="true"></i>Processado pelo Asaas</li><li><i class="ck-ic cartao" aria-hidden="true"></i>Cartão não passa pelo site</li></ul>
@@ -242,5 +263,54 @@ function editarPlano(p) {
       else await q(sb.from('planos_venda').update(dados).eq('codigo', p.codigo));
       fecharModal(); aviso('Plano salvo.'); planosAdmin();
     } catch (e) { aviso(/duplicate|unique/i.test(e.message || '') ? 'Já existe uma cota com esse nome.' : e.message, true); }
+  });
+}
+
+
+/* ---------------- Painel do Comando: plano e usuários (limite, usuário extra pelo Asaas) ---------------- */
+async function planoUsuariosPainel(alvo) {
+  if (!alvo || !user) return;
+  const [orgs, formas, extra] = await Promise.all([q(sb.rpc('meu_plano_usuarios')).catch(() => []), formasAtivas(),
+    q(sb.from('planos_venda').select('preco_mensal_centavos').eq('codigo', 'usuario_extra').maybeSingle()).catch(() => null)]);
+  const comLimite = (orgs || []).filter((o) => o.limite != null);
+  if (!comLimite.length) { alvo.innerHTML = ''; return; }
+  const preco = extra?.preco_mensal_centavos || 2990;
+  alvo.innerHTML = comLimite.map((o) => {
+    const cheio = o.usados >= o.limite, pct = Math.min(100, Math.round(o.usados / o.limite * 100));
+    const extras = (o.extras || []).map((x) => `<li><span>${x.quantidade} usuário${x.quantidade > 1 ? 's' : ''} · ${x.ciclo === 'unico' ? 'só por 1 mês' : 'todo mês'}</span>
+      <span class="vazio">${x.status === 'aguardando' ? 'aguardando pagamento' : x.status === 'cancelada' ? `cancelado · vale até ${dataBR(x.pago_ate)}` : `ativo até ${dataBR(x.pago_ate)}`}</span>
+      ${x.ciclo === 'mensal' && x.status !== 'cancelada' ? `<button class="btn sec mini" type="button" data-cancelar-extra="${x.id}">Cancelar</button>` : ''}</li>`).join('');
+    return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || 'Plano')} · ${esc(o.nome)}</h2></div>
+        ${o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${dataBR(o.pago_ate)}</span>` : ''}</div>
+      <div class="pu-uso"><b>${o.usados} de ${o.limite}</b><span>usuários em uso (Comando e equipe)</span><i style="--pct:${pct}%" class="${cheio ? 'cheio' : ''}"></i></div>
+      ${extras ? `<ul class="pu-extras">${extras}</ul>` : ''}
+      ${o.pode_comprar ? `<form class="pu-form" data-org="${o.id}">
+        <label>Usuários extras<select name="qtd">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
+        <label>Por quanto tempo<select name="modo"><option value="mensal">Fixo todo mês</option><option value="mes">Só por 1 mês</option></select></label>
+        <label>Pagamento<select name="forma">${formas.map((f) => `<option value="${f}">${{ pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' }[f]}</option>`).join('')}</select></label>
+        <button class="btn" type="submit">Contratar · <span data-total>${brl(preco)}</span></button></form>
+      <p class="vazio">${brl(preco)} por usuário. "Fixo todo mês" entra na cobrança mensal até você cancelar; "Só por 1 mês" é um pagamento único para cobrir um evento.</p>`
+      : '<p class="vazio">Para contratar usuários extras, fale com o suporte.</p>'}</div>`;
+  }).join('');
+  $$('.pu-form', alvo).forEach((f) => {
+    const total = () => { $('[data-total]', f).textContent = brl(preco * +f.qtd.value); };
+    f.addEventListener('change', total);
+    f.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const bt = $('[type=submit]', f); bt.disabled = true;
+      try {
+        const r = await chamarAsaas({ acao: 'usuario_extra', organizacao: f.dataset.org, quantidade: +f.qtd.value, modo: f.modo.value, forma: f.forma.value });
+        location.href = RAIZ + '#/pagar/' + r.token; // a página de pagamento fica no site
+      } catch (e) { bt.disabled = false; aviso(e.message, true); }
+    });
+  });
+  $$('[data-cancelar-extra]', alvo).forEach((b) => {
+    let confirmar = false;
+    b.addEventListener('click', async () => {
+      if (!confirmar) { confirmar = true; b.textContent = 'Toque de novo para cancelar'; setTimeout(() => { confirmar = false; b.textContent = 'Cancelar'; }, 4000); return; }
+      b.disabled = true;
+      try { await chamarAsaas({ acao: 'cancelar_extra', id: b.dataset.cancelarExtra }); aviso('Cancelado. O que já foi pago vale até o fim do mês.'); planoUsuariosPainel(alvo); }
+      catch (e) { b.disabled = false; aviso(e.message, true); }
+    });
   });
 }
