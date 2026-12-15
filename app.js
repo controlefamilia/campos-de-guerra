@@ -76,9 +76,12 @@ async function carregarSessao() {
   if (user) {
     // As cinco consultas saem juntas (antes iam uma depois da outra)
     const umDe = (t, col) => q(sb.from(t).select(col).eq('user_id', user.id).limit(1)).catch(() => []);
-    let col, pm, fin, loj, sup;
-    [perfil, col, pm, fin, loj, sup] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
-      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id'), umDe('suporte_site', 'permissoes, ativo')]);
+    let col, pm, fin, loj, sup, pend;
+    // Na área da equipe, a conferência de pagamento pendente sai junto (antes era mais uma espera antes de abrir a tela)
+    const pendencia = AREA !== 'site' && typeof pendenciaCache !== 'undefined' ? q(sb.rpc('minha_pendencia')).catch(() => undefined) : Promise.resolve(undefined);
+    [perfil, col, pm, fin, loj, sup, pend] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
+      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id'), umDe('suporte_site', 'permissoes, ativo'), pendencia]);
+    if (pend !== undefined) pendenciaCache = { uid: user.id, quando: Date.now(), lista: pend || [] };
     SUPORTE = sup[0]?.ativo ? (sup[0].permissoes || []) : null;
     ehColaborador = col.length > 0 || pm.length > 0;
     ehFinanceiro = fin.length > 0;
@@ -521,6 +524,10 @@ async function painel() {
     const fat = await sb.auth.mfa.listFactors();
     if (!(fat.data?.totp || []).some((f) => f.status === 'verified')) html += '<p><span class="chip alerta">Segurança</span> Sua conta de Admin Master está só com senha. <a href="#/painel/seguranca">Ativar verificação em duas etapas</a></p>';
   }
+  // Escalas e financeiro liberado saem já, junto com os campos (antes uma consulta esperava a outra)
+  const EXTRAS_PAINEL = { escalas: q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id)),
+    liberados: q(sb.from('financeiro_permissoes').select('nivel, campo:campos(id, nome)').eq('user_id', user.id)) };
+  EXTRAS_PAINEL.escalas.catch(() => {}); EXTRAS_PAINEL.liberados.catch(() => {});
   const meus = ehAdmin()
     ? await q(sb.from('campos').select('*').order('nome'))
     : [...new Map((await q(sb.from('permissoes').select('campo:campos(*)').eq('user_id', user.id))).filter((r) => r.campo).map((r) => [r.campo.id, r.campo])).values()];
@@ -545,7 +552,7 @@ async function painel() {
           <td><a class="btn sec mini" href="#/painel/usuario/${g.id}">Abrir ficha</a></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum Comando cadastrado ainda. Crie em Usuários e papéis.</p>'}</div>`;
   }
   html += '<div id="atalhos-jogo"></div>';
-  const escalas = await q(sb.from('evento_colaboradores').select('funcao, pode_ler_qr, evento:eventos(id, titulo, data_inicio, campo:campos(nome))').eq('user_id', user.id));
+  const [escalas, liberadosTodos] = await Promise.all([EXTRAS_PAINEL.escalas, EXTRAS_PAINEL.liberados]);
   const visiveis = escalas.filter((x) => x.evento);
   if (visiveis.length) {
     html += `<h2>Jogos em que sou colaborador</h2><div class="grade">${visiveis.map((x) => `<a class="cartao" href="#/painel/evento/${x.evento.id}">
@@ -553,7 +560,7 @@ async function painel() {
       <div class="meta"><span>${esc(x.evento.campo?.nome || '')}</span><span>${dataBR(x.evento.data_inicio)}</span>
       <span>${x.pode_ler_qr ? 'Leitura de QR Code liberada' : 'Sem leitura de QR Code'}</span></div></a>`).join('')}</div>`;
   }
-  const liberados = (await q(sb.from('financeiro_permissoes').select('nivel, campo:campos(id, nome)').eq('user_id', user.id))).filter((x) => x.campo);
+  const liberados = liberadosTodos.filter((x) => x.campo);
   if (liberados.length) {
     html += `<h2>Financeiro liberado para você</h2><div class="grade">${liberados.map((x) => `<a class="cartao" href="#/painel/campo/${x.campo.id}/financeiro">
       <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
@@ -1473,4 +1480,5 @@ const ROTAS_EM_CURSO = new Map(), ROTAS_VELHAS = new Set(); // telas que ainda c
 window.addEventListener('hashchange', rotear);
 renderRodape();
 carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});
+if (AREA === 'site') carregarPrecos(); // já sai junto com a sessão
 carregarSessao().then(() => { if (RECUPERANDO && user) location.hash = '#/senha'; else rotear(); });
