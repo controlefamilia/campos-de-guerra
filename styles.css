@@ -1830,3 +1830,6 @@ body.tvf-telao .tvf-teclas, .tvf-teclas { flex-wrap: wrap; }
 .lj-cf-item.desligado { opacity: .5; }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 label.check input { width: auto; }
+form .lj-cf-item, .lj-cf-itens label.lj-cf-item { flex-direction: row; text-align: left; align-items: center; justify-content: space-between; }
+.lj-cf-item span { flex: 1; min-width: 0; }
+.lj-cf-item input { flex: 0 0 64px; padding: 6px; }
