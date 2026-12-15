@@ -87,8 +87,8 @@ async function evento(id) {
     </form>`;
   }
   const bloco = (rot, v) => (v ? `<div class="caixa"><h2>${rot}</h2><p class="regras">${esc(v)}</p></div>` : '');
-  app.innerHTML = `${cabecaDetalhe({ foto: e.banner_path || e.campo_banner_path ? urlMidia(e.banner_path || e.campo_banner_path) : '', voltar: { href: '/campo/' + e.campo_id, texto: e.campo_nome }, etiqueta: e.modalidade, titulo: e.titulo, data: e.data_inicio,
-      linhas: [`<a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
+  app.innerHTML = `${cabecaDetalhe({ foto: e.banner_path || e.campo_banner_path ? urlMidia(e.banner_path || e.campo_banner_path) : '', voltar: { href: e.campo_slug ? '/' + e.campo_slug : '/campo/' + e.campo_id, texto: e.campo_nome }, etiqueta: e.modalidade, titulo: e.titulo, data: e.data_inicio,
+      linhas: [`<a href="${e.campo_slug ? '/' + e.campo_slug : '/campo/' + e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
     <div class="duas">
       <div class="caixa busca"><p class="rotulo">// Garanta sua vaga</p><div class="linha"><span class="preco grande">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
       <div id="formato-publico"></div>
@@ -232,17 +232,17 @@ async function ingressos() {
   if (!exigirLogin()) return;
   const [lista, esperas, classesJogo] = await Promise.all([
     q(sb.from('ingressos').select('*, lote:lotes(nome), evento:eventos(titulo, data_inicio, modalidade, status, campo:campos(nome, endereco, cidade, pix_chave, pix_favorecido, whatsapp, pix_automatico, classes_aceitas))').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).order('created_at', { ascending: false })),
-    q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio)').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
+    q(sb.from('lista_espera').select('*, evento:eventos(titulo, data_inicio, slug, campo:campos(slug))').eq('cliente_id', user.id).in('status', ['aguardando', 'convocado']).order('created_at')),
     q(sb.from('classes_jogo').select('chave, nome').eq('ativo', true).order('ordem')),
   ]);
   const agora = new Date();
   const avisos = esperas.map((w) => (w.status === 'convocado' && new Date(w.expira_em) > agora
     ? `<div class="caixa destaque"><span class="chip ok">Vaga liberada</span><h3>${esc(w.evento.titulo)}</h3>
         <p>${w.quantidade} ${w.quantidade > 1 ? 'vagas reservadas' : 'vaga reservada'} para você até ${dataBR(w.expira_em)}. Depois disso, a vez passa para a próxima pessoa.</p>
-        <a class="btn" href="/evento/${w.evento_id}">Garantir agora</a></div>`
+        <a class="btn" href="${urlJogo({ id: w.evento_id, slug: w.evento?.slug, campo_slug: w.evento?.campo?.slug })}">Garantir agora</a></div>`
     : `<div class="caixa"><span class="chip alerta">Lista de espera</span><h3>${esc(w.evento.titulo)}</h3>
         <p class="vazio">${dataBR(w.evento.data_inicio)} · ${w.quantidade} ${w.quantidade > 1 ? 'vagas' : 'vaga'}. O aviso aparece aqui quando a vaga abrir.</p>
-        <a class="btn sec mini" href="/evento/${w.evento_id}">Ver jogo</a></div>`)).join('');
+        <a class="btn sec mini" href="${urlJogo({ id: w.evento_id, slug: w.evento?.slug, campo_slug: w.evento?.campo?.slug })}">Ver jogo</a></div>`)).join('');
   app.innerHTML = `${capaPagina('ingressos', 'Sua vaga', 'Meus ingressos', 'QR Code, pagamento e dados de cada participante.')}<div id="em-jogo"></div><div id="meus-times"></div>${avisos}
     ${lista.length ? lista.map((i) => {
       const c = i.evento.campo;

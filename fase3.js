@@ -36,11 +36,11 @@ async function operador() {
   const [p, classes, ings, segs, bloqs, pedidos, favs] = await Promise.all([
     q(sb.from('profiles').select('*').eq('id', user.id).single()),
     q(sb.from('classes_jogo').select('*').eq('ativo', true).order('ordem')),
-    q(sb.from('ingressos').select('id, status, checkin_em, evento:eventos(id, titulo, data_inicio, modalidade, campo:campos(nome))').eq('cliente_id', user.id).in('status', ['pago', 'aguardando_pagamento', 'utilizado'])),
+    q(sb.from('ingressos').select('id, status, checkin_em, evento:eventos(id, titulo, data_inicio, modalidade, slug, campo:campos(nome, slug))').eq('cliente_id', user.id).in('status', ['pago', 'aguardando_pagamento', 'utilizado'])),
     q(sb.rpc('seguindo')),
     q(sb.from('bloqueios').select('bloqueado_id').eq('user_id', user.id)),
     q(sb.from('solicitacoes_lgpd').select('*').eq('user_id', user.id).order('created_at', { ascending: false })),
-    q(sb.from('favoritos').select('campo:campos(id, nome)').eq('user_id', user.id)),
+    q(sb.from('favoritos').select('campo:campos(id, nome, slug)').eq('user_id', user.id)),
   ]);
   const agora = new Date();
   const proximos = ings.filter((i) => i.status !== 'utilizado' && new Date(i.evento.data_inicio) > agora).sort((a, b) => a.evento.data_inicio.localeCompare(b.evento.data_inicio));
@@ -63,13 +63,13 @@ async function operador() {
     <div id="op-carreira"></div>
     <div class="duas">
       <div class="caixa"><h2>Próxima missão</h2>${missao ? `<h3>${esc(missao.titulo)}</h3><div class="meta"><span>${esc(missao.campo?.nome || '')}</span><span>${dataBR(missao.data_inicio)}</span></div>
-        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="/evento/${missao.id}">Ver jogo</a></div>
+        <div class="acoes"><a class="btn" href="#/ingressos">Abrir meu QR Code</a><a class="btn sec" href="${urlJogo({ ...missao, campo_slug: missao.campo?.slug })}">Ver jogo</a></div>
         ${proximos.length > 1 ? `<p class="vazio">Você tem ${proximos.length} ingressos para jogos futuros.</p>` : ''}` : '<p class="vazio">Nenhum jogo marcado.</p><a class="btn" href="#/eventos">Explorar jogos</a>'}</div>
       <div class="caixa"><h2>Histórico</h2>${historico.length ? historico.slice(0, 8).map((e) => `<div class="item-linha"><div><b>${esc(e.titulo)}</b><p class="vazio">${esc(e.campo?.nome || '')} · ${dataBR(e.data_inicio)} · ${esc(e.modalidade)}</p></div></div>`).join('') : '<p class="vazio">Seu histórico começa na primeira entrada registrada na portaria.</p>'}</div>
     </div>
     <div class="duas">
       <div class="caixa"><h2>Seguindo</h2>${segs.length ? `<div class="grade">${segs.map(cartaoOperador).join('')}</div>` : '<p class="vazio">Você ainda não segue ninguém.</p>'}<div class="acoes"><a class="btn sec mini" href="#/operadores">Buscar operadores</a><a class="btn sec mini" href="#/minha-unidade">Minha unidade</a><a class="btn sec mini" href="#/beneficios">Benefícios</a></div></div>
-      <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="/campo/${f.campo.id}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
+      <div class="caixa"><h2>Campos favoritos</h2>${favs.length ? favs.map((f) => `<div class="item-linha"><a href="${urlCampo(f.campo)}">${esc(f.campo.nome)}</a></div>`).join('') : '<p class="vazio">Nenhum campo favorito.</p>'}</div>
     </div>
     <div id="op-missoes"></div>
     <div class="caixa"><h2>Identidade e skin</h2>
