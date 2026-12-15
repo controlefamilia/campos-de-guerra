@@ -45,6 +45,7 @@ async function evento(id) {
   if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Jogo encerrado</span> Este jogo já aconteceu e fica aqui como histórico.</p>';
   else if (e.status !== 'publicado') compra = '<p><span class="chip vermelho">Vendas encerradas</span></p>';
   else if (!user) compra = `${livres <= 0 ? '<p><span class="chip vermelho">Vagas esgotadas</span> Entre na sua conta para entrar na lista de espera.</p>' : '<p>Entre na sua conta para garantir a vaga.</p>'}<button class="btn" id="entrar-comprar" type="button">Entrar para comprar</button>`;
+  else if (ehAdmin()) compra = '<p><span class="chip alerta">Conta Admin</span> A conta Admin Master não compra ingressos. Para jogar, saia e entre com a sua conta de jogador.</p>';
   else if (perfil?.responsavel_id) compra = '<p>O ingresso de menor de idade é comprado pelo responsável, na conta dele.</p>';
   else if (naFila) {
     const pos = await q(sb.rpc('minha_posicao_espera', { p_evento: id }));

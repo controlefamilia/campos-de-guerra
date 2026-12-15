@@ -100,7 +100,7 @@ function renderNavAntigo() {
     html = link('#/', 'Jogos') + link('#/campos', 'Campos') + link('#/hall', 'Hall') + link('#/operadores', 'Operadores') + link('#/unidades', 'Unidades') + link('#/lojas', 'Lojas');
     if (user) {
       const nome = (perfil?.nome || user.email || 'Conta').trim().split(' ')[0];
-      html += link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
+      html += (ehAdmin() ? link('admin/#/', 'Painel Admin') : link('#/operador', 'Central do Operador') + link('#/avisos', 'Avisos') + link('#/ingressos', 'Meus ingressos')) + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button>'
         + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
@@ -1418,6 +1418,7 @@ async function rotear() {
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   // Conta com verificação em duas etapas também pede o código na área do jogador/lojista
   if (AREA === 'site' && user) { const nv = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (nv.data && nv.data.currentLevel === 'aal1' && nv.data.nextLevel === 'aal2' && await pedirCodigo()) return; }
+  if (typeof bloqueioAdminJogador === 'function' && bloqueioAdminJogador(caminho)) return;
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
     if (!user) { recuperar(); return; }

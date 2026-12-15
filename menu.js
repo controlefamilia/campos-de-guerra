@@ -38,6 +38,14 @@ function elo(area, hash) {
 }
 
 function menusLaterais() {
+  // Admin Master não joga: no lugar da área do jogador, só as páginas públicas para conferir o site
+  if (user && ehAdmin()) {
+    const ver = [{ ic: 'inicio', rot: 'Início', href: '#/' }, { ic: 'evento', rot: 'Jogos', href: '#/eventos' }, { ic: 'campo', rot: 'Campos', href: '#/campos' }, { ic: 'comercial', rot: 'Lojas parceiras', href: '#/lojas' },
+      { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Hall dos Operadores', href: '#/hall' }, { rot: 'Buscar unidades', href: '#/unidades' }] }];
+    const ms = [{ id: 'site', rot: 'Ver o site', itens: ver }, { id: 'admin', rot: 'Admin', itens: typeof menuAdminMaster === 'function' ? menuAdminMaster() : [] }];
+    if (typeof menuSuporte === 'function') ms.push({ id: 'suporte', rot: 'Suporte', itens: menuSuporte() });
+    return AREA === 'admin' ? ms.filter((x) => x.id !== 'site') : ms;
+  }
   const menus = [{ id: 'site', rot: 'Jogador', itens: [
     { ic: 'inicio', rot: 'Início', href: '#/' },
     { ic: 'evento', rot: 'Jogos', href: '#/eventos' },

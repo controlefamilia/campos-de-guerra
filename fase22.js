@@ -633,3 +633,14 @@ async function passosIniciais(tipo, forcar = false) {
     if (tipo === 'comando' && prox === 0) setTimeout(() => { $('#nc-nome')?.focus(); $('#nc-nome')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 600);
   });
 }
+
+// Admin Master não usa a área do jogador (ingressos, carreira, times...): pede a conta de jogador
+const ROTAS_SO_JOGADOR = [/^\/ingressos/, /^\/alugueis/, /^\/operador$/, /^\/beneficios/, /^\/minha-unidade/, /^\/dependentes/, /^\/em-jogo/, /^\/meus-times/, /^\/carteira/, /^\/minha-loja/];
+function bloqueioAdminJogador(caminho) {
+  if (AREA !== 'site' || !user || !ehAdmin() || !ROTAS_SO_JOGADOR.some((re) => re.test(caminho))) return false;
+  app.innerHTML = `<div class="caixa estreita"><p class="rotulo">// Conta Admin</p><h1>Esta é a área do jogador</h1>
+    <p>A conta Admin Master só administra o site. Para comprar ingressos, jogar e aparecer no ranking, entre com a sua conta de jogador.</p>
+    <div class="acoes"><a class="btn" href="admin/#/">Ir para o painel Admin</a><button class="btn sec" type="button" id="sair-admin">Sair e entrar como jogador</button></div></div>`;
+  $('#sair-admin').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/entrar'; location.reload(); });
+  return true;
+}
