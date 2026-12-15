@@ -12,10 +12,12 @@ const PALETA_NOVO_TIME = ['#E5484D', '#3E8ED0', '#46A758', '#F5C542', '#A970FF',
 async function timesDoJogoPainel(e) {
   const alvo = $('#times-jogo'); if (!alvo) return;
   const podeModo = e.podeModo !== false;
-  const [times, ops] = await Promise.all([
+  const [times, ops, membros] = await Promise.all([
     q(sb.rpc('times_do_jogo', { p_evento: e.id })),
     q(sb.rpc('operadores_do_jogo', { p_evento: e.id })).catch(() => []),
+    q(sb.rpc('membros_dos_times', { p_evento: e.id })).catch(() => []),
   ]);
+  const reservados = (time) => membros.filter((m) => m.time_nome === time && !m.pago);
   const modo = e.escolha_time === 'online' ? 'online' : 'campo';
   const dentro = (o) => o.checkin_em && !o.checkout_em;
   const semTime = ops.filter((o) => !o.jogo_faccao || !times.some((t) => t.nome === o.jogo_faccao));
@@ -27,21 +29,21 @@ async function timesDoJogoPainel(e) {
   const botoesTime = (o) => times.map((t) => { const cheio = t.vagas && t.ocupadas >= t.vagas;
     return `<button type="button" class="tm-por" style="--cor:${esc(t.cor)}" data-tm-por="${o.id}" data-nome="${esc(t.nome)}" ${cheio ? 'disabled title="Time completo"' : ''}>${esc(t.nome)}</button>`; }).join('');
   alvo.innerHTML = `${podeModo ? `<div class="jg-tipos tm-modos" role="tablist">${MODOS_TIME.map(([k, r]) => `<button type="button" data-tm-modo="${k}" class="${k === modo ? 'ativa' : ''}">${r}</button>`).join('')}</div>` : ''}
-    <p class="sub">${modo === 'online' ? 'Depois que o pagamento é confirmado, o jogador escolhe o time numa janela no site e no app. Times completos ficam bloqueados. A arbitragem ainda pode trocar alguém de time no dia.'
+    <p class="sub">${modo === 'online' ? 'O jogador escolhe o time logo ao reservar, no site e no app: reservado aparece em amarelo e, quando o pagamento é confirmado, fica no time de vez. Cancelado sai do time. Times completos ficam bloqueados. A arbitragem ainda pode trocar alguém de time no dia.'
       : 'Depois que a pessoa entra pela portaria, ela aparece em "Esperando time". Toque no time de cada uma: o número e a cor saem na hora e já valem para o mapa ao vivo.'}</p>
     ${times.length ? `<div class="tm-espera"><h3>Esperando time (${aguardando.length})</h3>
       ${aguardando.length ? aguardando.map((o) => `<div class="tm-linha-op">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b><span>${o.codigo ? '#' + o.codigo : ''}</span></span>
         <div class="tm-botoes">${botoesTime(o)}</div></div>`).join('') : '<p class="vazio">Ninguém esperando. Quem passar pela portaria aparece aqui.</p>'}
       ${foraAinda.length ? `<p class="vazio">Ainda não entraram (${foraAinda.length}): ${foraAinda.slice(0, 40).map((o) => esc(o.nome || 'Operador')).join(' · ')}${foraAinda.length > 40 ? '…' : ''}</p>` : ''}</div>` : ''}
     <div class="tm-grade">${times.map((t) => {
-      const ms = ops.filter((o) => o.jogo_faccao === t.nome), cheio = t.vagas && ms.length >= t.vagas;
+      const ms = ops.filter((o) => o.jogo_faccao === t.nome), rs = reservados(t.nome), cheio = t.vagas && ms.length + rs.length >= t.vagas;
       return `<article class="tm-time" style="--cor:${esc(t.cor)}">
         <div class="tm-topo"><input type="color" value="${esc(t.cor)}" data-tm-cor="${t.id}" aria-label="Cor do time">
           <input class="tm-nome" value="${esc(t.nome)}" maxlength="40" data-tm-nome="${t.id}" aria-label="Nome do time">
-          <span class="chip ${cheio ? 'vermelho' : 'ok'}">${ms.length}${t.vagas ? '/' + t.vagas : ''}</span></div>
+          <span class="chip ${cheio ? 'vermelho' : 'ok'}">${ms.length + rs.length}${t.vagas ? '/' + t.vagas : ''}</span></div>
         <div class="tm-linha"><label>Vagas<input type="number" min="1" max="500" value="${t.vagas || ''}" placeholder="Livre" data-tm-vagas="${t.id}"></label>
           <button type="button" class="btn mini" data-tm-salvar="${t.id}">Salvar</button><button type="button" class="btn sec mini perigo" data-tm-apagar="${t.id}">Apagar</button></div>
-        <div class="tm-membros">${ms.length ? ms.map(membro).join('') : '<p class="vazio">Ninguém neste time ainda.</p>'}</div>
+        <div class="tm-membros">${ms.length ? ms.map(membro).join('') : ''}${rs.length ? `<p class="vazio">Reservados, aguardando pagamento:</p>${nomesDoTime(rs, t.nome)}` : ''}${!ms.length && !rs.length ? '<p class="vazio">Ninguém neste time ainda.</p>' : ''}</div>
       </article>`;
     }).join('')}
       <form class="tm-time tm-novo" id="tm-novo"><h3>Novo time</h3>
@@ -100,23 +102,39 @@ async function timesDoJogoPainel(e) {
   }));
 }
 
-/* Jogador: janela para escolher o time depois que o ingresso é liberado */
+// Nomes de quem está no time: pago em branco, reservado (aguardando pagamento) em amarelo
+function nomesDoTime(membros, time) {
+  const ms = (membros || []).filter((m) => m.time_nome === time);
+  if (!ms.length) return '';
+  return `<span class="tm-nomes">${ms.map((m) => `<em class="${m.pago ? 'tm-pago' : 'tm-reservado'}${m.meu ? ' tm-eu' : ''}" title="${m.pago ? 'Pago' : 'Reservado, aguardando pagamento'}">${esc(m.nome)}${m.codigo ? '#' + m.codigo : ''}</em>`).join('')}</span>`;
+}
+// Quadro dos times na página do jogo (escolha online)
+async function quadroDeTimes(evento, el) {
+  if (!el || !user) return;
+  const [times, membros] = await Promise.all([q(sb.rpc('times_do_jogo', { p_evento: evento })).catch(() => []), q(sb.rpc('membros_dos_times', { p_evento: evento })).catch(() => [])]);
+  if (!times.length) return;
+  el.innerHTML = `<div class="caixa"><h2>Times</h2><p class="vazio">Nome em branco: pago. Em amarelo: reservado, aguardando pagamento.</p>
+    <div class="tm-quadro">${times.map((t) => `<div class="tm-q" style="--cor:${esc(t.cor)}"><div class="tm-q-topo"><i></i><b>${esc(t.nome)}</b><span>${t.ocupadas}${t.vagas ? '/' + t.vagas : ''}</span></div>${nomesDoTime(membros, t.nome) || '<span class="vazio">Ninguém ainda.</span>'}</div>`).join('')}</div></div>`;
+}
+
+/* Jogador: janela para escolher o time (já na reserva, antes do pagamento ser confirmado) */
 let TIME_ADIADO = (() => { try { return JSON.parse(sessionStorage.getItem('time-depois') || '[]'); } catch { return []; } })();
 async function escolhaDeTimePendente(forcarIngresso) {
   if (!user || typeof abrirModal !== 'function') return;
-  const ings = await q(sb.from('ingressos').select('id, jogo_faccao, participante_nome, evento:eventos!inner(id, titulo, data_inicio, escolha_time)')
-    .eq('cliente_id', user.id).in('status', ['pago', 'utilizado']).eq('evento.escolha_time', 'online').gt('evento.data_inicio', new Date().toISOString())
+  const ings = await q(sb.from('ingressos').select('id, status, jogo_faccao, participante_nome, evento:eventos!inner(id, titulo, data_inicio, escolha_time)')
+    .eq('cliente_id', user.id).in('status', ['aguardando_pagamento', 'pago', 'utilizado']).eq('evento.escolha_time', 'online').gt('evento.data_inicio', new Date().toISOString())
     .order('created_at')).catch(() => []);
   const i = forcarIngresso ? ings.find((x) => x.id === forcarIngresso) : ings.find((x) => !x.jogo_faccao && !TIME_ADIADO.includes(x.id));
   if (!i) return;
-  const times = await q(sb.rpc('times_do_jogo', { p_evento: i.evento.id })).catch(() => []);
+  const [times, membros] = await Promise.all([q(sb.rpc('times_do_jogo', { p_evento: i.evento.id })).catch(() => []), q(sb.rpc('membros_dos_times', { p_evento: i.evento.id })).catch(() => [])]);
   if (!times.length) return;
   const m = abrirModal(`<p class="rotulo">// Escolha seu time</p><h2>${esc(i.evento.titulo)}</h2>
-    <p class="sub">${dataBR(i.evento.data_inicio)}${i.participante_nome ? ' · ingresso de ' + esc(i.participante_nome) : ''}. Toque no time em que você vai jogar.</p>
+    <p class="sub">${dataBR(i.evento.data_inicio)}${i.participante_nome ? ' · ingresso de ' + esc(i.participante_nome) : ''}. Toque no time em que você vai jogar.${i.status === 'aguardando_pagamento' ? ' Sua vaga fica reservada no time (nome em amarelo) e confirma quando o pagamento for aprovado.' : ''}</p>
     <div class="tm-escolha">${times.map((t) => {
       const cheio = t.vagas && t.ocupadas >= t.vagas, meu = i.jogo_faccao === t.nome;
       return `<button type="button" class="tm-opcao${meu ? ' meu' : ''}" style="--cor:${esc(t.cor)}" data-escolher="${t.id}" ${cheio && !meu ? 'disabled' : ''}>
-        <i></i><b>${esc(t.nome)}</b><span>${meu ? 'Seu time' : cheio ? 'Completo' : t.vagas ? `${t.vagas - t.ocupadas} ${t.vagas - t.ocupadas === 1 ? 'vaga livre' : 'vagas livres'} · ${t.ocupadas}/${t.vagas}` : `${t.ocupadas} no time`}</span></button>`;
+        <i></i><b>${esc(t.nome)}</b><span>${meu ? 'Seu time' : cheio ? 'Completo' : t.vagas ? `${t.vagas - t.ocupadas} ${t.vagas - t.ocupadas === 1 ? 'vaga livre' : 'vagas livres'} · ${t.ocupadas}/${t.vagas}` : `${t.ocupadas} no time`}</span>
+        ${nomesDoTime(membros, t.nome)}</button>`;
     }).join('')}</div>
     <div class="acoes"><button type="button" class="btn sec" data-depois>Escolher depois</button></div>`);
   $('[data-depois]', m).addEventListener('click', () => {
@@ -136,13 +154,13 @@ async function escolhaDeTimePendente(forcarIngresso) {
 // Meus ingressos: jogos com escolha online mostram o time e o botão para escolher ou trocar
 async function meusTimes(el) {
   if (!el || !user) return;
-  const ings = await q(sb.from('ingressos').select('id, jogo_faccao, jogo_numero, participante_nome, evento:eventos!inner(id, titulo, data_inicio, escolha_time)')
-    .eq('cliente_id', user.id).in('status', ['pago', 'utilizado']).eq('evento.escolha_time', 'online').gt('evento.data_inicio', new Date().toISOString()).order('created_at')).catch(() => []);
+  const ings = await q(sb.from('ingressos').select('id, status, jogo_faccao, jogo_numero, participante_nome, evento:eventos!inner(id, titulo, data_inicio, escolha_time)')
+    .eq('cliente_id', user.id).in('status', ['aguardando_pagamento', 'pago', 'utilizado']).eq('evento.escolha_time', 'online').gt('evento.data_inicio', new Date().toISOString()).order('created_at')).catch(() => []);
   if (!ings.length) { el.innerHTML = ''; return; }
   const cores = {};
   await Promise.all([...new Set(ings.map((i) => i.evento.id))].map(async (ev) => { (await q(sb.rpc('times_do_jogo', { p_evento: ev })).catch(() => [])).forEach((t) => { cores[ev + t.nome] = t.cor; }); }));
   el.innerHTML = `<div class="caixa tm-meus"><h2>Seu time</h2>${ings.map((i) => `<div class="tm-meu" style="--cor:${esc(cores[i.evento.id + i.jogo_faccao] || 'var(--borda-forte)')}">
-    <i></i><span class="pessoa-txt"><b>${i.jogo_faccao ? esc(i.jogo_faccao) + (i.jogo_numero ? ' · #' + i.jogo_numero : '') : 'Time não escolhido'}</b><span>${esc(i.evento.titulo)} · ${dataBR(i.evento.data_inicio)}</span></span>
+    <i></i><span class="pessoa-txt"><b>${i.jogo_faccao ? esc(i.jogo_faccao) + (i.jogo_numero ? ' · #' + i.jogo_numero : '') : 'Time não escolhido'}</b><span>${esc(i.evento.titulo)} · ${dataBR(i.evento.data_inicio)}${i.status === 'aguardando_pagamento' && i.jogo_faccao ? ' · <em class="tm-reservado">reservado, aguardando pagamento</em>' : ''}</span></span>
     <button type="button" class="btn ${i.jogo_faccao ? 'sec ' : ''}mini" data-meu-time="${i.id}">${i.jogo_faccao ? 'Trocar' : 'Escolher time'}</button></div>`).join('')}</div>`;
   $$('[data-meu-time]', el).forEach((b) => b.addEventListener('click', () => escolhaDeTimePendente(b.dataset.meuTime)));
 }

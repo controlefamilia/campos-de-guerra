@@ -78,6 +78,7 @@ async function evento(id) {
       linhas: [`<a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
     <div class="duas">
       <div class="caixa busca"><p class="rotulo">// Garanta sua vaga</p><div class="linha"><span class="preco grande">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
+      <div id="quadro-times"></div>
       <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
         <div class="acoes">${passou ? '' : '<button class="btn sec mini" type="button" id="ics">Adicionar ao meu calendário</button>'}<button class="btn sec mini" type="button" id="compartilhar-evento">Compartilhar o jogo</button></div></div>
@@ -86,6 +87,7 @@ async function evento(id) {
     ${blocoLimitesCampo({ id: e.campo_id, limites_fps: e.limites_fps }, { titulo: 'Limites de FPS deste jogo', nota: e.limites_proprios ? 'Regras próprias deste jogo.' : 'Este jogo usa o padrão do campo.', link: `#/calculadora?evento=${e.id}` })}
     <div id="mapa-evento"></div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
+  if (typeof quadroDeTimes === 'function') quadroDeTimes(id, $('#quadro-times')).catch(() => {});
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   blocoResultado(id).catch(() => {});
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
@@ -253,7 +255,7 @@ async function ingressos() {
           pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}
              <span>Pix copia e cola:</span><code class="pix-copia">${esc(copia)}</code>
              <button class="btn sec mini" type="button" data-copiar="${esc(copia)}">Copiar código Pix</button>
-             <details><summary>Mostrar QR Code do Pix</summary><div class="qr pix-qr" data-pix-qr="${esc(copia)}" role="img" aria-label="QR Code para pagar o Pix"></div></details>
+             <span>QR Code do Pix (abra o app do banco e aponte a câmera):</span><div class="qr pix-qr" data-pix-qr="${esc(copia)}" role="img" aria-label="QR Code para pagar o Pix"></div>
              <span>Chave: ${esc(c.pix_chave)}${c.pix_favorecido ? ' · ' + esc(c.pix_favorecido) : ''} · Reserva ${codigoCompra}</span>
              ${whats}
              <span>O ingresso é liberado quando a equipe do campo confirmar o pagamento.</span></div>`;
