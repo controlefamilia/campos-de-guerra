@@ -72,19 +72,20 @@ const ir = (hash) => { if (location.hash === hash) rotear(); else location.hash 
 
 async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
-  user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false; ehLojista = false;
+  user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false; ehLojista = false; SUPORTE = null;
   if (user) {
     // As cinco consultas saem juntas (antes iam uma depois da outra)
     const umDe = (t, col) => q(sb.from(t).select(col).eq('user_id', user.id).limit(1)).catch(() => []);
-    let col, pm, fin, loj;
-    [perfil, col, pm, fin, loj] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
-      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id')]);
+    let col, pm, fin, loj, sup;
+    [perfil, col, pm, fin, loj, sup] = await Promise.all([q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).catch(() => null),
+      umDe('evento_colaboradores', 'evento_id'), umDe('permissoes', 'campo_id'), umDe('financeiro_permissoes', 'campo_id'), umDe('parceiro_usuarios', 'parceiro_id'), umDe('suporte_site', 'permissoes, ativo')]);
+    SUPORTE = sup[0]?.ativo ? (sup[0].permissoes || []) : null;
     ehColaborador = col.length > 0 || pm.length > 0;
     ehFinanceiro = fin.length > 0;
     ehLojista = loj.length > 0;
     // Sem conexão, usa o último cadastro guardado neste aparelho para manter o login funcionando
-    if (perfil) guardarCache('sessao:' + user.id, { perfil, ehColaborador, ehFinanceiro, ehLojista });
-    else { const c = lerCache('sessao:' + user.id); if (c) ({ perfil, ehColaborador, ehFinanceiro } = c), ehLojista = !!c?.ehLojista; }
+    if (perfil) guardarCache('sessao:' + user.id, { perfil, ehColaborador, ehFinanceiro, ehLojista, SUPORTE });
+    else { const c = lerCache('sessao:' + user.id); if (c) ({ perfil, ehColaborador, ehFinanceiro } = c), ehLojista = !!c?.ehLojista, SUPORTE = c?.SUPORTE || null; }
   }
   renderNav();
 }
@@ -103,7 +104,7 @@ function renderNavAntigo() {
         + `<a class="eu" href="${areaEquipe ? areaEquipe[0] : '#/ingressos'}" title="${areaEquipe ? 'Voltar para a área ' + areaEquipe[1] : 'Meus ingressos'}"><i aria-hidden="true">${esc(nome[0].toUpperCase())}</i><span>${esc(nome)}${perfil?.codigo ? `<small class="cod">#${perfil.codigo}</small>` : ''}${areaEquipe ? `<small>voltar para ${areaEquipe[1]}</small>` : ''}</span></a>`;
     } else html += '<a class="btn mini" href="#/entrar">Login</a>';
   } else {
-    html = `<span class="chip">${AREA === 'admin' ? 'Admin Master' : 'Equipe'}</span>`;
+    html = `<span class="chip">${AREA === 'admin' ? (ehSuporte() ? 'Suporte do site' : 'Admin Master') : 'Equipe'}</span>`;
     if (user) html += link('#/', 'Painel') + link('#/painel/seguranca', 'Segurança') + link('#/senha', 'Senha') + '<button type="button" id="sair">Sair</button><a class="btn mini" href="../">Ver como jogador</a>';
     else html += '<a href="../">Ver site</a>';
   }
@@ -111,7 +112,7 @@ function renderNavAntigo() {
   if (user && AREA === 'site') contarAvisos().catch(() => {});
   $('#sair')?.addEventListener('click', async () => { navigator.serviceWorker?.controller?.postMessage('limpar'); Object.keys(localStorage).filter((k) => k.startsWith('cdb-cache:mapas:')).forEach((k) => localStorage.removeItem(k)); await sb.auth.signOut(); await carregarSessao(); ir('#/'); });
 }
-const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
+const autorizado = () => AREA === 'site' || (AREA === 'admin' ? ehAdmin() || ehSuporte() : perfil?.papel === 'gerente' || ((ehColaborador || ehFinanceiro) && !ehAdmin()));
 function negadoArea() {
   app.innerHTML = `<div class="caixa estreita"><h2>Acesso restrito</h2>
     <p>${AREA === 'admin' ? 'Esta área é só para o Admin Master.' : 'Esta área é para Comandos e colaboradores.'}</p>
@@ -507,6 +508,7 @@ function whatsCampo(v) {
 async function painel() {
   if (!exigirLogin()) return;
   if (typeof painelAdminMaster === 'function' && ehAreaAdmin()) return painelAdminMaster();
+  if (typeof painelSuporte === 'function' && AREA === 'admin' && ehSuporte()) return painelSuporte();
   let html = capaPagina(AREA === 'admin' ? 'painelAdmin' : 'painelEquipe', AREA === 'admin' ? 'Chefe' : 'Comando do campo', AREA === 'admin' ? 'Admin Master' : 'Painel da equipe', AREA === 'admin' ? 'Campos, contas, financeiro e regras da plataforma.' : 'Jogos, portaria, resultados e financeiro do seu campo.');
   if (!ehAdmin()) html += '<div class="acoes"><a class="btn sec" href="#/painel/chamados">Solicitar suporte</a></div>';
   html += '<div id="reservas-pendentes"></div>';
@@ -1394,7 +1396,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/comandos$/, (...x) => comandosAdmin(...x)], [/^\/painel\/equipes-campos(?:\?.*)?$/, (...x) => equipesCamposAdmin(...x)], [/^\/painel\/operadores$/, (...x) => operadoresAdmin(...x)], [/^\/painel\/unidades$/, (...x) => unidadesAdmin(...x)], [/^\/painel\/lojistas$/, (...x) => lojistasAdmin(...x)], [/^\/painel\/campos$/, (...x) => camposAdmin(...x)], [/^\/painel\/jogos$/, (...x) => jogosAdmin(...x)], [/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), usuarioPermissoes], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/comandos$/, (...x) => comandosAdmin(...x)], [/^\/painel\/equipes-campos(?:\?.*)?$/, (...x) => equipesCamposAdmin(...x)], [/^\/painel\/operadores$/, (...x) => operadoresAdmin(...x)], [/^\/painel\/unidades$/, (...x) => unidadesAdmin(...x)], [/^\/painel\/lojistas$/, (...x) => lojistasAdmin(...x)], [/^\/painel\/campos$/, (...x) => camposAdmin(...x)], [/^\/painel\/jogos$/, (...x) => jogosAdmin(...x)], [/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios(?:\?.*)?$/, (...x) => usuariosAdmin(...x)], [/^\/painel\/usuarios-antigo$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}$`), (...x) => fichaUsuarioAdmin(...x)], [new RegExp(`^/painel/usuario/${ID}/permissoes$`), usuarioPermissoes], [/^\/painel\/suporte-time$/, (...x) => timeSuporteAdmin(...x)], [/^\/painel\/suporte$/, (...x) => painelSuporte(...x)], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo], [new RegExp(`^/painel/evento/${ID}/transmissao$`), (...x) => transmissaoPagina(...x)], [new RegExp(`^/painel/campo/${ID}/aluguel$`), (...x) => lojaAluguel(...x)],
 ];
@@ -1418,6 +1420,7 @@ async function rotear() {
     const nivel = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
     if (nivel.data && nivel.data.currentLevel === 'aal1' && nivel.data.nextLevel === 'aal2' && await pedirCodigo()) return;
     if (!autorizado() && caminho !== '/senha') { negadoArea(); return; }
+    if (typeof bloqueioSuporte === 'function' && bloqueioSuporte(caminho)) return;
   }
   if (typeof portaApp === 'function' && portaApp(caminho)) return;
   if (user && (AREA === 'equipe' || /^\/minha-loja/.test(caminho)) && typeof bloqueadoPorPagamento === 'function' && await bloqueadoPorPagamento(caminho)) return;

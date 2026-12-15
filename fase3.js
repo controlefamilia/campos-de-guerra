@@ -212,8 +212,8 @@ async function comparar(a, b) {
 /* ---------------- Admin Master: moderação e pedidos LGPD ---------------- */
 
 async function moderacao() {
-  if (!ehAdmin()) return negado('Apenas o Admin Master modera a comunidade.');
-  const [dens, peds] = await Promise.all([q(sb.rpc('denuncias_abertas')), q(sb.rpc('pedidos_lgpd'))]);
+  if (!podeSup('moderacao')) return negado('Apenas o Admin Master e o Suporte liberado moderam a comunidade.');
+  const [dens, peds] = await Promise.all([q(sb.rpc('denuncias_abertas')), ehAdmin() ? q(sb.rpc('pedidos_lgpd')) : Promise.resolve([])]);
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Moderação</h1>
     <div class="caixa"><h2>Denúncias de perfis</h2>${dens.length ? dens.map((d) => `<div class="item-linha"><div>
         <span class="chip ${d.status === 'aberta' ? 'alerta' : 'cinza'}">${d.status}</span> <b>${esc(MOTIVOS_DENUNCIA[d.motivo])}</b> <span class="vazio">${dataBR(d.created_at)} · denunciado por ${esc(d.autor || 'conta removida')}</span>

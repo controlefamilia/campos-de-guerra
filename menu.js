@@ -31,6 +31,7 @@ const abertosLateral = new Set();
 // Endereço de uma tela em outra área (jogador, equipe, admin) a partir da área atual
 function elo(area, hash) {
   if (area === 'lojista') area = 'site'; // a área do Lojista vive no site, junto com a do jogador
+  if (area === 'suporte') area = 'admin'; // o Suporte do site usa a mesma área do Admin
   if (area === AREA) return hash;
   const raiz = AREA === 'site' ? '' : '../';
   return raiz + (area === 'site' ? '' : area + '/') + hash;
@@ -75,7 +76,9 @@ function menusLaterais() {
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
-  return menus;
+  if (typeof menuSuporte === 'function' && (ehAdmin() || ehSuporte())) menus.push({ id: 'suporte', rot: 'Suporte', itens: menuSuporte() });
+  // Na área do Admin o menu tem só as duas abas: ADMIN e SUPORTE
+  return AREA === 'admin' && menus.some((x) => x.id === 'admin' || x.id === 'suporte') ? menus.filter((x) => x.id === 'admin' || x.id === 'suporte') : menus;
 }
 
 function renderLateral() {
@@ -99,10 +102,10 @@ function renderLateral() {
   }
   const menus = typeof MODO_APP !== 'undefined' && MODO_APP ? menusDoApp(menusLaterais()) : menusLaterais();
   if (typeof ajustarLateralAdmin === 'function') ajustarLateralAdmin();
-  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : 'site';
+  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : AREA === 'admin' && menus.some((m) => m.id === 'suporte') ? 'suporte' : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
   const h = location.hash || '#/';
-  const ativo = (href) => (atual.id === AREA || (atual.id === 'lojista' && AREA === 'site')) && (h === href || (href !== '#/' && h.startsWith(href + '/')));
+  const ativo = (href) => (atual.id === AREA || (atual.id === 'lojista' && AREA === 'site') || (atual.id === 'suporte' && AREA === 'admin')) && (h === href || (href !== '#/' && h.startsWith(href + '/')));
   const item = (i, n) => {
     if (i.titulo) return `<p class="lt-titulo">${i.titulo}</p>`;
     if (!i.sub) return `<a class="lt-item${ativo(i.href) ? ' ativo' : ''}" href="${elo(atual.id, i.href)}"${ativo(i.href) ? ' aria-current="page"' : ''}>${ic(i.ic)}<span>${i.rot}</span></a>`;

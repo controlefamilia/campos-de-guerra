@@ -106,7 +106,7 @@ async function operadorComVinculo() {
 /* ---------------- Admin Master: conferência dos documentos ---------------- */
 
 async function menoresAdmin() {
-  if (!ehAdmin()) return negado('Apenas o Admin Master confere os cadastros de menores.');
+  if (!podeSup('menores')) return negado('Apenas o Admin Master e o Suporte liberado conferem os cadastros de menores.');
   const lista = await q(sb.rpc('menores_para_conferir'));
   const url = async (p) => (p ? (await sb.storage.from('documentos').createSignedUrl(p, 600)).data?.signedUrl : null);
   const fotos = await Promise.all(lista.map(async (m) => [await url(m.frente_path), await url(m.verso_path)]));
