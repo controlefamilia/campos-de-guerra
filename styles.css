@@ -1817,3 +1817,6 @@ body.tvf-telao .tvf-teclas, .tvf-teclas { flex-wrap: wrap; }
 .fm-modo b { width: 100%; }
 .fm-escolha { padding: 10px; border-radius: 12px; border: 1px solid var(--caqui); background: rgba(181, 161, 129, .08); margin: 8px 0; }
 .fm-escolha p { margin: 0 0 8px; }
+.fm-modo label.inline { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 0; }
+.fm-modo label.inline small { color: var(--texto-2); font-size: 11px; }
+@media (max-width: 700px) { .fm-modo label.inline { width: 100%; } }
