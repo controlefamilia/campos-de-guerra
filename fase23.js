@@ -9,10 +9,10 @@ const FORMATOS = {
   liga: { nome: 'Liga (pontos corridos)', curto: 'Liga', txt: 'Todos contra todos. Vitória, empate, derrota e objetivos somam pontos na tabela.' },
 };
 const TELAS_FORMATO = {
-  forfun: ['Placar dos times', 'Mapa ao vivo', 'Times e operadores', 'Linha do tempo', 'Objetivos', 'Destaques', 'Cronômetro', 'Campo', 'Resumo final'],
-  torneio: ['Chave completa', 'Confronto atual', 'Próximos confrontos', 'Mapa ao vivo', 'Caminho das equipes', 'Estatísticas do confronto', 'Destaques', 'Cronômetro', 'Pódio e campeão'],
-  rei: ['Rei atual', 'Rei x desafiante', 'Fila de desafiantes', 'Mapa ao vivo', 'Recordes de sequência', 'Histórico de duelos', 'Destaques', 'Cronômetro', 'Campeão do dia'],
-  liga: ['Classificação', 'Partida atual', 'Rodada atual', 'Próxima rodada', 'Mapa ao vivo', 'Ranking de operadores', 'Estatísticas por equipe', 'Cronômetro', 'Campeão'],
+  forfun: ['Placar dos times', 'Mapa ao vivo', 'Times e operadores', 'Linha do tempo', 'Objetivos', 'Destaques', 'Cronômetro', 'Campo', 'Resumo final', 'Visão geral'],
+  torneio: ['Chave completa', 'Confronto atual', 'Próximos confrontos', 'Mapa ao vivo', 'Caminho das equipes', 'Estatísticas do confronto', 'Destaques', 'Cronômetro', 'Pódio e campeão', 'Visão geral'],
+  rei: ['Rei atual', 'Rei x desafiante', 'Fila de desafiantes', 'Mapa ao vivo', 'Recordes de sequência', 'Histórico de duelos', 'Destaques', 'Cronômetro', 'Campeão do dia', 'Visão geral'],
+  liga: ['Classificação', 'Partida atual', 'Rodada atual', 'Próxima rodada', 'Mapa ao vivo', 'Ranking de operadores', 'Estatísticas por equipe', 'Cronômetro', 'Campeão', 'Visão geral'],
 };
 const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', rodada: 'Rodada', duelo: 'Duelo' };
 const cfgLiga = (c = {}) => ({ v: Number(c.v ?? 3), e: Number(c.e ?? 1), d: Number(c.d ?? 0), obj: Number(c.obj ?? 1) });
@@ -96,13 +96,14 @@ async function transmissaoFormato(id) {
   catch (err) { return negado(err.message || 'A transmissão não está liberada para o seu login.'); }
   document.body.classList.add('tela-transmissao');
   const formato = f?.formato || 'forfun', nomes = TELAS_FORMATO[formato];
-  TF = { id, d, f, tela: f?.tv_tela || 1, seguir: true, mapa: null };
+  const telao = innerWidth >= 900;
+  TF = { id, d, f, tela: telao ? (f?.tv_tela || 1) : 1, seguir: telao, mapas: [] };
   app.innerHTML = `<div class="tvf">
     <header class="tv-topo"><img src="${RAIZ}assets/logo-96.webp" alt="" width="44" height="44"><div><p class="rotulo">// ${esc(FORMATOS[formato].curto)} · ${esc(d.evento?.campo || '')}</p><h1>${esc(d.evento?.titulo || 'Jogo')}</h1></div>
       <span class="tv-ao-vivo"><i></i>AO VIVO</span>
       <div class="tv-botoes"><button type="button" class="btn sec mini" id="tv-cheia">Tela cheia</button><a class="btn sec mini" href="#/painel/evento/${id}">Sair</a></div></header>
     <nav class="tvf-teclas" aria-label="Telas">${nomes.map((n, i) => `<button type="button" data-tela="${i + 1}"><kbd>F${i + 1}</kbd><span>${n}</span></button>`).join('')}
-      ${f?.pode ? '<label class="tvf-seguir"><input type="checkbox" id="tvf-seguir" checked> Seguir o controle</label>' : ''}</nav>
+      ${f?.pode ? `<label class="tvf-seguir"><input type="checkbox" id="tvf-seguir"${telao ? ' checked' : ''}> Seguir o controle</label>` : ''}</nav>
     <div class="tvf-trilho" id="tvf-trilho">${nomes.map((n, i) => `<section class="tvf-tela" data-n="${i + 1}"><h2 class="tvf-titulo">${n}</h2><div class="tvf-conteudo" id="tvf-${i + 1}"></div></section>`).join('')}</div>
     <div class="tvf-pontos">${nomes.map((_, i) => `<i data-ponto="${i + 1}"></i>`).join('')}</div>
     <footer class="tv-rodape" id="tv-rodape"></footer></div>`;
@@ -114,7 +115,7 @@ async function transmissaoFormato(id) {
   let espera = 0;
   trilho.addEventListener('scroll', () => { clearTimeout(espera); espera = setTimeout(() => {
     if (document.body.classList.contains('tvf-telao')) return;
-    const n = Math.round(trilho.scrollLeft / trilho.clientWidth) + 1; if (n !== TF.tela) { TF.tela = n; marcarTela(); }
+    const n = Math.round(trilho.scrollLeft / trilho.clientWidth) + 1; if (n !== TF.tela) { TF.tela = n; TF.mexeu = Date.now(); marcarTela(); }
   }, 80); });
   const modo = () => document.body.classList.toggle('tvf-telao', innerWidth >= 900);
   modo(); window.addEventListener('resize', modo);
@@ -130,12 +131,13 @@ async function transmissaoFormato(id) {
     } catch { /* tenta de novo */ }
   }, 3000);
 }
-// F1–F9 e 1–9 trocam a tela no telão
+// F1–F10 (ou 1–9 e 0) trocam a tela no telão
 window.addEventListener('keydown', (ev) => {
   if (!$('#tvf-trilho') || ev.target.closest?.('input, textarea, select')) return;
-  const m = /^F([1-9])$/.exec(ev.key) || /^([1-9])$/.exec(ev.key);
-  if (!m) { if (ev.key === 'ArrowRight') irTela(Math.min(9, TF.tela + 1), true); if (ev.key === 'ArrowLeft') irTela(Math.max(1, TF.tela - 1), true); return; }
-  ev.preventDefault(); irTela(Number(m[1]), true);
+  const m = /^F(10|[1-9])$/.exec(ev.key) || /^([0-9])$/.exec(ev.key);
+  const total = $$('.tvf-tela').length;
+  if (!m) { if (ev.key === 'ArrowRight') irTela(Math.min(total, TF.tela + 1), true); if (ev.key === 'ArrowLeft') irTela(Math.max(1, TF.tela - 1), true); return; }
+  ev.preventDefault(); irTela(m[1] === '0' ? 10 : Number(m[1]), true);
 });
 function marcarTela() {
   $$('[data-tela]').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.tela) === TF.tela));
@@ -147,8 +149,9 @@ function irTela(n, meu) {
   TF.tela = n; marcarTela();
   const s = $(`.tvf-tela[data-n="${n}"]`);
   if (!document.body.classList.contains('tvf-telao')) $('#tvf-trilho').scrollTo({ left: (n - 1) * $('#tvf-trilho').clientWidth, behavior: meu ? 'smooth' : 'auto' });
-  if (s?.querySelector('.tf-mapa')) setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
-  if (meu && TF.f?.pode) { TF.mexeu = Date.now(); sb.rpc('formato_tela', { p_evento: TF.id, p_tela: n }).then(() => {}, () => {}); }
+  if (s?.querySelector('.tf-mapa')) setTimeout(() => { window.dispatchEvent(new Event('resize')); TF.mapas.forEach((m) => m?.mapa?.invalidateSize?.()); }, 80);
+  if (meu) TF.mexeu = Date.now();
+  if (meu && TF.f?.pode && document.body.classList.contains('tvf-telao')) sb.rpc('formato_tela', { p_evento: TF.id, p_tela: n }).then(() => {}, () => {});
 }
 function desenharTelas(primeira, soRelogio) {
   if (!TF || !$('#tvf-trilho')) return;
@@ -167,8 +170,10 @@ function desenharTelas(primeira, soRelogio) {
   const feed = (lista) => (lista.length ? lista.slice(0, 16).map((r) => `<div class="tv-ev" style="--cor:${r.faccao ? corDoTime(r.faccao, times) : 'var(--borda-forte)'}"><span class="tv-ev-min">${relogio(r.segundo)}</span>
     <span class="tv-ev-txt">${r.acao_chave === 'baixa' ? `Baixa${r.operador ? ' de ' + esc((r.numero ? '#' + r.numero + ' ' : '') + r.operador) : ''}${r.alvo ? ' em ' + esc(r.alvo) : ''}` : r.acao_chave === 'objetivo' ? 'Objetivo: ' + esc(r.objetivo || 'cumprido') : r.acao_chave === 'infracao' ? 'Infração: ' + esc(r.infracao || '') : esc(r.acao_rotulo || r.descricao || r.tipo)}${r.faccao ? ` <em>${esc(r.faccao)}</em>` : ''}</span></div>`).join('') : '<p class="vazio">Os acontecimentos aparecem aqui em tempo real.</p>');
   const placarTimes = `<div class="tf-times">${times.map((fc) => `<div class="tv-time" style="--cor:${corDoTime(fc, times)}"><b>${esc(fc)}</b><span class="tv-pts">${pontos(fc)}</span><span class="tv-bx">${baixas(fc)} ${baixas(fc) === 1 ? 'baixa' : 'baixas'}</span><span class="tv-ops">${d.operadores.filter((o) => o.faccao === fc).length} em campo</span></div>`).join('') || '<p class="vazio">Os times aparecem quando a partida começar.</p>'}</div>`;
-  const mapa = '<div class="tf-mapa" id="tf-mapa"></div>';
+  const mapa = '<div class="tf-mapa" data-mapa></div>';
+  const geral = `<div class="tf-geral"><div class="tf-geral-mapa"><div class="tf-mapa" data-mapa></div></div><div class="tf-geral-lado"><div class="tf-relogio-vivo"></div>${placarTimesMini()}<div class="tv-feed"><p class="rotulo">// Objetivos</p>${feed(d.registros.filter((r) => r.acao_chave === 'objetivo')).replace(/<p class="vazio">[^<]*<\/p>/, '<p class="vazio">Nenhum objetivo cumprido ainda.</p>')}</div></div></div>`;
   const relogioVivo = '<div class="tf-relogio-vivo"></div>';
+  function placarTimesMini() { return `<div class="tf-times mini">${times.map((fc) => `<div class="tv-time" style="--cor:${corDoTime(fc, times)}"><b>${esc(fc)}</b><span class="tv-pts">${pontos(fc)}</span><span class="tv-ops">${d.operadores.filter((o) => o.faccao === fc).length} em campo · ${baixas(fc)} baixas</span></div>`).join('') || '<p class="vazio">Sem times em campo.</p>'}</div>`; }
   const timesOps = `<div class="tf-grade-times">${(d.times || []).map((t) => `<div class="tf-colt" style="--cor:${t.cor}"><h3>${esc(t.nome)}</h3>${d.operadores.filter((o) => o.faccao === t.nome).map((o) => `<span>${o.numero ? '#' + o.numero + ' ' : ''}${esc(o.nome || 'Operador')}</span>`).join('') || '<span class="vazio">—</span>'}</div>`).join('') || '<p class="vazio">Sem times ainda.</p>'}</div>`;
   const campoTela = `<div class="tf-campo"><img src="${RAIZ}assets/logo-360.webp" alt="" width="160" height="160"><h2>${esc(d.evento?.campo || '')}</h2><p>${esc(d.evento?.titulo || '')}</p><p class="vazio">Transmissão Airsoft Base Brasil · airsoftbasebrasil.com.br</p></div>`;
   const mvp = rankingOperadores(d.registros)[0];
@@ -185,19 +190,20 @@ function desenharTelas(primeira, soRelogio) {
   const estatEquipes = k.tabela.length ? `<table class="tf-tab"><thead><tr><th>Equipe</th><th>Jogos</th><th>Vitórias</th><th>Marcados</th><th>Sofridos</th><th>Objetivos</th></tr></thead><tbody>${k.tabela.map((t) => `<tr><td><i style="--cor:${k.cor(t.id)}"></i>${esc(k.nome(t.id))}</td><td>${t.j}</td><td>${t.v}</td><td>${t.pf}</td><td>${t.pc}</td><td>${t.obj}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Sem equipes.</p>';
   const podio = k.campeao ? `<div class="tf-podio"><div class="p2"><b>${esc(k.nome(k.vice))}</b><span>2º</span></div><div class="p1" style="--cor:${k.cor(k.campeao)}"><span class="tf-trofeu">🏆</span><b>${esc(k.nome(k.campeao))}</b><span>Campeão</span></div><div class="p3"><b>${k.terceiros.map((x) => esc(k.nome(x))).join(' e ') || '—'}</b><span>3º</span></div></div>` : '<p class="vazio">O pódio aparece quando a final acabar.</p>';
   const T = {
-    forfun: [placarTimes, mapa, timesOps, `<div class="tv-feed">${feed(regs)}</div>`, `<div class="tv-feed">${objetivos}</div>`, tvRanking(d.registros), relogioVivo, campoTela, resumo],
-    torneio: [tvChave(k), tvConfronto(k, k.atual, true), tvLista(k, k.proximos.filter((c) => c.equipe_a || c.equipe_b), 'Sem próximos confrontos.'), mapa, caminho, estatConf, tvRanking(d.registros), relogioVivo, podio],
+    forfun: [placarTimes, mapa, timesOps, `<div class="tv-feed">${feed(regs)}</div>`, `<div class="tv-feed">${objetivos}</div>`, tvRanking(d.registros), relogioVivo, campoTela, resumo, geral],
+    torneio: [tvChave(k), tvConfronto(k, k.atual, true), tvLista(k, k.proximos.filter((c) => c.equipe_a || c.equipe_b), 'Sem próximos confrontos.'), mapa, caminho, estatConf, tvRanking(d.registros), relogioVivo, podio, geral],
     rei: [reiTela, tvConfronto(k, k.atual, true), k.fila.length ? `<ol class="tf-rank">${k.fila.map((x) => `<li style="--cor:${x.cor}"><b>${esc(x.nome)}</b><span>${x.fila_pos}º na fila</span></li>`).join('')}</ol>` : '<p class="vazio">Fila vazia.</p>',
-      mapa, recTela, tvLista(k, k.cs.filter((c) => c.status === 'encerrado').reverse(), 'Nenhum duelo encerrado ainda.'), tvRanking(d.registros), relogioVivo, campeaoDia],
-    liga: [tvTabela(k), tvConfronto(k, k.atual, true), tvLista(k, porRodada(rodadaAtual), 'Sem jogos nesta rodada.'), tvLista(k, porRodada(rodadaAtual + 1), 'Esta é a última rodada.'), mapa, tvRanking(d.registros), estatEquipes, relogioVivo, tvCampeao(k, k.tabela[0]?.j ? k.tabela[0].id : null, 'Líder da liga')],
+      mapa, recTela, tvLista(k, k.cs.filter((c) => c.status === 'encerrado').reverse(), 'Nenhum duelo encerrado ainda.'), tvRanking(d.registros), relogioVivo, campeaoDia, geral],
+    liga: [tvTabela(k), tvConfronto(k, k.atual, true), tvLista(k, porRodada(rodadaAtual), 'Sem jogos nesta rodada.'), tvLista(k, porRodada(rodadaAtual + 1), 'Esta é a última rodada.'), mapa, tvRanking(d.registros), estatEquipes, relogioVivo, tvCampeao(k, k.tabela[0]?.j ? k.tabela[0].id : null, 'Líder da liga'), geral],
   }[formato];
   T.forEach((html, i) => {
     const el = $(`#tvf-${i + 1}`); if (!el) return;
     if (html === mapa) { if (primeira) el.innerHTML = mapa; return; }
+    if (html === geral && !primeira) { const lado = el.querySelector('.tf-geral-lado'), novo = document.createElement('div'); novo.innerHTML = geral; if (lado) lado.innerHTML = novo.querySelector('.tf-geral-lado').innerHTML; return; }
     el.innerHTML = html;
   });
-  if (primeira && $('#tf-mapa')) mapaOperadores($('#tf-mapa'), { lat: d.evento?.lat, lng: d.evento?.lng }).then((m) => { TF.mapa = m; m?.atualizar(d.operadores, times); }).catch(() => { $('#tf-mapa').innerHTML = '<p class="vazio">Não foi possível carregar o mapa.</p>'; });
-  else TF.mapa?.atualizar(d.operadores, times);
+  if (primeira) $$('[data-mapa]').forEach((el) => mapaOperadores(el, { lat: d.evento?.lat, lng: d.evento?.lng }).then((m) => { TF.mapas.push(m); m?.atualizar(d.operadores, times); }).catch(() => { el.innerHTML = '<p class="vazio">Não foi possível carregar o mapa.</p>'; }));
+  else TF.mapas.forEach((m) => m?.atualizar(d.operadores, times));
   desenharTelas(false, true);
   const comPos = d.operadores.filter((o) => o.lat != null).length;
   $('#tv-rodape').innerHTML = `<span>${d.operadores.length} operadores em campo · ${comPos} no mapa · Tela ${TF.tela}: ${TELAS_FORMATO[formato][TF.tela - 1]}</span><span>Airsoft Base Brasil</span>`;
@@ -220,7 +226,7 @@ async function formatoPainel(id) {
     <div class="acoes"><button class="btn" type="button" id="fm-gerar">${k.cs.length ? 'Sortear de novo' : f.formato === 'torneio' ? 'Sortear a chave' : f.formato === 'liga' ? 'Montar as rodadas' : 'Sortear o rei e a fila'}</button>
       <a class="btn sec" href="#/painel/evento/${id}/jogo">Lançar placares no Jogo ao vivo</a></div>
     ${k.cs.length ? `<p class="vazio">${k.cs.length} ${k.cs.length === 1 ? 'confronto montado' : 'confrontos montados'}. ${k.cs.filter((c) => c.status === 'encerrado').length} encerrados.</p>` : ''}`}
-    <p class="vazio">Transmissão: F1 a F9 (ou 1 a 9) trocam a tela no telão; no celular é só passar o dedo para o lado.</p>`;
+    <p class="vazio">Transmissão: F1 a F10 (ou 1 a 9 e 0) trocam a tela no telão; a F10 é a visão geral (mapa, cronômetro, objetivos e times em campo). No celular é só passar o dedo para o lado.</p>`;
   $$('input[name=fm-tipo]', alvo).forEach((r) => r.addEventListener('change', async () => {
     try { await q(sb.rpc('formato_salvar', { p_evento: id, p_formato: r.value, p_config: f.config || {} })); aviso(`Formato: ${FORMATOS[r.value].nome}.`); recarregar(); } catch (e) { falha(e); }
   }));
