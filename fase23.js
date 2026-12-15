@@ -143,6 +143,8 @@ function marcarTela() {
   $$('[data-tela]').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.tela) === TF.tela));
   $$('[data-ponto]').forEach((b) => b.classList.toggle('ativa', Number(b.dataset.ponto) === TF.tela));
   $$('.tvf-tela').forEach((s) => s.classList.toggle('ativa', Number(s.dataset.n) === TF.tela));
+  const rod = $('#tv-rodape span'); const nomeTela = TELAS_FORMATO[TF.f?.formato || 'forfun']?.[TF.tela - 1];
+  if (rod && nomeTela) rod.textContent = rod.textContent.replace(/Tela \d+: .*$/, `Tela ${TF.tela}: ${nomeTela}`);
 }
 function irTela(n, meu) {
   if (!TF || !$('#tvf-trilho')) return;
