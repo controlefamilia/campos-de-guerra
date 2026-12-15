@@ -1631,3 +1631,14 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
   .adm-atalhos { grid-template-columns: 1fr 1fr; }
   .adm-ligs .acoes { margin-left: 0; width: 100%; }
 }
+.adm-abas a { font: 600 11.5px var(--corpo); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto); text-decoration: none; }
+.adm-abas a[aria-selected="true"] { background: var(--caqui); color: var(--fundo); border-color: var(--caqui); }
+.adm-aba-topo { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; padding: 14px 16px; }
+.adm-aba-topo h2 { margin: 0 0 3px; }
+.adm-aba-topo p { margin: 0; font-size: 12px; }
+#nu-caixa { margin-bottom: 12px; }
+.adm-mudar { margin-top: 12px; }
+.adm-mudar summary { cursor: pointer; font: 600 12px var(--corpo); color: var(--caqui); }
+.adm-mudar[open] summary { margin-bottom: 10px; }
+#fx-mudar:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.adm-ficha .caixa h2 { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
