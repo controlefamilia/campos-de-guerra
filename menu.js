@@ -61,7 +61,7 @@ function menusLaterais() {
     { ic: 'comunidade', rot: 'Solicitar suporte', href: '#/painel/chamados' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
   ] });
-  if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: [
+  if (ehAdmin()) menus.push({ id: 'admin', rot: 'Admin', itens: typeof menuAdminMaster === 'function' ? menuAdminMaster() : [
     { ic: 'painel', rot: 'Painel e campos', href: '#/' },
     ...(AREA !== 'site' && typeof itensMenuPainel === 'function' ? itensMenuPainel() : []),
     { ic: 'org', rot: 'Organizações', href: '#/painel/organizacoes' },
@@ -98,11 +98,13 @@ function renderLateral() {
     window.addEventListener('hashchange', fechar);
   }
   const menus = typeof MODO_APP !== 'undefined' && MODO_APP ? menusDoApp(menusLaterais()) : menusLaterais();
+  if (typeof ajustarLateralAdmin === 'function') ajustarLateralAdmin();
   if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
   const h = location.hash || '#/';
   const ativo = (href) => (atual.id === AREA || (atual.id === 'lojista' && AREA === 'site')) && (h === href || (href !== '#/' && h.startsWith(href + '/')));
   const item = (i, n) => {
+    if (i.titulo) return `<p class="lt-titulo">${i.titulo}</p>`;
     if (!i.sub) return `<a class="lt-item${ativo(i.href) ? ' ativo' : ''}" href="${elo(atual.id, i.href)}"${ativo(i.href) ? ' aria-current="page"' : ''}>${ic(i.ic)}<span>${i.rot}</span></a>`;
     const chave = atual.id + n, aberto = abertosLateral.has(chave) || i.sub.some((s) => ativo(s.href));
     return `<button type="button" class="lt-item lt-grupo${aberto ? ' aberto' : ''}" data-grupo="${chave}" aria-expanded="${aberto}">${ic(i.ic)}<span>${i.rot}</span>${ic('seta')}</button>
