@@ -102,6 +102,11 @@ async function operador() {
         <p class="vazio">O pedido é analisado pela plataforma. Registros de ingressos e pagamentos podem ser mantidos pelo prazo exigido por lei. Ao pedir, seu perfil público é desligado na hora.</p>`}
       ${pedidos.filter((x) => x.status !== 'aberta').map((x) => `<p class="vazio">Pedido de ${dataBR(x.created_at)}: ${x.status}${x.resposta ? ' · ' + esc(x.resposta) : ''}</p>`).join('')}</div>`;
   missoesDoOperador().catch(() => {}); carreiraBloco('#op-carreira', null).catch(() => {});
+  // Nickname: tira acento, troca espaço por sublinhado e remove o que o sistema não aceita, enquanto a pessoa digita
+  $('#pf-nick')?.addEventListener('input', (ev) => {
+    const el = ev.target, limpo = el.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20);
+    if (limpo !== el.value) el.value = limpo;
+  });
   const dados = (extra = {}) => ({ nickname: $('#pf-nick').value.trim(), classe_preferida: $('#pf-classe').value, cidade: $('#pf-cidade').value, uf: $('#pf-uf').value, bio: $('#pf-bio').value,
     perfil_publico: $('#pf-publico').checked, mostrar_foto: $('#pf-foto').checked, mostrar_cidade: $('#pf-cidade-vis').checked, mostrar_estatisticas: $('#pf-stats').checked, mostrar_equipe: $('#pf-equipe').checked, ...extra });
   const salvar = async (extra, msg) => { await q(sb.rpc('salvar_perfil', { p: dados(extra) })); await carregarSessao(); aviso(msg); rotear(); };
