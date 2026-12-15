@@ -280,19 +280,21 @@ async function planoUsuariosPainel(alvo) {
   if (!alvo || !user) return;
   const [orgs, formas, extra] = await Promise.all([q(sb.rpc('meu_plano_usuarios')).catch(() => []), formasAtivas(),
     q(sb.from('planos_venda').select('preco_mensal_centavos').eq('codigo', 'usuario_extra').maybeSingle()).catch(() => null)]);
-  const comLimite = (orgs || []).filter((o) => o.limite != null);
+  const comLimite = (orgs || []).filter((o) => o.limite != null || o.gratis_ate || o.vitalicio);
   if (!comLimite.length) { alvo.innerHTML = ''; return; }
   const preco = extra?.preco_mensal_centavos || 2990;
   alvo.innerHTML = comLimite.map((o) => {
-    const cheio = o.usados >= o.limite, pct = Math.min(100, Math.round(o.usados / o.limite * 100));
+    const semLimite = o.limite == null, cheio = !semLimite && o.usados >= o.limite, pct = semLimite ? 0 : Math.min(100, Math.round(o.usados / o.limite * 100));
+    const selo = o.vitalicio ? '<span class="chip ok">Plano vitalício · cortesia</span>' : o.gratis_ate && !o.pago_ate ? `<span class="chip ok">Grátis até ${diaPlano(o.gratis_ate)}</span>` : o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${diaPlano(o.pago_ate)}</span>` : '';
     const extras = (o.extras || []).map((x) => `<li><span>${x.quantidade} usuário${x.quantidade > 1 ? 's' : ''} · ${x.ciclo === 'unico' ? 'só por 1 mês' : 'todo mês'}</span>
       <span class="vazio">${x.status === 'aguardando' ? 'aguardando pagamento' : x.status === 'cancelada' ? `cancelado · vale até ${diaPlano(x.pago_ate)}` : `ativo até ${diaPlano(x.pago_ate)}`}</span>
       ${x.ciclo === 'mensal' && x.status !== 'cancelada' ? `<button class="btn sec mini" type="button" data-cancelar-extra="${x.id}">Cancelar</button>` : ''}</li>`).join('');
-    return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || 'Plano')} · ${esc(o.nome)}</h2></div>
-        ${o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${diaPlano(o.pago_ate)}</span>` : ''}</div>
-      <div class="pu-uso"><b>${o.usados} de ${o.limite}</b><span>usuários em uso (Comando e equipe)</span><i style="--pct:${pct}%" class="${cheio ? 'cheio' : ''}"></i></div>
+    return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || (o.vitalicio || o.gratis_ate ? 'Cortesia' : 'Plano'))} · ${esc(o.nome)}</h2></div>${selo}</div>
+      ${semLimite ? `<div class="pu-uso"><b>${o.usados}</b><span>usuários em uso (Comando e equipe) · sem limite</span></div>`
+        : `<div class="pu-uso"><b>${o.usados} de ${o.limite}</b><span>usuários em uso (Comando e equipe)</span><i style="--pct:${pct}%" class="${cheio ? 'cheio' : ''}"></i></div>`}
       ${extras ? `<ul class="pu-extras">${extras}</ul>` : ''}
-      ${o.pode_comprar ? `<form class="pu-form" data-org="${o.id}">
+      ${semLimite ? (o.gratis_ate && !o.vitalicio && !o.pago_ate ? `<p class="vazio">A cortesia vale até ${diaPlano(o.gratis_ate)}. Para continuar depois disso, assine o plano Comando em <a href="${RAIZ}#/planos">Planos</a>.</p>` : '')
+      : o.pode_comprar ? `<form class="pu-form" data-org="${o.id}">
         <label>Usuários extras<select name="qtd">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
         <label>Por quanto tempo<select name="modo"><option value="mensal">Fixo todo mês</option><option value="mes">Só por 1 mês</option></select></label>
         <label>Pagamento<select name="forma">${formas.map((f) => `<option value="${f}">${{ pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' }[f]}</option>`).join('')}</select></label>
