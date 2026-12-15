@@ -151,7 +151,7 @@ function irTela(n, meu) {
   if (!document.body.classList.contains('tvf-telao')) $('#tvf-trilho').scrollTo({ left: (n - 1) * $('#tvf-trilho').clientWidth, behavior: meu ? 'smooth' : 'auto' });
   if (s?.querySelector('.tf-mapa')) setTimeout(() => { window.dispatchEvent(new Event('resize')); TF.mapas.forEach((m) => m?.mapa?.invalidateSize?.()); }, 80);
   if (meu) TF.mexeu = Date.now();
-  if (meu && TF.f?.pode && document.body.classList.contains('tvf-telao')) sb.rpc('formato_tela', { p_evento: TF.id, p_tela: n }).then(() => {}, () => {});
+  if (meu && TF.f?.pode && TF.seguir) sb.rpc('formato_tela', { p_evento: TF.id, p_tela: n }).then(() => {}, () => {});
 }
 function desenharTelas(primeira, soRelogio) {
   if (!TF || !$('#tvf-trilho')) return;
