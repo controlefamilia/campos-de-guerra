@@ -119,7 +119,7 @@ const PRIO_CHAMADO = { baixa: 'Baixa', media: 'Média', alta: 'Alta' };
 
 async function chamados() {
   if (!exigirLogin()) return;
-  const admin = ehAdmin();
+  const admin = podeSup('chamados');
   const lista = await q(sb.from('chamados').select('*, autor:profiles!chamados_aberto_por_fkey(nome, email), campo:campos(nome)').order('created_at', { ascending: false }).limit(200));
   const abertos = lista.filter((c) => c.status === 'aberto' || c.status === 'em_andamento').length;
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>${admin ? 'Chamados de suporte' : 'Suporte'}</h1>

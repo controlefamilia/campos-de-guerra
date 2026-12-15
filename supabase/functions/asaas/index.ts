@@ -226,6 +226,24 @@ async function boasVindas(r: any) {
   if (!resp.ok) throw new Error(`Resend ${resp.status}: ${await resp.text()}`);
 }
 
+const gerarSenha = () => { const c = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; const v = crypto.getRandomValues(new Uint32Array(10)); return Array.from(v, (x) => c[x % c.length]).join(""); };
+// E-mail com o acesso: onde entrar, o e-mail e a senha provisória
+async function emailAcesso(publico: string, nome: string, email: string, senha: string) {
+  const chave = Deno.env.get("RESEND_API_KEY");
+  if (!chave) return;
+  const area = publico === "comando" ? `${SITE}/equipe/` : `${SITE}/#/entrar`;
+  const html = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:32px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:28px">
+    <h1 style="font-size:22px;margin:0 0 10px;color:#E0D6C4">Seu acesso está pronto</h1>
+    <p>Olá, ${escH(nome.split(" ")[0])}! Entre na ${publico === "comando" ? "área do Comando" : "área do Lojista"} com os dados abaixo. No primeiro acesso o site pede para você criar a sua senha.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:15px;margin:16px 0"><tr><td style="padding:8px;border:1px solid #3A4234;color:#A09D90">E-mail</td><td style="padding:8px;border:1px solid #3A4234"><b>${escH(email)}</b></td></tr>
+      <tr><td style="padding:8px;border:1px solid #3A4234;color:#A09D90">Senha provisória</td><td style="padding:8px;border:1px solid #3A4234"><b>${escH(senha)}</b></td></tr></table>
+    <p style="text-align:center;margin:22px 0"><a href="${area}" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px;display:inline-block">Entrar agora</a></p>
+    <p style="font-size:13px;color:#A09D90">Se você não fez esta compra, responda este e-mail.</p></div></div>`;
+  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: de, to: [email], subject: "Seu acesso ao Airsoft Base Brasil", html }) });
+}
+
 async function assinar(d: any) {
   const { data: plano } = await adm.from("planos_venda").select("*").eq("codigo", String(d?.plano ?? "")).eq("ativo", true).in("publico", ["comando", "loja"]).maybeSingle();
   if (!plano) return erro("Plano não encontrado.");
@@ -283,14 +301,18 @@ async function ativar(req: Request, d: any) {
   let uid: string | null = null;
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (jwt) { const { data } = await adm.auth.getUser(jwt); uid = data?.user?.id ?? null; }
+  // Sem conta: o site gera uma senha provisória, mostra na tela e manda por e-mail. No 1º login a pessoa troca.
+  let senhaProvisoria = "";
   if (!uid) {
-    const senha = String(d?.senha ?? "");
     const nome = String(d?.nome ?? a.cliente_nome).trim();
-    if (senha.length < 8) return erro("A senha precisa ter pelo menos 8 caracteres.");
-    const { data: novo, error } = await adm.auth.admin.createUser({ email: a.cliente_email, password: senha, email_confirm: true,
-      user_metadata: { nome, telefone: a.cliente_telefone, aceite_termos: d?.aceite ? "true" : "false" } });
+    if (nome.length < 3) return erro("Informe o seu nome.");
+    if (!d?.aceite) return erro("É preciso aceitar os termos de uso e a política de privacidade.");
+    senhaProvisoria = gerarSenha();
+    const { data: novo, error } = await adm.auth.admin.createUser({ email: a.cliente_email, password: senhaProvisoria, email_confirm: true,
+      user_metadata: { nome, telefone: a.cliente_telefone, aceite_termos: "true" } });
     if (error) return erro(/already|registered|exists/i.test(error.message) ? "Já existe uma conta com este e-mail. Entre com ela e abra este link de novo." : error.message);
     uid = novo.user.id;
+    await adm.from("profiles").update({ nome, telefone: a.cliente_telefone, precisa_trocar_senha: true }).eq("id", uid);
   }
   const mud: Record<string, unknown> = { user_id: uid, convite_usado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() };
   if (a.plano.publico === "comando") {
@@ -308,7 +330,8 @@ async function ativar(req: Request, d: any) {
     mud.parceiro_id = loja.id;
   }
   await adm.from("assinaturas").update(mud).eq("id", a.id);
-  return json({ ok: true, publico: a.plano.publico, email: a.cliente_email, novo_login: !jwt });
+  if (senhaProvisoria) await emailAcesso(a.plano.publico, String(d?.nome ?? a.cliente_nome), a.cliente_email, senhaProvisoria).catch(() => {});
+  return json({ ok: true, publico: a.plano.publico, email: a.cliente_email, novo_login: !!senhaProvisoria, senha: senhaProvisoria || undefined });
 }
 
 Deno.serve(async (req) => {

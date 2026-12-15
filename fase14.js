@@ -96,6 +96,7 @@ async function minhaLoja(idEscolhido) {
   const lojasU = await q(sb.rpc('minhas_lojas'));
   if (!lojasU.length) return negado('Este login não está ligado a nenhuma loja parceira. Fale com a plataforma.');
   const l = lojasU.find((x) => x.id === idEscolhido) || lojasU[0];
+  if (typeof passosIniciais === 'function') setTimeout(() => passosIniciais('loja').catch(() => {}), 1200);
   const [produtosL, ints, rel] = await Promise.all([
     q(sb.from('produtos').select('*').eq('parceiro_id', l.id).eq('oculto', false).order('ativo', { ascending: false }).order('nome')),
     q(sb.from('lojas_integracoes').select('plataforma, status').eq('parceiro_id', l.id)).catch(() => []),

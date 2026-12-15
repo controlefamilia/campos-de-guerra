@@ -142,20 +142,28 @@ async function ativarPlano(token) {
       ${logado ? `<p class="vazio">Você está logado como <b>${esc(user.email)}</b>. O plano vai ser ligado a este login.</p>` : `
       <label>Seu nome<input id="at-nome" required minlength="3" maxlength="120" value="${esc(c.nome)}"></label>
       <label>E-mail de acesso<input value="${esc(c.email)}" disabled></label>
-      <label>Crie uma senha<input type="password" id="at-senha" required minlength="8" autocomplete="new-password"></label>
-      <label>Repita a senha<input type="password" id="at-senha2" required minlength="8" autocomplete="new-password"></label>`}
+      <p class="vazio">A senha provisória é criada na hora e também vai para o seu e-mail. No primeiro acesso você cria a sua.</p>`}
       <label>${loja ? 'Nome da loja' : 'Nome da organização (o nome do campo ou da empresa)'}<input id="at-negocio" required minlength="2" maxlength="80"></label>
       ${loja ? '<label>Site da loja<input id="at-site" required placeholder="https://sualoja.com.br" inputmode="url"></label>' : ''}</div>
       ${logado ? '' : '<label class="inline"><input type="checkbox" id="at-aceite" required> <span>Li e aceito os <a href="#/termos" target="_blank">termos de uso</a> e a <a href="#/privacidade" target="_blank">política de privacidade</a></span></label>'}
       <button class="btn grande" type="submit">${logado ? 'Ligar o plano ao meu login' : 'Criar meu acesso'}</button></form></div>`;
   $('#at-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    if (!logado && $('#at-senha').value !== $('#at-senha2').value) return aviso('As senhas não são iguais.', true);
     const bt = $('#at-form [type=submit]'); bt.disabled = true; bt.textContent = 'Criando…';
     try {
-      await chamarAsaas({ acao: 'ativar', token, negocio: $('#at-negocio').value.trim(), site: $('#at-site')?.value.trim() || '', nome: $('#at-nome')?.value.trim(), senha: $('#at-senha')?.value, aceite: !!$('#at-aceite')?.checked });
-      if (!logado) await sb.auth.signInWithPassword({ email: c.email, password: $('#at-senha').value });
+      const r = await chamarAsaas({ acao: 'ativar', token, negocio: $('#at-negocio').value.trim(), site: $('#at-site')?.value.trim() || '', nome: $('#at-nome')?.value.trim(), aceite: !!$('#at-aceite')?.checked });
       aviso('Tudo pronto! Seu acesso foi liberado.');
+      if (r?.senha) {
+        // Mostra o acesso e manda entrar pela área restrita (lá ele troca a senha)
+        const area = loja ? '#/entrar' : RAIZ + 'equipe/#/entrar';
+        app.innerHTML = `<div class="caixa estreita"><p class="rotulo">// Acesso liberado</p><h1>Seu acesso ${loja ? 'de Lojista' : 'de Comando'}</h1>
+          <p>Guarde estes dados. Também mandamos para o seu e-mail.</p>
+          <div class="adm-cred"><span>E-mail</span><code>${esc(c.email)}</code><span>Senha provisória</span><code>${esc(r.senha)}</code></div>
+          <div class="acoes"><button class="btn sec" type="button" id="at-copiar">Copiar</button><a class="btn grande" href="${area}">Entrar na ${loja ? 'área do Lojista' : 'área do Comando'}</a></div>
+          <p class="vazio">No primeiro acesso o site pede para você criar a sua senha.</p></div>`;
+        $('#at-copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(`E-mail: ${c.email}\nSenha provisória: ${r.senha}`); aviso('Copiado.'); } catch { aviso('Não foi possível copiar.', true); } });
+        return;
+      }
       if (loja) { await carregarSessao(); location.hash = '#/minha-loja'; } else location.href = RAIZ + 'equipe/#/';
     } catch (e) { bt.disabled = false; bt.textContent = logado ? 'Ligar o plano ao meu login' : 'Criar meu acesso'; aviso(e.message, true); }
   });
