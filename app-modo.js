@@ -47,19 +47,40 @@ function portaApp(caminho) {
 
 // O app é o resumo do site: só o que se usa no dia a dia. Configurações ficam no site completo.
 function menusDoApp(menus) {
-  const fica = { site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/alugueis', '#/lojas'], lojista: ['#/minha-loja'], equipe: ['#/', '#/painel/chamados'], admin: ['#/', '#/painel/usuarios', '#/painel/chamados'] };
-  const extra = {
-    site: user ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'hall', rot: 'Hall dos Operadores', href: '#/hall' }] : [],
-    admin: [{ ic: 'financeiro', rot: 'Recebimentos', href: '#/painel/recebimentos' }],
+  // O que fica no menu do app (o resto continua no site completo). null = a aba inteira.
+  const fica = {
+    site: ['#/', '#/eventos', '#/campos', '#/ingressos', '#/alugueis', '#/lojas', '#/hall'],
+    lojista: ['#/minha-loja', '#/lojas'],
+    equipe: ['#/', '#/painel/chamados', '#/painel/seguranca'],
+    admin: ['#/', '#/painel/comandos', '#/painel/equipes-campos', '#/painel/campos', '#/painel/jogos', '#/painel/lojistas', '#/painel/plataforma', '#/painel/seguranca'],
+    suporte: null,
   };
-  return menus.map((m) => ({ ...m, itens: [...m.itens.filter((i) => !i.sub && (fica[m.id] || []).includes(i.href)), ...(extra[m.id] || [])] }));
+  // Grupos com submenu que ficam no app: campos e próximos jogos da equipe; cadastro e acessos do Admin
+  const gruposFicam = { equipe: ['Meu campo', 'Campos', 'Próximos jogos'], admin: ['Cadastro e acessos'] };
+  const extra = {
+    site: user && !ehAdmin() ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'usuarios', rot: 'Meus dependentes', href: '#/dependentes' }] : [],
+  };
+  return menus.map((m) => {
+    if (fica[m.id] === null) return m;
+    const lista = m.itens.filter((i) => i.titulo || (i.sub ? (gruposFicam[m.id] || []).includes(i.rot) : (fica[m.id] || []).includes(i.href)));
+    // Títulos de grupo sem nenhum item embaixo saem
+    const itens = lista.filter((i, k) => !i.titulo || (lista[k + 1] && !lista[k + 1].titulo));
+    return { ...m, itens: [...itens, ...(extra[m.id] || [])] };
+  });
 }
 
 // Moldura do app: barra do topo com título, menu lateral com perfil e barra de atalhos embaixo
 const ATALHOS_APP = {
   site: [['inicio', 'Início', '#/'], ['evento', 'Jogos', '#/eventos'], ['ingresso', 'Ingressos', '#/ingressos'], ['operador', 'Central', '#/operador']],
+  siteAdmin: [['inicio', 'Início', '#/'], ['evento', 'Jogos', '#/eventos'], ['campo', 'Campos', '#/campos'], ['painel', 'Admin', 'admin/#/']],
   equipe: [['painel', 'Painel', '#/'], ['comunidade', 'Suporte', '#/painel/chamados'], ['operador', 'Jogador', '../#/']],
-  admin: [['painel', 'Painel', '#/'], ['usuarios', 'Usuários', '#/painel/usuarios'], ['financeiro', 'Recebimentos', '#/painel/recebimentos'], ['operador', 'Jogador', '../#/']],
+  admin: [['painel', 'Painel', '#/'], ['usuarios', 'Usuários', '#/painel/usuarios'], ['org', 'Comandos', '#/painel/comandos'], ['comunidade', 'Suporte', '#/painel/suporte']],
+  suporte: [['painel', 'Início', '#/'], ['comunidade', 'Chamados', '#/painel/chamados', 'chamados'], ['usuarios', 'Menores', '#/painel/menores', 'menores'], ['moderacao', 'Moderação', '#/painel/moderacao', 'moderacao']],
+};
+const atalhosDoApp = () => {
+  if (AREA === 'admin' && typeof ehSuporte === 'function' && ehSuporte()) return ATALHOS_APP.suporte.filter((a) => !a[3] || podeSup(a[3]));
+  if (AREA === 'site' && user && ehAdmin()) return ATALHOS_APP.siteAdmin;
+  return ATALHOS_APP[AREA] || ATALHOS_APP.site;
 };
 function tituloApp() {
   const el = $('#app-titulo'); if (!el) return;
@@ -96,9 +117,9 @@ function renderApp() {
     document.body.insertAdjacentHTML('beforeend', '<nav id="app-barra" aria-label="Atalhos"></nav>');
   }
   const h = location.hash || '#/';
-  const atalhos = ATALHOS_APP[AREA] || ATALHOS_APP.site;
+  const atalhos = atalhosDoApp();
   $('#app-barra').innerHTML = atalhos.map(([i, r, href]) => {
-    const ativo = !href.startsWith('../') && (h === href || (href !== '#/' && h.startsWith(href + '/')));
+    const ativo = !href.startsWith('../') && !href.startsWith('admin/') && (h === href || (href !== '#/' && (h.startsWith(href + '/') || h.startsWith(href + '?'))));
     return `<a href="${href}" class="${ativo ? 'ativo' : ''}"${ativo ? ' aria-current="page"' : ''}>${ic(i)}<span>${r}</span></a>`;
   }).join('') + `<button type="button" id="app-mais">${ic('menu')}<span>Menu</span></button>`;
   $('#app-mais').addEventListener('click', () => $('#abrir-menu')?.click());
