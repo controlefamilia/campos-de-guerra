@@ -17,7 +17,7 @@ values ('evento', 'evento', 'Campeonato ou Evento', 'Para usar o sistema em um c
   'Todas as funcionalidades do site por 4 meses',
   'Suporte exclusivo para o evento',
   'Acompanhamento presencial na portaria no dia do evento',
-  'Integração do ao vivo do evento: telão, placar e mapa funcionando no dia',
+  'Ao vivo do evento funcionando no dia: placar, tempo e mapa para exibir na TV ou projetor do próprio evento',
   'Venda de ingressos online com lotes, lista de espera e QR Code',
   'Financeiro do evento: entradas, saídas e relatórios'])
 on conflict (codigo) do nothing;
