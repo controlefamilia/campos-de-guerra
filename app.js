@@ -689,6 +689,7 @@ async function painelEvento(id) {
   if (perms.includes('resultados.lancar') || perms.includes('resultados.publicar')) html += `<a class="btn sec" href="#/painel/evento/${id}/resultados">Súmulas e resultados</a>`;
   if (perms.includes('transmissao.exibir') || perms.includes('jogo.conduzir')) html += `<a class="btn sec" href="#/painel/evento/${id}/transmissao">Transmissão ao vivo (telão)</a>`;
   html += '<div id="mapa-painel"></div>';
+  if (perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || perms.includes('transmissao.exibir') || ehAdmin()) html += '<div class="caixa"><h2>Formato do jogo</h2><div id="formato-jogo"><p class="carregando">Carregando…</p></div></div>';
   if (perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) html += '<div class="caixa"><h2>Times do jogo</h2><div id="times-jogo"><p class="carregando">Carregando…</p></div></div>';
   html += '<div class="caixa" data-perm="cronagem.registrar"><h2>Cronagem</h2><div id="cronagem-jogo"><p class="carregando">Carregando…</p></div></div>';
   if (gerencia) {
@@ -767,6 +768,7 @@ async function painelEvento(id) {
   blocoMapaMissao('#mapa-painel', id).catch(() => {});
   if (perms.includes('cronagem.registrar') && typeof cronagemDoJogo === 'function') cronagemDoJogo(e).catch(falha);
   if ((perms.includes('eventos.gerenciar') || perms.includes('jogo.conduzir') || ehAdmin()) && typeof timesDoJogoPainel === 'function') timesDoJogoPainel(e).catch(falha);
+  if (typeof formatoPainel === 'function' && $('#formato-jogo')) formatoPainel(id).catch(falha);
   if (!gerencia) return;
   ligarFase2(id, (await q(sb.from('ingressos').select('*, lote:lotes(nome), cliente:profiles!ingressos_cliente_id_fkey(nome, telefone, email, responsavel_id)').eq('evento_id', id).order('created_at'))));
   $$('[data-colab]').forEach((c) => c.addEventListener('change', async () => {
@@ -1404,7 +1406,7 @@ const rotas = AREA === 'site' ? [
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
   ...(AREA === 'admin' ? [[/^\/painel\/comandos$/, (...x) => comandosAdmin(...x)], [/^\/painel\/equipes-campos(?:\?.*)?$/, (...x) => equipesCamposAdmin(...x)], [/^\/painel\/operadores$/, (...x) => operadoresAdmin(...x)], [/^\/painel\/unidades$/, (...x) => unidadesAdmin(...x)], [/^\/painel\/lojistas$/, (...x) => lojistasAdmin(...x)], [/^\/painel\/campos$/, (...x) => camposAdmin(...x)], [/^\/painel\/jogos$/, (...x) => jogosAdmin(...x)], [/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios(?:\?.*)?$/, (...x) => usuariosAdmin(...x)], [/^\/painel\/usuarios-antigo$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}(?:\\?.*)?$`), (...x) => fichaUsuarioAdmin(...x)], [new RegExp(`^/painel/usuario/${ID}/permissoes$`), usuarioPermissoes], [/^\/painel\/suporte-time$/, (...x) => timeSuporteAdmin(...x)], [/^\/painel\/suporte$/, (...x) => painelSuporte(...x)], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
-  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo], [new RegExp(`^/painel/evento/${ID}/transmissao$`), (...x) => transmissaoPagina(...x)], [new RegExp(`^/painel/campo/${ID}/aluguel$`), (...x) => lojaAluguel(...x)],
+  [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo], [new RegExp(`^/painel/evento/${ID}/transmissao$`), (...x) => (typeof transmissaoFormato === 'function' ? transmissaoFormato(...x) : transmissaoPagina(...x))], [new RegExp(`^/painel/campo/${ID}/aluguel$`), (...x) => lojaAluguel(...x)],
 ];
 let navegacao = 0;
 async function rotear() {

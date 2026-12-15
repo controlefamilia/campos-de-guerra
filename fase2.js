@@ -78,6 +78,7 @@ async function evento(id) {
       linhas: [`<a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${localTxt(e.campo_cidade, e.campo_uf) ? ' · ' + esc(localTxt(e.campo_cidade, e.campo_uf)) : ''}`, `Início: ${dataBR(e.data_inicio)}${e.data_fim ? ' · Término: ' + dataBR(e.data_fim) : ''}`] })}
     <div class="duas">
       <div class="caixa busca"><p class="rotulo">// Garanta sua vaga</p><div class="linha"><span class="preco grande">${brl(precoBase)}</span><span class="chip cinza">${Math.max(e.vagas_restantes, 0)} de ${e.vagas} vagas</span></div>${compra}</div>
+      <div id="formato-publico"></div>
       <div id="quadro-times"></div>
       <div class="caixa"><h2>Como chegar</h2>${e.campo_endereco ? `<p>${esc(e.campo_endereco)}</p>` : ''}
         ${blocoMapa({ latitude: e.campo_latitude, longitude: e.campo_longitude, endereco: e.campo_endereco, cidade: e.campo_cidade, uf: e.campo_uf })}
@@ -88,6 +89,7 @@ async function evento(id) {
     <div id="mapa-evento"></div>
     ${bloco('Sobre o jogo', e.descricao)}${bloco('Briefing', e.briefing)}${bloco('Regras', e.regras)}${bloco('Checklist de equipamentos', e.checklist)}`;
   if (typeof quadroDeTimes === 'function') quadroDeTimes(id, $('#quadro-times')).catch(() => {});
+  if (typeof formatoPublico === 'function') formatoPublico(id, $('#formato-publico')).catch(() => {});
   $('#ics')?.addEventListener('click', () => baixarIcs(e));
   blocoResultado(id).catch(() => {});
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});

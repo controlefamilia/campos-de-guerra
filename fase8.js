@@ -33,7 +33,8 @@ async function jogoAoVivo(id) {
     ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
       return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
     ${conduz ? '<details class="caixa jg-times-caixa"><summary><h2>Montar os times</h2><span class="vazio">Quem já entrou pela portaria: toque no time de cada um</span></summary><div id="times-jogo"><p class="carregando">Carregando…</p></div></details>' : ''}
-    <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="jg-mapa"></div>`;
+    <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="formato-ao-vivo"></div><div id="jg-mapa"></div>`;
+  if (conduz && typeof formatoAoVivo === 'function') formatoAoVivo(id).catch(() => {});
   blocoMapaMissao('#jg-mapa', id).catch(() => {});
   if (typeof mapaAoVivoNoJogo === 'function') mapaAoVivoNoJogo(id).catch(() => {});
   if (conduz && typeof timesDoJogoPainel === 'function') {
