@@ -1658,3 +1658,7 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
 .passos-lista li.feito .passos-n { background: var(--ok); color: var(--fundo); }
 .passos-lista li.agora .passos-n { background: var(--caqui); color: var(--fundo); }
 .adm-2fa .acoes { margin-top: 6px; }
+.doc-fotos a { position: relative; display: inline-block; }
+.doc-fotos a small { position: absolute; left: 6px; bottom: 6px; font-size: 10px; background: rgba(0, 0, 0, .7); padding: 2px 6px; border-radius: 6px; color: #fff; }
+.doc-leitura { display: flex; flex-direction: column; gap: 2px; font-size: 12px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; }
+.doc-leitura span { color: var(--verde-claro); }
