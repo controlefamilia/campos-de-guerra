@@ -1642,3 +1642,5 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
 .adm-mudar[open] summary { margin-bottom: 10px; }
 #fx-mudar:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borda); }
 .adm-ficha .caixa h2 { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-data { width: auto; font-size: 16px; padding: 4px 8px; border-radius: 8px; }
+.adm-ficha .caixa h3 { margin: 6px 0 0; font-size: 14px; }

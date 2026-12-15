@@ -322,17 +322,8 @@ async function camposAdmin() {
           <td>${!c.aprovado ? '<span class="chip alerta">Aguardando aprovação</span>' : c.ativo ? '<span class="chip">Ativo</span>' : '<span class="chip">Oculto do site</span>'}</td>
           <td>${soAdmin(`<a class="btn sec mini" href="#/painel/campo/${c.id}">Abrir</a>`)}</td></tr>`;
       }).join('')}</tbody></table></div>
-    ${soAdmin(`<div class="caixa"><h2>Cadastrar novo campo</h2>
-      <form id="novo-campo" class="campos-form"><label>Nome do campo<input id="nc-nome" required></label><button class="btn" type="submit">Cadastrar campo</button></form></div>`)}`;
+    <p class="vazio">Cada Comando cadastra o próprio campo ao entrar, e o campo já nasce aprovado.</p>`;
   filtrarPorTexto('#adm-busca', '.adm-cp');
-  $('#novo-campo')?.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try {
-      const novoId = crypto.randomUUID();
-      await q(sb.from('campos').insert({ id: novoId, nome: $('#nc-nome').value.trim(), created_by: user.id }));
-      aviso('Campo cadastrado. Complete os dados e libere para um Comando.'); ir('#/painel/campo/' + novoId);
-    } catch (e) { falha(e); }
-  });
 }
 
 /* ---------------- Jogos ---------------- */
@@ -380,15 +371,18 @@ const ABAS_PESSOAS = {
   admin: { rot: 'Admins', um: 'Admin Master', txt: 'Acesso total à plataforma. Cadastre só quem for de total confiança.' },
 };
 
-function formCadastro(tipo, campos, comComando, lojas) {
-  const extra = tipo === 'gerente' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>Campo do Comando</h3><div class="campos-form">
-        <label>Campo<select id="nu-campo"><option value="">Ligar depois</option><option value="novo">+ Criar campo novo</option>
-          ${campos.map((c) => `<option value="${c.id}">${esc(c.nome)}${comComando.has(c.id) ? '' : ' · sem Comando'}${c.aprovado ? '' : ' · aguardando aprovação'}</option>`).join('')}</select></label>
-        <label id="nu-campo-nome-l" hidden>Nome do campo novo<input id="nu-campo-nome"></label></div>
-        <label class="inline"><input type="checkbox" id="nu-aprovar" checked> Aprovar o campo agora (aparece no site)</label></div></div>`
+const PLANOS_LOJA = { basico: 'Loja Recruta', pro: 'Loja Tenente', premium: 'Loja Cabo', master: 'Loja Coronel' };
+const campoCortesia = (id, valor = '2099-01-01') => `<label>Cortesia até<input type="date" id="${id}" required value="${valor}" min="${new Date().toISOString().slice(0, 10)}"></label>`;
+function formCadastro(tipo) {
+  const extra = tipo === 'gerente' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>Cortesia do Comando</h3><div class="campos-form">
+        <label>Nome da organização (campo ou empresa)<input id="nu-org" required minlength="2" maxlength="80"></label>${campoCortesia('nu-ate')}</div>
+        <p class="vazio">Sem cobrança até a data escolhida. Quando ela passar, o acesso fecha sozinho. O Comando entra, troca a senha e cadastra o próprio campo, que já nasce aprovado.</p></div></div>`
     : tipo === 'suporte' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>O que este suporte pode ver</h3>${caixasSuporte(['chamados', 'moderacao', 'menores'])}</div></div>`
-    : tipo === 'lojista' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>Loja</h3><div class="campos-form"><label>Loja que a pessoa vai cuidar<select id="nu-loja" required><option value="">Escolha a loja</option>${lojas.map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select></label></div>
-        ${lojas.length ? '' : '<p class="vazio">Nenhuma loja cadastrada. Cadastre a loja em Parceiros e fidelidade primeiro.</p>'}</div></div>` : '';
+    : tipo === 'lojista' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>Cortesia da loja</h3><div class="campos-form">
+        <label>Nome da loja<input id="nu-loja" required minlength="2" maxlength="80"></label>
+        <label>Site da loja<input id="nu-site" required placeholder="https://sualoja.com.br" inputmode="url"></label>
+        <label>Plano<select id="nu-plano">${Object.entries(PLANOS_LOJA).map(([k, v]) => `<option value="${k}"${k === 'master' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>${campoCortesia('nu-ate')}</div>
+        <p class="vazio">Sem cobrança até a data escolhida. O lojista entra, troca a senha e configura a loja.</p></div></div>` : '';
   return `<div class="caixa" id="nu-caixa" hidden><h2>Cadastrar ${ABAS_PESSOAS[tipo].um}</h2>
     <form id="novo-usuario" class="adm-passos">
       <div class="adm-passo"><span class="adm-n">1</span><div><h3>Dados da pessoa</h3><div class="campos-form">
@@ -406,24 +400,24 @@ async function usuariosAdmin() {
   if (!ehAdmin()) return negado('Apenas o Admin Master cadastra e libera acessos.');
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const tipo = ABAS_PESSOAS[params.get('tipo')] ? params.get('tipo') : 'gerente';
-  const [pessoas, cg, sup, pu, campos, lojas, pedidos] = await Promise.all([
+  const [pessoas, cg, sup, pu, orgs, pedidos] = await Promise.all([
     q(sb.from('profiles').select('id, nome, email, telefone, papel, codigo, usuario, nickname, avatar_path, created_at, perfil_suspenso').order('created_at', { ascending: false }).limit(1000)),
     q(sb.from('campo_gerentes').select('user_id, campo:campos(id, nome, aprovado)')).catch(() => []),
     q(sb.from('suporte_site').select('user_id, ativo, permissoes')).catch(() => []),
-    q(sb.from('parceiro_usuarios').select('user_id, parceiro:parceiros(id, nome)')).catch(() => []),
-    q(sb.from('campos').select('id, nome, aprovado').order('nome')),
-    q(sb.from('parceiros').select('id, nome').eq('tipo', 'loja').order('nome')).catch(() => []),
+    q(sb.from('parceiro_usuarios').select('user_id, parceiro:parceiros(id, nome, plano, plano_ate, cortesia, bloqueado_pagamento)')).catch(() => []),
+    q(sb.from('organizacoes').select('titular_id, plano, cortesia_ate, assinatura_status, bloqueado_pagamento')).catch(() => []),
     q(sb.from('pedidos_senha').select('*').eq('atendido', false).order('created_at')).catch(() => []),
   ]);
   const ehSup = (p) => sup.some((s) => s.user_id === p.id), ehLoj = (p) => pu.some((x) => x.user_id === p.id);
   // Cada pessoa aparece só na aba do papel dela (Suporte e Lojista saem da aba Operadores)
   const doTipo = (p, k) => (k === 'suporte' ? ehSup(p) : k === 'lojista' ? ehLoj(p) : k === 'cliente' ? p.papel === 'cliente' && !ehSup(p) && !ehLoj(p) : p.papel === k);
-  const comComando = new Set(cg.map((x) => x.campo?.id));
+  const situacao = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${dataBR(ate).split(',')[0]}</span>` : `<span class="chip">${status === 'ativa' || status === undefined ? 'Plano pago' : esc(status)}</span>`);
+  const planoCmd = (p) => { const o = orgs.find((x) => x.titular_id === p.id); return o ? situacao(!!o.cortesia_ate, o.cortesia_ate, o.bloqueado_pagamento, o.assinatura_status) : '<span class="vazio">Sem plano</span>'; };
   const cols = {
     cliente: ['Cidade', (p) => '—'],
-    gerente: ['Campos', (p) => cg.filter((x) => x.user_id === p.id && x.campo).map((x) => esc(x.campo.nome) + (x.campo.aprovado ? '' : ' <span class="chip alerta">aprovar</span>')).join('<br>') || '<span class="chip alerta">Sem campo</span>'],
+    gerente: ['Plano e campos', (p) => planoCmd(p) + '<br>' + (cg.filter((x) => x.user_id === p.id && x.campo).map((x) => esc(x.campo.nome)).join('<br>') || '<span class="vazio">Ainda não cadastrou o campo</span>')],
     suporte: ['Pode ver', (p) => { const s = sup.find((x) => x.user_id === p.id); return (s.ativo ? '' : '<span class="chip alerta">Pausado</span> ') + (s.permissoes.map((k) => `<span class="chip">${esc(SUP_CHAVES[k]?.[0] || k)}</span>`).join(' ') || '<span class="vazio">Nada liberado</span>'); }],
-    lojista: ['Loja', (p) => pu.filter((x) => x.user_id === p.id && x.parceiro).map((x) => esc(x.parceiro.nome)).join('<br>')],
+    lojista: ['Loja e plano', (p) => pu.filter((x) => x.user_id === p.id && x.parceiro).map((x) => `${esc(x.parceiro.nome)} · ${PLANOS_LOJA[x.parceiro.plano] || esc(x.parceiro.plano || '')}<br>${situacao(x.parceiro.cortesia, x.parceiro.plano_ate, x.parceiro.bloqueado_pagamento)}`).join('<br>')],
     admin: ['', () => ''],
   }[tipo];
   app.innerHTML = `${topoAdmin('Usuários e acessos', 'Escolha o tipo de pessoa. Cada aba cadastra e mostra só aquele tipo.')}
@@ -431,7 +425,7 @@ async function usuariosAdmin() {
     <div class="adm-abas" role="tablist">${Object.entries(ABAS_PESSOAS).map(([k, a]) => `<a role="tab" href="#/painel/usuarios?tipo=${k}" aria-selected="${k === tipo}">${a.rot} <small>${pessoas.filter((p) => doTipo(p, k)).length}</small></a>`).join('')}</div>
     <div class="caixa adm-aba-topo"><div><h2>${ABAS_PESSOAS[tipo].rot}</h2><p class="vazio">${ABAS_PESSOAS[tipo].txt}</p></div><button class="btn mini" type="button" id="abrir-novo">+ Cadastrar ${ABAS_PESSOAS[tipo].um}</button></div>
     <div id="nu-resultado"></div>
-    ${formCadastro(tipo, campos, comComando, lojas)}
+    ${formCadastro(tipo)}
     <div class="adm-filtro"><input id="adm-busca" type="search" placeholder="Nome, e-mail ou #número" autocomplete="off"></div>
     <div class="tabela-box"><table class="adm-tab"><thead><tr><th>Pessoa</th>${cols[0] && tipo !== 'cliente' ? `<th>${cols[0]}</th>` : ''}<th>Cadastro</th><th></th></tr></thead><tbody id="us-linhas"></tbody></table></div>`;
   const lista = pessoas.filter((p) => doTipo(p, tipo));
@@ -444,7 +438,6 @@ async function usuariosAdmin() {
   };
   $('#adm-busca').addEventListener('input', desenhar);
   desenhar();
-  $('#nu-campo')?.addEventListener('change', () => { $('#nu-campo-nome-l').hidden = $('#nu-campo').value !== 'novo'; $('#nu-campo-nome').required = $('#nu-campo').value === 'novo'; });
   $('#nu-outra').addEventListener('click', () => { $('#nu-senha').value = senhaAleatoria(); });
   $('#abrir-novo').addEventListener('click', () => { $('#nu-caixa').hidden = false; $('#nu-nome').focus(); });
   $('#nu-cancelar').addEventListener('click', () => { $('#nu-caixa').hidden = true; });
@@ -458,18 +451,9 @@ async function usuariosAdmin() {
       if (error) throw error;
       if (data?.erro) throw new Error(data.erro);
       const id = data.id;
-      if (tipo === 'gerente' && $('#nu-campo').value) {
-        let campoId = $('#nu-campo').value;
-        if (campoId === 'novo') {
-          campoId = crypto.randomUUID();
-          await q(sb.from('campos').insert({ id: campoId, nome: $('#nu-campo-nome').value.trim(), created_by: user.id }));
-          await q(sb.rpc('admin_vincular_comando', { p_user: user.id, p_campo: campoId, p_ligar: false })).catch(() => {});
-        }
-        await q(sb.rpc('admin_vincular_comando', { p_user: id, p_campo: campoId, p_ligar: true }));
-        if ($('#nu-aprovar').checked) await q(sb.rpc('admin_aprovar_campo', { p_campo: campoId, p_aprovado: true }));
-      }
+      if (tipo === 'gerente') await q(sb.rpc('admin_cortesia_comando', { p_user: id, p_nome: $('#nu-org').value.trim(), p_ate: $('#nu-ate').value }));
       if (tipo === 'suporte') await q(sb.from('suporte_site').insert({ user_id: id, permissoes: lerSuporte($('#novo-usuario')), criado_por: user.id }));
-      if (tipo === 'lojista') await q(sb.from('parceiro_usuarios').insert({ parceiro_id: $('#nu-loja').value, user_id: id, criado_por: user.id }));
+      if (tipo === 'lojista') await q(sb.rpc('admin_cortesia_lojista', { p_user: id, p_loja: $('#nu-loja').value.trim(), p_site: $('#nu-site').value.trim(), p_plano: $('#nu-plano').value, p_ate: $('#nu-ate').value }));
       $('#nu-caixa').hidden = true; ev.target.reset();
       cartaoSenha($('#nu-resultado'), dados.nome, dados.email, dados.senha, dados.telefone, id);
       aviso(ABAS_PESSOAS[tipo].um + ' cadastrado.');
@@ -482,42 +466,39 @@ async function fichaUsuarioAdmin(id) {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Apenas o Admin Master abre a ficha completa.');
   const de = new URLSearchParams(location.hash.split('?')[1] || '').get('de');
-  const [f, campos, lojas] = await Promise.all([q(sb.rpc('admin_ficha', { p_user: id })), q(sb.from('campos').select('id, nome, aprovado').order('nome')),
-    q(sb.from('parceiros').select('id, nome').eq('tipo', 'loja').order('nome')).catch(() => [])]);
+  const f = await q(sb.rpc('admin_ficha', { p_user: id }));
   const p = f?.perfil;
   if (!p) return negado('Pessoa não encontrada.');
   const eu = p.id === user.id, s = f.suporte;
   const FUNC = { portaria: 'Portaria', arbitro: 'Árbitro', suporte: 'Apoio', transmissor: 'Transmissor' };
-  const ligados = new Set(f.campos_comando.map((c) => c.id));
-  const ehCmd = p.papel === 'gerente' || f.campos_comando.length, ehAdm = p.papel === 'admin';
+  const ehCmd = p.papel === 'gerente' || f.campos_comando.length || (f.organizacoes || []).length, ehAdm = p.papel === 'admin';
   const papeis = [ehAdm && 'Admin Master', ehCmd && 'Comando', s && 'Suporte do site', f.lojas.length && 'Lojista', f.campos_equipe.length && 'Equipe de campo', !ehAdm && !ehCmd && 'Operador'].filter(Boolean);
   const voltar = de && ABAS_PESSOAS[de] ? `#/painel/usuarios?tipo=${de}` : '#/painel/usuarios';
-  const formCampo = (rot) => `<form id="fx-ligar" class="campos-form"><label>${rot}<select id="fx-campo" required><option value="">Escolha o campo</option><option value="novo">+ Criar campo novo</option>
-      ${campos.filter((c) => !ligados.has(c.id)).map((c) => `<option value="${c.id}">${esc(c.nome)}${c.aprovado ? '' : ' · aguardando aprovação'}</option>`).join('')}</select></label>
-      <label id="fx-novo-l" hidden>Nome do campo novo<input id="fx-novo"></label>
-      <label class="inline"><input type="checkbox" id="fx-aprovar" checked> Aprovar o campo</label>
-      <button class="btn mini" type="submit">Ligar ao campo</button></form>`;
   const blocos = [];
   // Dados e senha (todo mundo)
   blocos.push(`<div class="caixa"><h2>Dados e acesso</h2>
     <div class="adm-cred"><span>E-mail</span><b>${esc(p.email || '—')}</b><span>WhatsApp</span><b>${esc(p.telefone || '—')}</b><span>Cadastro</span><b>${dataBR(p.created_at)}</b></div>
     ${eu ? '<p class="vazio">Esta é a sua conta.</p>' : `<div class="acoes"><button class="btn sec mini" type="button" id="fx-nova-senha">Gerar senha provisória</button><button class="btn sec mini" type="button" id="fx-encerrar">Encerrar sessões</button></div>`}</div>`);
-  if (ehCmd) blocos.push(`<div class="caixa"><h2>Campos deste Comando</h2>
-    ${f.campos_comando.length ? `<ul class="adm-ligs">${f.campos_comando.map((c) => `<li><a href="#/painel/campo/${c.id}"><b>${esc(c.nome)}</b></a>
-      ${c.aprovado ? '<span class="chip">Aprovado</span>' : '<span class="chip alerta">Aguardando aprovação</span>'}
-      <span class="acoes"><button class="btn mini${c.aprovado ? ' sec' : ''}" type="button" data-aprovar="${c.id}" data-valor="${!c.aprovado}">${c.aprovado ? 'Retirar aprovação' : 'Aprovar campo'}</button><button class="btn sec mini" type="button" data-desligar="${c.id}">Desligar</button></span></li>`).join('')}</ul>` : '<p class="vazio">Ainda sem campo. Ligue um campo abaixo.</p>'}
-    ${formCampo('Ligar outro campo')}</div>`);
+  const dataISO = (d) => (d ? String(d).slice(0, 10) : '');
+  const sit = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${dataBR(ate).split(',')[0]}</span>` : `<span class="chip">${status === 'ativa' ? 'Plano pago' : esc(status || '')}</span>`);
+  if (ehCmd) blocos.push(`<div class="caixa"><h2>Plano do Comando</h2>
+    ${(f.organizacoes || []).length ? `<ul class="adm-ligs">${f.organizacoes.map((o) => `<li><b>${esc(o.nome)}</b>${sit(!!o.cortesia_ate, o.cortesia_ate, o.bloqueado, o.status)}
+      ${o.cortesia_ate ? `<span class="acoes"><input type="date" class="adm-data" data-ate-org="${o.id}" value="${dataISO(o.cortesia_ate)}"><button class="btn sec mini" type="button" data-salvar-org="${o.id}">Mudar data</button></span>` : ''}</li>`).join('')}</ul>`
+      : '<p class="vazio">Sem plano. Use "Mudar o papel" para dar cortesia, ou o Comando compra o plano no site.</p>'}
+    <h3>Campos</h3>
+    ${f.campos_comando.length ? `<ul class="adm-ligs">${f.campos_comando.map((c) => `<li><a href="#/painel/campo/${c.id}"><b>${esc(c.nome)}</b></a>${c.aprovado ? '<span class="chip">No site</span>' : '<span class="chip alerta">Fora do site</span>'}</li>`).join('')}</ul>` : '<p class="vazio">Ainda não cadastrou o campo. Ele mesmo cadastra ao entrar, e o campo já nasce aprovado.</p>'}</div>`);
   if (s) blocos.push(`<div class="caixa"><h2>O que este suporte pode ver ${s.ativo ? '<span class="chip">Ativo</span>' : '<span class="chip alerta">Pausado</span>'}</h2>
     <div id="fx-sup">${caixasSuporte(s.permissoes || [])}</div>
     <div class="acoes"><button class="btn mini" type="button" id="fx-sup-salvar">Salvar</button><button class="btn sec mini" type="button" id="fx-sup-pausar">${s.ativo ? 'Pausar acesso' : 'Reativar acesso'}</button><button class="btn sec mini" type="button" id="fx-sup-tirar">Tirar do suporte</button></div></div>`);
-  if (f.lojas.length) blocos.push(`<div class="caixa"><h2>Lojas que cuida</h2><ul class="adm-ligs">${f.lojas.map((l) => `<li><b>${esc(l.nome)}</b>${l.ativo ? '<span class="chip">Ativa</span>' : '<span class="chip alerta">Inativa</span>'}<span class="acoes"><button class="btn sec mini" type="button" data-tirar-loja="${l.id}">Tirar da loja</button></span></li>`).join('')}</ul></div>`);
+  if (f.lojas.length) blocos.push(`<div class="caixa"><h2>Lojas que cuida</h2><ul class="adm-ligs">${f.lojas.map((l) => `<li><b>${esc(l.nome)}</b><span>${PLANOS_LOJA[l.plano] || esc(l.plano || '')}</span>${sit(l.cortesia, l.plano_ate, l.bloqueado)}
+      <span class="acoes">${l.cortesia ? `<input type="date" class="adm-data" data-ate-loja="${l.id}" value="${dataISO(l.plano_ate)}"><button class="btn sec mini" type="button" data-salvar-loja="${l.id}">Mudar data</button>` : ''}<button class="btn sec mini" type="button" data-tirar-loja="${l.id}">Tirar da loja</button></span></li>`).join('')}</ul></div>`);
   if (f.campos_equipe.length) blocos.push(`<div class="caixa"><h2>Equipe de campo</h2><p class="vazio">Quem coloca a pessoa na equipe é o Comando do campo.</p>
     <ul class="adm-ligs">${f.campos_equipe.map((c) => `<li><b>${esc(c.nome)}</b><span>${FUNC[c.funcao] || 'Colaborador'} · ${c.permissoes} permissão(ões)</span></li>`).join('')}</ul>
     <a class="btn sec mini" href="#/painel/usuario/${id}/permissoes">Ajustar permissões</a></div>`);
   // Mudar papel: fechado, só abre se o Admin pedir
   const opcoes = eu ? [] : [
-    !ehCmd && ['cmd', 'Tornar Comando de um campo'], !s && !ehAdm && ['sup', 'Colocar no time de Suporte'], lojas.length && ['loja', 'Dar acesso a uma loja'],
-    !ehAdm && ['adm', 'Tornar Admin Master'], ehAdm && ['op', 'Tirar de Admin Master'], ehCmd && !f.campos_comando.length && ['op', 'Voltar a ser só Operador'],
+    !(f.organizacoes || []).length && !ehAdm && ['cmd', 'Dar cortesia de Comando'], !s && !ehAdm && ['sup', 'Colocar no time de Suporte'], !ehAdm && ['loja', 'Dar cortesia de Lojista'],
+    !ehAdm && ['adm', 'Tornar Admin Master'], ehAdm && ['op', 'Tirar de Admin Master'], ehCmd && !f.campos_comando.length && !(f.organizacoes || []).length && ['op', 'Voltar a ser só Operador'],
   ].filter(Boolean);
   app.innerHTML = `<a class="voltar" href="${voltar}">← Usuários e acessos</a>
     ${topoAdmin(`${esc(p.nome || 'Sem nome')}<small class="cod">#${p.codigo ?? '-----'}</small>`, papeis.map((x) => `<span class="chip">${x}</span>`).join(' '))}
@@ -526,30 +507,21 @@ async function fichaUsuarioAdmin(id) {
     ${opcoes.length ? `<details class="caixa adm-mudar"><summary>Mudar o papel desta pessoa</summary>
       <div class="acoes">${opcoes.map(([k, r]) => `<button class="btn sec mini" type="button" data-mudar="${k}">${r}</button>`).join('')}</div><div id="fx-mudar"></div></details>` : ''}`;
   const rodar = async (fn, ok) => { try { await fn(); aviso(ok); rotear(); } catch (e) { falha(e); } };
-  const ligarCampo = () => {
-    $('#fx-campo').addEventListener('change', () => { $('#fx-novo-l').hidden = $('#fx-campo').value !== 'novo'; $('#fx-novo').required = $('#fx-campo').value === 'novo'; });
-    $('#fx-ligar').addEventListener('submit', (ev) => { ev.preventDefault(); rodar(async () => {
-      let campoId = $('#fx-campo').value;
-      if (campoId === 'novo') {
-        campoId = crypto.randomUUID();
-        await q(sb.from('campos').insert({ id: campoId, nome: $('#fx-novo').value.trim(), created_by: user.id }));
-        await q(sb.rpc('admin_vincular_comando', { p_user: user.id, p_campo: campoId, p_ligar: false })).catch(() => {});
-      }
-      await q(sb.rpc('admin_vincular_comando', { p_user: id, p_campo: campoId, p_ligar: true }));
-      if ($('#fx-aprovar').checked) await q(sb.rpc('admin_aprovar_campo', { p_campo: campoId, p_aprovado: true }));
-    }, 'Comando ligado ao campo.'); });
-  };
-  if ($('#fx-ligar')) ligarCampo();
   $$('[data-mudar]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.mudar, alvo = $('#fx-mudar');
-    if (k === 'cmd') { alvo.innerHTML = formCampo('Campo que esta pessoa vai comandar'); ligarCampo(); }
+    if (k === 'cmd') {
+      alvo.innerHTML = `<form id="fx-cmd" class="campos-form"><label>Nome da organização (campo ou empresa)<input id="fx-org" required minlength="2" maxlength="80"></label>${campoCortesia('fx-ate')}<button class="btn mini" type="submit">Dar cortesia</button></form>
+        <p class="vazio">A pessoa vira Comando sem cobrança até a data. Ela mesma cadastra o campo ao entrar.</p>`;
+      $('#fx-cmd').addEventListener('submit', (ev) => { ev.preventDefault(); rodar(() => q(sb.rpc('admin_cortesia_comando', { p_user: id, p_nome: $('#fx-org').value.trim(), p_ate: $('#fx-ate').value })), 'Cortesia de Comando liberada.'); });
+    }
     if (k === 'sup') {
       alvo.innerHTML = `<p class="vazio">Marque o que este suporte pode ver.</p>${caixasSuporte(['chamados'])}<button class="btn mini" type="button" id="fx-sup-criar">Colocar no suporte</button>`;
       $('#fx-sup-criar').addEventListener('click', () => rodar(() => q(sb.from('suporte_site').insert({ user_id: id, permissoes: lerSuporte(alvo), criado_por: user.id })), 'Pessoa colocada no time de suporte.'));
     }
     if (k === 'loja') {
-      alvo.innerHTML = `<form id="fx-loja" class="campos-form"><label>Loja<select id="fx-loja-id" required><option value="">Escolha a loja</option>${lojas.filter((l) => !f.lojas.some((x) => x.id === l.id)).map((l) => `<option value="${l.id}">${esc(l.nome)}</option>`).join('')}</select></label><button class="btn mini" type="submit">Dar acesso</button></form>`;
-      $('#fx-loja').addEventListener('submit', (ev) => { ev.preventDefault(); rodar(() => q(sb.from('parceiro_usuarios').insert({ parceiro_id: $('#fx-loja-id').value, user_id: id, criado_por: user.id })), 'Acesso à loja liberado.'); });
+      alvo.innerHTML = `<form id="fx-loja" class="campos-form"><label>Nome da loja<input id="fx-loja-nome" required minlength="2" maxlength="80"></label><label>Site da loja<input id="fx-site" required inputmode="url" placeholder="https://sualoja.com.br"></label>
+        <label>Plano<select id="fx-plano">${Object.entries(PLANOS_LOJA).map(([kk, v]) => `<option value="${kk}"${kk === 'master' ? ' selected' : ''}>${v}</option>`).join('')}</select></label>${campoCortesia('fx-ate')}<button class="btn mini" type="submit">Dar cortesia</button></form>`;
+      $('#fx-loja').addEventListener('submit', (ev) => { ev.preventDefault(); rodar(() => q(sb.rpc('admin_cortesia_lojista', { p_user: id, p_loja: $('#fx-loja-nome').value.trim(), p_site: $('#fx-site').value.trim(), p_plano: $('#fx-plano').value, p_ate: $('#fx-ate').value })), 'Cortesia de Lojista liberada.'); });
     }
     if (k === 'adm' || k === 'op') {
       alvo.innerHTML = `<p>${k === 'adm' ? 'Admin Master vê e muda tudo no site.' : 'A pessoa volta a ter só a conta de jogador.'}</p><button class="btn mini" type="button" id="fx-papel-ok">Confirmar</button>`;
@@ -570,11 +542,8 @@ async function fichaUsuarioAdmin(id) {
     if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: encerrar'; return; }
     try { await q(sb.rpc('encerrar_sessoes', { p_user: id })); aviso('Sessões encerradas. Os aparelhos dessa pessoa perdem o acesso em até uma hora.'); b.textContent = 'Sessões encerradas'; b.disabled = true; } catch (e) { falha(e); }
   });
-  $$('[data-aprovar]').forEach((b) => b.addEventListener('click', () => rodar(() => q(sb.rpc('admin_aprovar_campo', { p_campo: b.dataset.aprovar, p_aprovado: b.dataset.valor === 'true' })), b.dataset.valor === 'true' ? 'Campo aprovado.' : 'Aprovação retirada.')));
-  $$('[data-desligar]').forEach((b) => b.addEventListener('click', () => {
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = 'Confirmar: desligar'; return; }
-    rodar(() => q(sb.rpc('admin_vincular_comando', { p_user: id, p_campo: b.dataset.desligar, p_ligar: false })), 'Comando desligado do campo.');
-  }));
+  $$('[data-salvar-org]').forEach((b) => b.addEventListener('click', () => rodar(() => q(sb.rpc('admin_definir_cortesia', { p_tipo: 'comando', p_id: b.dataset.salvarOrg, p_ate: $(`[data-ate-org="${b.dataset.salvarOrg}"]`).value })), 'Data da cortesia atualizada.')));
+  $$('[data-salvar-loja]').forEach((b) => b.addEventListener('click', () => rodar(() => q(sb.rpc('admin_definir_cortesia', { p_tipo: 'loja', p_id: b.dataset.salvarLoja, p_ate: $(`[data-ate-loja="${b.dataset.salvarLoja}"]`).value })), 'Data da cortesia atualizada.')));
   $('#fx-sup-salvar')?.addEventListener('click', () => rodar(() => q(sb.from('suporte_site').update({ permissoes: lerSuporte($('#fx-sup')), atualizado_em: new Date().toISOString() }).eq('user_id', id)), 'Acessos de suporte salvos.'));
   $('#fx-sup-pausar')?.addEventListener('click', () => rodar(() => q(sb.from('suporte_site').update({ ativo: !s.ativo, atualizado_em: new Date().toISOString() }).eq('user_id', id)), s.ativo ? 'Acesso pausado.' : 'Acesso reativado.'));
   $('#fx-sup-tirar')?.addEventListener('click', (ev) => {
