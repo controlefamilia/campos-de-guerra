@@ -29,6 +29,7 @@ function doisToques(b, texto) { if (b.dataset.confirma === '1') return true; b.d
 async function evento(id) {
   const e = await q(sb.from('vitrine_eventos').select('*').eq('id', id).maybeSingle());
   if (!e) return negado('Jogo não encontrado.');
+  enderecoComNome(urlJogo(e)); window.PAGINA_ID = id;
   tituloPagina(`${e.titulo} · ${e.campo_nome}`);
   const [lotes, extra, espera, reservas] = await Promise.all([
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
@@ -107,7 +108,7 @@ async function evento(id) {
   if (user) blocoMapaMissao('#mapa-evento', id).catch(() => {});
   rastrear('ver_evento', { id, nome: e.titulo, centavos: precoBase });
   $('#entrar-comprar')?.addEventListener('click', () => {
-    sessionStorage.setItem('voltar', location.hash);
+    sessionStorage.setItem('voltar', hashAtual());
     abrirModal(`<p class="rotulo">// Cadastro obrigatório</p><h2>Crie sua conta para comprar</h2>
       <p>Todo ingresso é nominal: para comprar, cada pessoa precisa ter cadastro no Airsoft Base Brasil. Leva 1 minuto.</p>
       <p class="vazio">Depois da compra, o ingresso aparece no site, no app e chega no seu e-mail.</p>
@@ -115,7 +116,7 @@ async function evento(id) {
       <button class="btn sec mini" type="button" data-fechar>Agora não</button>`);
     $$('.modal-rede [data-fechar]').forEach((b) => b.addEventListener('click', fecharModal));
   });
-  $('#compartilhar-evento').addEventListener('click', () => compartilharLink(`/evento/${id}`, `${e.titulo} · ${e.campo_nome}`, `Bora jogar? ${e.titulo} em ${e.campo_nome}, ${dataBR(e.data_inicio)}.`));
+  $('#compartilhar-evento').addEventListener('click', () => compartilharLink(urlJogo(e), `${e.titulo} · ${e.campo_nome}`, `Bora jogar? ${e.titulo} em ${e.campo_nome}, ${dataBR(e.data_inicio)}.`));
   const ligarEspera = () => $('#espera')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try { await q(sb.rpc('entrar_lista_espera', { p_evento: id, p_quantidade: parseInt($('#esp-qtd').value, 10) })); aviso('Você entrou na lista de espera.'); rotear(); } catch (err) { falha(err); }
@@ -541,7 +542,7 @@ async function leitor(id) {
     : '<div class="pt-time"><p class="vazio pt-num">O time é definido pela arbitragem depois da entrada.</p></div>';
   const ligarTime = () => {};
   const mostrar = (classe, titulo, linhas = [], extra = '') => { painelRes.className = 'resultado ' + classe; painelRes.innerHTML = `<h2>${titulo}</h2>${linhas.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}${extra}`; };
-  const vivo = () => location.hash === `#/painel/evento/${id}/qr`;
+  const vivo = () => hashAtual() === `#/painel/evento/${id}/qr`;
 
   // Lista guardada no aparelho: baixada ao abrir e a cada minuto; sem internet, a portaria trabalha com ela
   let base = lerCache('portaria:' + id) || { evento: null, ingressos: [] };

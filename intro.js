@@ -7,6 +7,7 @@
   try {
     if (localStorage.getItem('abb-intro') === '1') return;
     if (location.hash && !/^#\/?$/.test(location.hash)) return; // link direto (evento, ingresso...): vai direto ao assunto
+    if (location.pathname !== '/' && location.pathname !== '/index.html') return; // idem, com endereço limpo (/nome-do-campo...)
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (/bot|crawl|spider|lighthouse|headless/i.test(navigator.userAgent)) return;
     localStorage.setItem('abb-intro', '1');

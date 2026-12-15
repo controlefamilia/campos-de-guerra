@@ -106,7 +106,7 @@ function organizarSecoes(caminho) {
       agendado = setTimeout(() => {
         if ((rotear.carregando && Date.now() - rotear.carregando < 15000) || !/^(painelCampo|painelEvento)$/.test(ROTA_FN)) return;
         const solto = [...app.querySelectorAll(':scope > .caixa, :scope > .sec-grupo > .caixa')].some((cx) => !cx.dataset.secao && !cx.closest('[data-secao]') && cx.querySelector(':scope > h2, :scope > .linha > h2, :scope > .linha > div > h2'));
-        if (solto) organizarSecoes(location.hash.slice(1).replace(/\/s\/[a-z0-9-]+$/, ''));
+        if (solto) organizarSecoes(hashAtual().slice(1).replace(/\/s\/[a-z0-9-]+$/, ''));
       }, 120);
     }).observe(app, { childList: true, subtree: true });
   }
@@ -136,7 +136,7 @@ function desenharSecoes(m) {
     const parte = m.partes.find((p) => href === m.base + (p === m.partes[0] ? '' : '/s/' + p.slug));
     if (!parte || m.ativaLink || ev.metaKey || ev.ctrlKey) return;
     ev.preventDefault();
-    history.pushState(null, '', href); rotear.ultima = location.hash; SECAO_ATUAL = parte.slug;
+    history.pushState(null, '', AREA === 'site' ? href.replace(/^#/, '') : href); rotear.ultima = hashAtual(); SECAO_ATUAL = parte.slug;
     $$('[data-secao]', app).forEach((el) => { el.hidden = el.dataset.secao !== parte.slug; });
     m.ativa = parte.slug; desenharSecoes(m); window.scrollTo(0, 0);
   }));

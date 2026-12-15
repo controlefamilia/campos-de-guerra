@@ -206,7 +206,7 @@ function filtrarPorTexto(campo, itens) {
 async function equipesCamposAdmin() {
   if (!exigirLogin()) return;
   const [eq, d] = await Promise.all([q(sb.rpc('admin_equipes_campos')), q(sb.rpc('admin_painel'))]);
-  const doComando = new URLSearchParams(location.hash.split('?')[1] || '').get('comando');
+  const doComando = new URLSearchParams(hashAtual().split('?')[1] || '').get('comando');
   const cmd = (d.comandos || []).find((c) => c.id === doComando);
   const FUNC = { portaria: 'Portaria', arbitro: 'Árbitro', suporte: 'Apoio', transmissor: 'Transmissor' };
   const campos = [...new Map(eq.map((e) => [e.campo_id, e.campo])).entries()];
@@ -398,7 +398,7 @@ function formCadastro(tipo) {
 async function usuariosAdmin() {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Apenas o Admin Master cadastra e libera acessos.');
-  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const params = new URLSearchParams(hashAtual().split('?')[1] || '');
   const tipo = ABAS_PESSOAS[params.get('tipo')] ? params.get('tipo') : 'gerente';
   const [pessoas, cg, sup, pu, orgs, pedidos] = await Promise.all([
     q(sb.from('profiles').select('id, nome, email, telefone, papel, codigo, usuario, nickname, avatar_path, created_at, perfil_suspenso').order('created_at', { ascending: false }).limit(1000)),
@@ -465,7 +465,7 @@ async function usuariosAdmin() {
 async function fichaUsuarioAdmin(id) {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Apenas o Admin Master abre a ficha completa.');
-  const de = new URLSearchParams(location.hash.split('?')[1] || '').get('de');
+  const de = new URLSearchParams(hashAtual().split('?')[1] || '').get('de');
   const f = await q(sb.rpc('admin_ficha', { p_user: id }));
   const p = f?.perfil;
   if (!p) return negado('Pessoa não encontrada.');
@@ -629,7 +629,7 @@ async function passosIniciais(tipo, forcar = false) {
     fecharModal();
     if (tipo === 'loja' && prox === 4) { try { localStorage.setItem('viu-vitrine:' + user.id, '1'); } catch { /* sem armazenamento */ } }
     const alvo = e.links[prox];
-    if (location.hash !== alvo) location.hash = alvo;
+    if (hashAtual() !== alvo) location.hash = alvo;
     if (tipo === 'comando' && prox === 0) setTimeout(() => { $('#nc-nome')?.focus(); $('#nc-nome')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 600);
   });
 }

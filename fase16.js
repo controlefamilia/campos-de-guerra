@@ -234,7 +234,7 @@ async function planosAdmin() {
   $$('[data-pl-link]').forEach((b) => b.addEventListener('click', () => { const p = planos.find((x) => x.codigo === b.dataset.plLink);
     formCobrancaAsaas({ origem: 'avulsa', categoria: 'patrocinio', descricao: `Patrocínio ${p.nome} · Airsoft Base Brasil`, valor_centavos: p.preco_mensal_centavos, aoCriar: planosAdmin }); }));
   $$('[data-pl-convite]').forEach((b) => b.addEventListener('click', () => {
-    const link = `${location.origin}/#/ativar/${b.dataset.plConvite}`, fone = b.dataset.fone.replace(/\D/g, '');
+    const link = `${location.origin}/ativar/${b.dataset.plConvite}`, fone = b.dataset.fone.replace(/\D/g, '');
     const m = abrirModal(`<h2>Link de cadastro</h2><label>Link<input readonly value="${esc(link)}" id="pl-l"></label>
       <div class="acoes"><button class="btn" type="button" data-cp>Copiar link</button><a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${fone ? (fone.length <= 11 ? '55' + fone : fone) : ''}?text=${encodeURIComponent('Seu pagamento foi confirmado! Faça o seu cadastro no Airsoft Base Brasil: ' + link)}">Enviar no WhatsApp</a><button class="btn sec" type="button" data-f>Fechar</button></div>`);
     m.querySelector('[data-f]').addEventListener('click', fecharModal);

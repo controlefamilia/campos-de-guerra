@@ -25,34 +25,47 @@ const semUf = (c) => String(c || '').replace(/\s*-\s*[A-Z]{2}$/, '');
 const linkCidade = (cidade, uf) => (cidade && uf ? `/airsoft/${uf.toLowerCase()}/${slug(semUf(cidade))}` : '');
 const NOME_UF = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' };
 const diaCurto = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const listaEventos = (evs) => (evs || []).length ? `<ul>${evs.map((e) => `<li><a href="/evento/${e.id}">${esc(e.titulo)}</a> · ${esc(e.campo_nome)}${e.campo_cidade ? ' · ' + esc(local(e.campo_cidade, e.campo_uf)) : ''} · ${esc(diaCurto(e.data_inicio))}</li>`).join('')}</ul>` : '<p>Nenhum jogo marcado no momento.</p>';
-const listaCampos = (cs) => (cs || []).length ? `<ul>${cs.map((c) => `<li><a href="/campo/${c.id}">${esc(c.nome)}</a>${c.cidade ? ` · <a href="${linkCidade(c.cidade, c.uf)}">${esc(local(c.cidade, c.uf))}</a>` : ''}</li>`).join('')}</ul>` : '<p>Nenhum campo cadastrado ainda.</p>';
+const listaEventos = (evs) => (evs || []).length ? `<ul>${evs.map((e) => `<li><a href="${urlJ(e)}">${esc(e.titulo)}</a> · ${esc(e.campo_nome)}${e.campo_cidade ? ' · ' + esc(local(e.campo_cidade, e.campo_uf)) : ''} · ${esc(diaCurto(e.data_inicio))}</li>`).join('')}</ul>` : '<p>Nenhum jogo marcado no momento.</p>';
+const listaCampos = (cs) => (cs || []).length ? `<ul>${cs.map((c) => `<li><a href="${urlC(c)}">${esc(c.nome)}</a>${c.cidade ? ` · <a href="${linkCidade(c.cidade, c.uf)}">${esc(local(c.cidade, c.uf))}</a>` : ''}</li>`).join('')}</ul>` : '<p>Nenhum campo cadastrado ainda.</p>';
 const agoraIso = () => new Date().toISOString();
+// Endereços com nome: /nome-do-campo e /nome-do-campo/nome-do-jogo (sem código); sem nome ainda, o endereço antigo
+const urlC = (c) => (c.slug ? `/${c.slug}` : `/campo/${c.id}`);
+const urlJ = (e) => (e.slug && e.campo_slug ? `/${e.campo_slug}/${e.slug}` : `/evento/${e.id}`);
+const SLUG = /^[a-z0-9-]{1,80}$/;
+// Palavras que são páginas do site (não são nome de campo)
+const RESERVADAS = new Set(['aar','airsoft','alugueis','app','assinar','ativar','avisos','beneficios','cadastro','calculadora','campo','campos','cancelamento','carteira',
+  'comparar','convite','dependentes','em-jogo','entrar','evento','eventos','guia','hall','ingressos','lojas','loja','meus-times','minha-loja','minha-unidade',
+  'operador','operadores','pagar','painel','planos','privacidade','recuperar','resultado','seguranca','senha','termos','unidade','unidades','uso',
+  'equipe','admin','assets','vendor','functions','jogo','jogos','s','api','transmissao','tv','missao','vitrine','teste','index.html']);
 const curto = (t, n = 160) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 async function dados(tipo, chave, origem) {
-  if (tipo === 'evento' && ID.test(chave)) {
-    const e = (await api(`vitrine_eventos?id=eq.${chave}&status=in.(publicado,encerrado)&select=*`))?.[0];
+  if (tipo === 'evento' && (ID.test(chave) || /^[a-z0-9-]+\/[a-z0-9-]+$/.test(chave))) {
+    const [cs, js] = chave.split('/');
+    const e = (await api(ID.test(chave) ? `vitrine_eventos?id=eq.${chave}&status=in.(publicado,encerrado)&select=*`
+      : `vitrine_eventos?campo_slug=eq.${cs}&slug=eq.${js}&status=in.(publicado,encerrado)&select=*`))?.[0];
     if (!e) return null;
     const onde = [e.campo_nome, local(e.campo_cidade, e.campo_uf)].filter(Boolean).join(', ');
-    return { titulo: `${e.titulo} · ${e.campo_nome}`, descricao: curto(`${e.modalidade} em ${onde}, ${quando(e.data_inicio)}. ${e.descricao || ''}`),
+    return { url: urlJ(e), titulo: `${e.titulo} · ${e.campo_nome}`, descricao: curto(`${e.modalidade} em ${onde}, ${quando(e.data_inicio)}. ${e.descricao || ''}`),
       imagem: e.banner_path || e.campo_banner_path ? midia(e.banner_path || e.campo_banner_path) : null,
-      corpo: `<h1>${esc(e.titulo)}</h1><p>${esc(e.modalidade)} · ${esc(onde)}</p><p>${esc(quando(e.data_inicio))}</p><p>${esc(e.descricao || '')}</p><p><a href="/campo/${e.campo_id}">${esc(e.campo_nome)}</a>${linkCidade(e.campo_cidade, e.campo_uf) ? ` · <a href="${linkCidade(e.campo_cidade, e.campo_uf)}">Airsoft em ${esc(local(e.campo_cidade, e.campo_uf))}</a>` : ''}</p>`,
+      corpo: `<h1>${esc(e.titulo)}</h1><p>${esc(e.modalidade)} · ${esc(onde)}</p><p>${esc(quando(e.data_inicio))}</p><p>${esc(e.descricao || '')}</p><p><a href="${e.campo_slug ? '/' + e.campo_slug : '/campo/' + e.campo_id}">${esc(e.campo_nome)}</a>${linkCidade(e.campo_cidade, e.campo_uf) ? ` · <a href="${linkCidade(e.campo_cidade, e.campo_uf)}">Airsoft em ${esc(local(e.campo_cidade, e.campo_uf))}</a>` : ''}</p>`,
       ld: { '@context': 'https://schema.org', '@type': 'SportsEvent', name: e.titulo, startDate: e.data_inicio, ...(e.data_fim ? { endDate: e.data_fim } : {}),
         eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', description: curto(e.descricao, 300) || undefined,
         location: { '@type': 'Place', name: e.campo_nome, address: { '@type': 'PostalAddress', streetAddress: e.campo_endereco || undefined, addressLocality: e.campo_cidade || undefined, addressRegion: e.campo_uf || undefined, addressCountry: 'BR' } },
-        offers: { '@type': 'Offer', price: (e.preco_centavos / 100).toFixed(2), priceCurrency: 'BRL', url: `${origem}/evento/${e.id}`,
+        offers: { '@type': 'Offer', price: (e.preco_centavos / 100).toFixed(2), priceCurrency: 'BRL', url: `${origem}${urlJ(e)}`,
           availability: e.status === 'publicado' && e.vagas_restantes > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' } } };
   }
-  if (tipo === 'campo' && ID.test(chave)) {
-    const [cl, evs] = await Promise.all([api(`campos?id=eq.${chave}&ativo=eq.true&select=id,nome,descricao,endereco,cidade,uf,modalidades,banner_path,latitude,longitude`),
-      api(`vitrine_eventos?campo_id=eq.${chave}&status=eq.publicado&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=12&select=id,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`)]);
+  if (tipo === 'campo' && (ID.test(chave) || SLUG.test(chave))) {
+    const c0 = ID.test(chave) ? null : (await api(`campos?slug=eq.${chave}&ativo=eq.true&select=id`))?.[0];
+    if (!ID.test(chave)) { if (!c0) return null; chave = c0.id; }
+    const [cl, evs] = await Promise.all([api(`campos?id=eq.${chave}&ativo=eq.true&select=id,slug,nome,descricao,endereco,cidade,uf,modalidades,banner_path,latitude,longitude`),
+      api(`vitrine_eventos?campo_id=eq.${chave}&status=eq.publicado&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=12&select=id,slug,campo_slug,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`)]);
     const c = cl?.[0];
     if (!c) return null;
-    return { titulo: `${c.nome} · campo de airsoft${local(c.cidade, c.uf) ? ' em ' + local(c.cidade, c.uf) : ''}`, descricao: curto(c.descricao || `Jogos de airsoft no campo ${c.nome}.`),
+    return { url: urlC(c), titulo: `${c.nome} · campo de airsoft${local(c.cidade, c.uf) ? ' em ' + local(c.cidade, c.uf) : ''}`, descricao: curto(c.descricao || `Jogos de airsoft no campo ${c.nome}.`),
       imagem: c.banner_path ? midia(c.banner_path) : null,
       corpo: `<h1>${esc(c.nome)}</h1><p>${esc(local(c.cidade, c.uf))}</p><p>${esc(c.descricao || '')}</p>${c.modalidades ? `<p>Modalidades: ${esc(c.modalidades)}</p>` : ''}<h2>Próximos jogos</h2>${listaEventos(evs)}${linkCidade(c.cidade, c.uf) ? `<p><a href="${linkCidade(c.cidade, c.uf)}">Mais airsoft em ${esc(local(c.cidade, c.uf))}</a></p>` : ''}`,
-      ld: { '@context': 'https://schema.org', '@type': 'SportsActivityLocation', name: c.nome, description: curto(c.descricao, 300) || undefined, url: `${origem}/campo/${c.id}`,
+      ld: { '@context': 'https://schema.org', '@type': 'SportsActivityLocation', name: c.nome, description: curto(c.descricao, 300) || undefined, url: `${origem}${urlC(c)}`,
         address: { '@type': 'PostalAddress', streetAddress: c.endereco || undefined, addressLocality: c.cidade || undefined, addressRegion: c.uf || undefined, addressCountry: 'BR' },
         ...(c.latitude != null && c.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: c.latitude, longitude: c.longitude } } : {}) } };
   }
@@ -69,8 +82,8 @@ async function dados(tipo, chave, origem) {
       imagem: o.avatar_path ? midia(o.avatar_path) : null, corpo: `<h1>${esc(o.nickname)}</h1>${o.classe ? `<p>${esc(o.classe)}</p>` : ''}<p>${esc(o.bio || '')}</p>`, ld: null };
   }
   if (tipo === 'inicio' || tipo === 'eventos' || tipo === 'campos') {
-    const [evs, cs] = await Promise.all([tipo === 'campos' ? [] : api(`vitrine_eventos?status=eq.publicado&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=${tipo === 'eventos' ? 60 : 12}&select=id,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`),
-      tipo === 'eventos' ? [] : api('campos?ativo=eq.true&select=id,nome,cidade,uf&order=nome')]);
+    const [evs, cs] = await Promise.all([tipo === 'campos' ? [] : api(`vitrine_eventos?status=eq.publicado&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=${tipo === 'eventos' ? 60 : 12}&select=id,slug,campo_slug,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`),
+      tipo === 'eventos' ? [] : api('campos?ativo=eq.true&select=id,slug,nome,cidade,uf&order=nome')]);
     const ufs = [...new Set((cs || []).map((c) => c.uf).filter(Boolean))].sort();
     const porEstado = ufs.length ? `<h2>Airsoft por estado</h2><ul>${ufs.map((u) => `<li><a href="/airsoft/${u.toLowerCase()}">Airsoft em ${esc(NOME_UF[u] || u)}</a></li>`).join('')}</ul>` : '';
     if (tipo === 'inicio') return { titulo: 'Airsoft Base Brasil · jogos de airsoft, campos e ingressos online', descricao: 'Encontre campos e jogos de airsoft perto de você, garanta a vaga online e entre com QR Code. Ranking, equipes, Hall e loja para operadores, campos e lojistas.',
@@ -84,8 +97,8 @@ async function dados(tipo, chave, origem) {
     const [ufMin, cid] = chave.split('/');
     const uf = String(ufMin || '').toUpperCase();
     if (!NOME_UF[uf] || (cid !== undefined && !/^[a-z0-9-]{2,60}$/.test(cid))) return null;
-    const [csUf, evsUf] = await Promise.all([api(`campos?ativo=eq.true&uf=eq.${uf}&select=id,nome,cidade,uf&order=nome`),
-      api(`vitrine_eventos?status=eq.publicado&campo_uf=eq.${uf}&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=30&select=id,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`)]);
+    const [csUf, evsUf] = await Promise.all([api(`campos?ativo=eq.true&uf=eq.${uf}&select=id,slug,nome,cidade,uf&order=nome`),
+      api(`vitrine_eventos?status=eq.publicado&campo_uf=eq.${uf}&data_inicio=gte.${agoraIso()}&order=data_inicio&limit=30&select=id,slug,campo_slug,titulo,campo_nome,campo_cidade,campo_uf,data_inicio`)]);
     const cs = cid ? (csUf || []).filter((c) => slug(semUf(c.cidade)) === cid) : (csUf || []);
     const evs = cid ? (evsUf || []).filter((e) => slug(semUf(e.campo_cidade)) === cid) : (evsUf || []);
     if (cid && !cs.length && !evs.length) return null;
@@ -94,20 +107,20 @@ async function dados(tipo, chave, origem) {
     const cidades = [...new Map((csUf || []).filter((c) => c.cidade).map((c) => [slug(semUf(c.cidade)), semUf(c.cidade)])).entries()];
     return { titulo: `Airsoft em ${onde} · campos e jogos`, descricao: `${cs.length} ${cs.length === 1 ? 'campo' : 'campos'} de airsoft e ${evs.length} ${evs.length === 1 ? 'jogo marcado' : 'jogos marcados'} em ${onde}. Garanta a vaga online e entre com QR Code.`,
       corpo: `<h1>Airsoft em ${esc(onde)}</h1><h2>Próximos jogos</h2>${listaEventos(evs)}<h2>Campos</h2>${listaCampos(cs)}${!cid && cidades.length ? `<h2>Cidades</h2><ul>${cidades.map(([s, n]) => `<li><a href="/airsoft/${ufMin}/${s}">Airsoft em ${esc(n)}</a></li>`).join('')}</ul>` : cid ? `<p><a href="/airsoft/${ufMin}">Airsoft em ${esc(NOME_UF[uf])}</a></p>` : ''}`,
-      ld: { '@context': 'https://schema.org', '@type': 'ItemList', name: `Campos de airsoft em ${onde}`, itemListElement: cs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origem}/campo/${c.id}`, name: c.nome })) } };
+      ld: { '@context': 'https://schema.org', '@type': 'ItemList', name: `Campos de airsoft em ${onde}`, itemListElement: cs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origem}${urlC(c)}`, name: c.nome })) } };
   }
   return null;
 }
 
 async function sitemap(origem) {
-  const [campos, eventos, nicks, unidades] = await Promise.all([api('campos?ativo=eq.true&select=id,cidade,uf'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id,status,data_inicio&order=data_inicio.desc&limit=5000'), api('rpc/nicknames_publicos', {}), api('rpc/equipes_publicas', {})]);
+  const [campos, eventos, nicks, unidades] = await Promise.all([api('campos?ativo=eq.true&select=id,slug,cidade,uf'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id,slug,campo_slug,status,data_inicio&order=data_inicio.desc&limit=5000'), api('rpc/nicknames_publicos', {}), api('rpc/equipes_publicas', {})]);
   const ufs = [...new Set((campos || []).map((c) => c.uf).filter(Boolean))];
   const cidades = [...new Set((campos || []).filter((c) => c.cidade && c.uf).map((c) => linkCidade(c.cidade, c.uf)))];
   const u = (loc, extra = '') => `<url><loc>${esc(origem + loc)}</loc>${extra}</url>`;
   const urls = [u('/', '<changefreq>daily</changefreq><priority>1.0</priority>'), u('/eventos', '<changefreq>daily</changefreq><priority>0.9</priority>'), u('/campos', '<changefreq>weekly</changefreq><priority>0.9</priority>'),
     ...ufs.map((x) => u(`/airsoft/${x.toLowerCase()}`, '<changefreq>daily</changefreq><priority>0.8</priority>')), ...cidades.map((x) => u(x, '<changefreq>daily</changefreq><priority>0.8</priority>')),
-    ...(campos || []).map((c) => u(`/campo/${c.id}`, '<changefreq>weekly</changefreq><priority>0.8</priority>')),
-    ...(eventos || []).map((e) => u(`/evento/${e.id}`, e.status === 'publicado' ? '<changefreq>daily</changefreq><priority>0.7</priority>' : '<priority>0.3</priority>')),
+    ...(campos || []).map((c) => u(urlC(c), '<changefreq>weekly</changefreq><priority>0.8</priority>')),
+    ...(eventos || []).map((e) => u(urlJ(e), e.status === 'publicado' ? '<changefreq>daily</changefreq><priority>0.7</priority>' : '<priority>0.3</priority>')),
     ...(nicks || []).map((n) => u(`/operador/${encodeURIComponent(n)}`, '<priority>0.4</priority>')), ...(unidades || []).map((x) => u(`/unidade/${x}`, '<priority>0.5</priority>'))];
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
     { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
@@ -124,11 +137,15 @@ export async function onRequest(context) {
   // O site de teste nunca entra no Google (senão concorre com o oficial)
   if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   const partes = url.pathname.split('/').slice(1);
-  const tipo = TIPOS[partes[0]];
+  let tipo = TIPOS[partes[0]];
+  // /nome-do-campo e /nome-do-campo/nome-do-jogo
+  const comNome = !tipo && partes.length >= 1 && partes.length <= 2 && partes.every((x) => SLUG.test(x)) && !RESERVADAS.has(partes[0]);
+  if (comNome) tipo = partes.length === 1 ? 'campo' : 'evento';
   if (!tipo) return context.next();
   let chave = '';
   if (tipo === 'airsoft') { if (partes.length < 2 || partes.length > 3 || (partes.length === 3 && !partes[2])) return context.next(); chave = partes.slice(1).filter(Boolean).join('/').toLowerCase(); }
   else if (['inicio', 'eventos', 'campos'].includes(tipo)) { if (partes.length !== 1) return context.next(); }
+  else if (comNome) chave = partes.join('/');
   else { if (partes.length !== 2 || !partes[1]) return context.next(); chave = partes[1]; try { chave = decodeURIComponent(chave); } catch { /* mantém */ } }
   // Cache na borda da Cloudflare: a mesma página volta pronta por 5 minutos (cai sozinho a cada nova publicação do site)
   const base = await context.env.ASSETS.fetch(new URL('/', url.origin));
@@ -141,6 +158,9 @@ export async function onRequest(context) {
   const guardada = await cache.match(chaveCache).catch(() => null);
   if (guardada) return guardada;
   const d = await dados(tipo, chave, url.origin);
+  // Endereço antigo com código (/evento/<código>, /campo/<código>): leva para o endereço com nome
+  if (d?.url && !comNome && url.pathname.replace(/\/$/, '') !== d.url) return Response.redirect(`${url.origin}${d.url}${url.search}`, 301);
+  if (!d && comNome) return context.next(); // não é campo nem jogo: o próprio site mostra a página (ou "não encontrada")
   const rota = tipo === 'inicio' ? '' : url.pathname.replace(/\/$/, '');
   const canonica = `${url.origin}${tipo === 'inicio' ? '/' : rota}`;
   const titulo = d ? d.titulo : 'Página não encontrada · Airsoft Base Brasil';

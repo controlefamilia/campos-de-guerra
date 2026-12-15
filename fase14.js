@@ -105,7 +105,7 @@ async function minhaLoja(idEscolhido) {
   const conectadas = new Set(ints.filter((i) => i.status === 'ativa').map((i) => i.plataforma));
   const vigente = l.plano && l.ativo && (!l.plano_ate || l.plano_ate >= new Date().toISOString().slice(0, 10));
   const limite = vigente ? l.limite_produtos : 0, limDest = vigente ? (l.destaques || 0) : 0;
-  const aviso0 = new URLSearchParams((location.hash.split('?')[1] || ''));
+  const aviso0 = new URLSearchParams((hashAtual().split('?')[1] || ''));
   if (aviso0.get('integracao')) { aviso(aviso0.get('msg') || '', aviso0.get('integracao') !== 'ok'); history.replaceState(null, '', location.pathname + '#/minha-loja' + (idEscolhido ? '/' + idEscolhido : '')); }
   const contar = () => ({ na: produtosL.filter((p) => p.ativo).length, dest: produtosL.filter((p) => p.ativo && p.destaque).length });
   app.innerHTML = `${lojasU.length > 1 ? `<div class="acoes">${lojasU.map((x) => `<a class="chip${x.id === l.id ? ' ok' : ''}" href="#/minha-loja/${x.id}">${esc(x.nome)}</a>`).join('')}</div>` : ''}

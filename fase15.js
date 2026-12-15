@@ -6,7 +6,7 @@
 const CATEGORIA_ASAAS = { mensalidade: 'Mensalidade', patrocinio: 'Patrocínio', campo: 'Campo', loja: 'Loja', outro: 'Outro' };
 const SITUACAO_ASAAS = { pendente: ['Aguardando pagamento', 'alerta'], pago: ['Pago', 'ok'], vencido: ['Vencida', 'vermelho'], cancelado: ['Cancelada', 'cinza'], estornado: ['Estornada', 'cinza'] };
 const FORMA_ASAAS = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão', outro: 'Outro' };
-const linkPagamento = (token) => `${location.origin}/#/pagar/${token}`;
+const linkPagamento = (token) => `${location.origin}/pagar/${token}`;
 const docFormatado = (d) => { d = String(d || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
 
 async function chamarAsaas(corpo) {
@@ -184,10 +184,10 @@ async function pagar(token) {
     try { await navigator.clipboard.writeText(i.value); b.textContent = 'Copiado!'; setTimeout(() => { b.textContent = 'Copiar'; }, 2500); } catch { i.select(); }
   }));
   // Confere a cada 6 s se já caiu (por até 15 minutos), sem redesenhar a tela enquanto nada muda
-  const inicio = Date.now(), rota = location.hash;
+  const inicio = Date.now(), rota = hashAtual();
   const conferir = async () => {
-    if (location.hash !== rota || Date.now() - inicio > 15 * 60e3) return;
-    try { const n = await chamarAsaas({ acao: 'checkout', token }); if (n.status === 'pago' && location.hash === rota) { pagar(token); return; } } catch { /* tenta de novo */ }
+    if (hashAtual() !== rota || Date.now() - inicio > 15 * 60e3) return;
+    try { const n = await chamarAsaas({ acao: 'checkout', token }); if (n.status === 'pago' && hashAtual() === rota) { pagar(token); return; } } catch { /* tenta de novo */ }
     pagarTimer = setTimeout(conferir, 6000);
   };
   pagarTimer = setTimeout(conferir, 6000);

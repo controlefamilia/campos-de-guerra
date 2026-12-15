@@ -28,7 +28,7 @@ function vestirApp(tela) {
   tela.classList.add('acesso-app');
   const form = tela.querySelector('.acesso-form'), caixa = tela.querySelector('.caixa.estreita');
   form.insertAdjacentHTML('afterbegin', `<img class="app-logo" src="${RAIZ}assets/logo-360.webp" alt="Airsoft Base Brasil" width="168" height="168">`);
-  const cad = [...caixa.querySelectorAll('p')].find((p) => p.querySelector('a[href="#/cadastro"]'));
+  const cad = [...caixa.querySelectorAll('p')].find((p) => p.querySelector('a[href="#/cadastro"], a[href="/cadastro"]'));
   if (cad) cad.outerHTML = '<div class="app-ou"><span>ou</span></div><a class="btn sec" href="#/cadastro">Criar conta de operador</a>';
   const rodape = AREA === 'site'
     ? `<a class="app-restrita" href="equipe/#/entrar">${ic('seguranca')}<span>Área Restrita<small>Comando · Equipe · Lojista · Admin</small></span></a>`
@@ -91,7 +91,7 @@ function tituloApp() {
   if (t === 'Equipe' || t === 'Admin Master') t = padrao;
   // Telas sem título próprio na aba: usa o título da página (Meus ingressos, Jogos, Avisos…)
   const h1 = $('main h1')?.textContent.trim();
-  const inicio = /^#?\/?$/.test(location.hash.replace(/^#/, '')) || location.hash === '#/';
+  const inicio = /^#?\/?$/.test(hashAtual().replace(/^#/, '')) || hashAtual() === '#/';
   if (t === padrao && h1 && !inicio && h1.length < 40) t = h1.charAt(0).toUpperCase() + h1.slice(1).toLowerCase();
   el.textContent = t;
 }
@@ -117,7 +117,7 @@ function renderApp() {
   if (!$('#app-barra')) {
     document.body.insertAdjacentHTML('beforeend', '<nav id="app-barra" aria-label="Atalhos"></nav>');
   }
-  const h = location.hash || '#/';
+  const h = hashAtual() || '#/';
   const atalhos = atalhosDoApp();
   $('#app-barra').innerHTML = atalhos.map(([i, r, href]) => {
     const ativo = !href.startsWith('../') && !href.startsWith('admin/') && (h === href || (href !== '#/' && (h.startsWith(href + '/') || h.startsWith(href + '?'))));
@@ -180,7 +180,7 @@ async function baixarApp() {
   tituloPagina('Baixar o app');
   const ua = navigator.userAgent, ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const apk = await fetch(RAIZ + APK_APP, { method: 'HEAD' }).then((r) => r.ok && !/text\/html/.test(r.headers.get('content-type') || '')).catch(() => false);
-  const endereco = location.origin + '/#/app';
+  const endereco = location.origin + '/app';
   const apple = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.5c-1 .1-2.2.8-2.8 1.6-.6.7-1.100 1.800-.9 2.800 1.100.1 2.200-.6 2.800-1.400.7-.8 1-1.900.9-3z"/><path d="M16.6 12.6c0-2 1.600-3 1.700-3-1-1.400-2.400-1.600-2.900-1.600-1.200-.1-2.400.7-3 .7s-1.600-.7-2.600-.7C8.400 8 7 8.800 6.300 10.100c-1.500 2.600-.4 6.400 1 8.500.7 1 1.500 2.100 2.600 2.100 1 0 1.400-.7 2.700-.7s1.600.7 2.700.7c1.100 0 1.800-1 2.500-2 .8-1.100 1.100-2.200 1.100-2.300 0 0-2.200-.8-2.300-3.800z"/></svg>';
   const robo = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 16.500v-6a6.500 6.500 0 0 1 13 0v6z"/><path d="M7 4.500 8.500 6.800M17 4.500l-1.500 2.300M9.500 11.200h.01M14.500 11.200h.01M8 16.500v3M16 16.500v3"/></svg>';
   app.innerHTML = `<div class="app-baixar-pagina">

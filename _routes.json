@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/campos", "/eventos", "/airsoft/*", "/evento/*", "/campo/*", "/operador/*", "/unidade/*", "/sitemap.xml", "/robots.txt"],
-  "exclude": []
+  "include": ["/*"],
+  "exclude": ["/assets/*", "/vendor/*", "/equipe/*", "/admin/*", "/.well-known/*", "/*.js", "/*.css", "/*.png", "/*.jpg", "/*.jpeg", "/*.webp", "/*.svg", "/*.ico", "/*.webmanifest", "/*.pdf", "/*.apk", "/*.mp4", "/*.woff2", "/*.map", "/index.html"]
 }

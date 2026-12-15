@@ -110,9 +110,9 @@ function renderLateral() {
   }
   const menus = typeof MODO_APP !== 'undefined' && MODO_APP ? menusDoApp(menusLaterais()) : menusLaterais();
   if (typeof ajustarLateralAdmin === 'function') ajustarLateralAdmin();
-  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(location.hash) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : AREA === 'admin' && menus.some((m) => m.id === 'suporte') ? 'suporte' : 'site';
+  if (!abaLateral || !menus.some((m) => m.id === abaLateral)) abaLateral = AREA === 'site' && /^#\/minha-loja/.test(hashAtual()) && menus.some((m) => m.id === 'lojista') ? 'lojista' : menus.some((m) => m.id === AREA) ? AREA : AREA === 'admin' && menus.some((m) => m.id === 'suporte') ? 'suporte' : 'site';
   const atual = menus.find((m) => m.id === abaLateral);
-  const h = location.hash || '#/';
+  const h = hashAtual() || '#/';
   const ativo = (href) => (atual.id === AREA || (atual.id === 'lojista' && AREA === 'site') || (atual.id === 'suporte' && AREA === 'admin')) && (h === href || (href !== '#/' && h.startsWith(href + '/')));
   const item = (i, n) => {
     if (i.titulo) return `<p class="lt-titulo">${i.titulo}</p>`;
@@ -133,7 +133,7 @@ function renderLateral() {
 
 // Barra superior: só o essencial. O resto fica no menu lateral.
 function renderNav() {
-  const h = location.hash || '#/';
+  const h = hashAtual() || '#/';
   const link = (href, txt, extra = '') => `<a href="${href}" class="${extra}${AREA === 'site' && h === href ? ' ativo' : ''}"${AREA === 'site' && h === href ? ' aria-current="page"' : ''}>${txt}</a>`;
   let html = '';
   if (!user) html = AREA === 'site' ? link('#/', 'Início', 'so-largo') + link('#/campos', 'Campos') + link('#/eventos', 'Jogos') + link('#/lojas', 'Lojas', 'so-largo') + '<a class="nav-login" href="#/entrar">Login</a><a class="btn mini nav-cadastro" href="#/cadastro">Cadastre-se</a>' : `<a href="../">Ver site</a>`;
@@ -169,7 +169,7 @@ function linhaEvento(e) {
   const d = new Date(e.data_inicio), esgotado = e.vagas_restantes <= 0;
   const mes = d.toLocaleDateString(LOCAL.idioma, { month: 'short' }).replace('.', '');
   const local = localTxt(e.campo_cidade, e.campo_uf);
-  return `<a class="linha-evento" href="/evento/${e.id}">
+  return `<a class="linha-evento" href="${urlJogo(e)}">
     <span class="data-bloco"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${esc(mes)}</span></span>
     <span class="linha-evento-info"><b>${esc(e.titulo)}</b>
       <span class="com-ic">${icJogo(e.modalidade)}${esc(e.modalidade)} · ${esc(e.campo_nome)}${local ? ' · ' + esc(local) : ''}</span>
@@ -204,7 +204,7 @@ const FOTOS_ACESSO = {
   equipe: { base: 'https://images.unsplash.com/photo-1615133878310-b053dda98b04', rotulo: 'Comando e equipe' },
 };
 function vestirAcesso() {
-  const noCadastro = AREA === 'site' && /^#\/cadastro/.test(location.hash);
+  const noCadastro = AREA === 'site' && /^#\/cadastro/.test(hashAtual());
   const caixa = app.querySelector('.caixa.estreita'), f = noCadastro ? FOTOS_ACESSO.cadastro : FOTOS_ACESSO[AREA];
   if (!caixa || !f || app.querySelector('.acesso')) return;
   const tela = document.createElement('div');
@@ -244,15 +244,15 @@ async function inicio() {
   // Abre na hora com o que ficou guardado da última visita e atualiza por trás; na primeira visita espera a rede
   const buscar = () => Promise.all([carregarPrecos(),
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio').limit(3)),
-    q(sb.from('campos').select('id, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
+    q(sb.from('campos').select('id, slug, nome, cidade, uf, modalidades, banner_path').eq('ativo', true).order('nome')),
     sb.from('vitrine_eventos').select('id', { count: 'exact', head: true }).eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).then((r) => r.count || 0, () => 0),
   ]).then(([, evs, cs, abertos]) => { const d = { evs, cs, abertos, precos: PRECOS }; guardarCache('inicio', d); return d; });
   const guardado = lerCache('inicio');
   const fresco = buscar();
   let dados = guardado && Array.isArray(guardado.evs) && Array.isArray(guardado.cs) ? guardado : null;
   if (dados) {
-    const hashAqui = location.hash;
-    fresco.then((d) => { if (JSON.stringify(d) !== JSON.stringify(dados) && location.hash === hashAqui && $('#app .inicio')) rotear(); }).catch(() => {});
+    const hashAqui = hashAtual();
+    fresco.then((d) => { if (JSON.stringify(d) !== JSON.stringify(dados) && hashAtual() === hashAqui && $('#app .inicio')) rotear(); }).catch(() => {});
     dados = { ...dados, evs: dados.evs.filter((e) => new Date(e.data_inicio) >= new Date()) };
   } else dados = await fresco;
   const eventos = dados.evs, listaCampos = dados.cs, abertos = Math.max(dados.abertos || 0, eventos.length);
