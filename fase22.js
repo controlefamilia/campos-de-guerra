@@ -411,7 +411,7 @@ async function usuariosAdmin() {
   const ehSup = (p) => sup.some((s) => s.user_id === p.id), ehLoj = (p) => pu.some((x) => x.user_id === p.id);
   // Cada pessoa aparece só na aba do papel dela (Suporte e Lojista saem da aba Operadores)
   const doTipo = (p, k) => (k === 'suporte' ? ehSup(p) : k === 'lojista' ? ehLoj(p) : k === 'cliente' ? p.papel === 'cliente' && !ehSup(p) && !ehLoj(p) : p.papel === k);
-  const situacao = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${dataBR(ate).split(',')[0]}</span>` : `<span class="chip">${status === 'ativa' || status === undefined ? 'Plano pago' : esc(status)}</span>`);
+  const situacao = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${String(ate).slice(0, 10).split('-').reverse().join('/')}</span>` : `<span class="chip">${status === 'ativa' || status === undefined ? 'Plano pago' : esc(status)}</span>`);
   const planoCmd = (p) => { const o = orgs.find((x) => x.titular_id === p.id); return o ? situacao(!!o.cortesia_ate, o.cortesia_ate, o.bloqueado_pagamento, o.assinatura_status) : '<span class="vazio">Sem plano</span>'; };
   const cols = {
     cliente: ['Cidade', (p) => '—'],
@@ -480,7 +480,7 @@ async function fichaUsuarioAdmin(id) {
     <div class="adm-cred"><span>E-mail</span><b>${esc(p.email || '—')}</b><span>WhatsApp</span><b>${esc(p.telefone || '—')}</b><span>Cadastro</span><b>${dataBR(p.created_at)}</b></div>
     ${eu ? '<p class="vazio">Esta é a sua conta.</p>' : `<div class="acoes"><button class="btn sec mini" type="button" id="fx-nova-senha">Gerar senha provisória</button><button class="btn sec mini" type="button" id="fx-encerrar">Encerrar sessões</button></div>`}</div>`);
   const dataISO = (d) => (d ? String(d).slice(0, 10) : '');
-  const sit = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${dataBR(ate).split(',')[0]}</span>` : `<span class="chip">${status === 'ativa' ? 'Plano pago' : esc(status || '')}</span>`);
+  const sit = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${String(ate).slice(0, 10).split('-').reverse().join('/')}</span>` : `<span class="chip">${status === 'ativa' ? 'Plano pago' : esc(status || '')}</span>`);
   if (ehCmd) blocos.push(`<div class="caixa"><h2>Plano do Comando</h2>
     ${(f.organizacoes || []).length ? `<ul class="adm-ligs">${f.organizacoes.map((o) => `<li><b>${esc(o.nome)}</b>${sit(!!o.cortesia_ate, o.cortesia_ate, o.bloqueado, o.status)}
       ${o.cortesia_ate ? `<span class="acoes"><input type="date" class="adm-data" data-ate-org="${o.id}" value="${dataISO(o.cortesia_ate)}"><button class="btn sec mini" type="button" data-salvar-org="${o.id}">Mudar data</button></span>` : ''}</li>`).join('')}</ul>`
