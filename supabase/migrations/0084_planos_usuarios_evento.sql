@@ -181,7 +181,7 @@ begin
               where a.organizacao_id = o.id and a.ciclo <> 'unico' and c.status in ('pendente', 'vencido') and c.vencimento < v_limite)
       or (exists (select 1 from public.assinaturas a where a.organizacao_id = o.id and a.status = 'cancelada' and a.plano_codigo <> 'usuario_extra')
           and not exists (select 1 from public.assinaturas a where a.organizacao_id = o.id and a.status in ('ativa', 'atrasada') and a.plano_codigo <> 'usuario_extra'))
-      or (o.plano = 'evento' and not exists (select 1 from public.assinaturas a join public.planos_venda pv on pv.codigo = a.plano_codigo
+      or (coalesce(o.plano, '') = 'evento' and not exists (select 1 from public.assinaturas a join public.planos_venda pv on pv.codigo = a.plano_codigo
               where a.organizacao_id = o.id and pv.publico in ('comando', 'evento') and a.status in ('ativa', 'atrasada') and (a.pago_ate is null or a.pago_ate >= current_date))) as bloq
     from public.organizacoes o
   )

@@ -268,6 +268,8 @@ function editarPlano(p) {
 
 
 /* ---------------- Painel do Comando: plano e usuários (limite, usuário extra pelo Asaas) ---------------- */
+// Data sem hora (o banco guarda só o dia): 2027-01-15 → 15/01/2027
+const diaPlano = (d) => String(d || '').slice(0, 10).split('-').reverse().join('/');
 async function planoUsuariosPainel(alvo) {
   if (!alvo || !user) return;
   const [orgs, formas, extra] = await Promise.all([q(sb.rpc('meu_plano_usuarios')).catch(() => []), formasAtivas(),
@@ -278,10 +280,10 @@ async function planoUsuariosPainel(alvo) {
   alvo.innerHTML = comLimite.map((o) => {
     const cheio = o.usados >= o.limite, pct = Math.min(100, Math.round(o.usados / o.limite * 100));
     const extras = (o.extras || []).map((x) => `<li><span>${x.quantidade} usuário${x.quantidade > 1 ? 's' : ''} · ${x.ciclo === 'unico' ? 'só por 1 mês' : 'todo mês'}</span>
-      <span class="vazio">${x.status === 'aguardando' ? 'aguardando pagamento' : x.status === 'cancelada' ? `cancelado · vale até ${dataBR(x.pago_ate)}` : `ativo até ${dataBR(x.pago_ate)}`}</span>
+      <span class="vazio">${x.status === 'aguardando' ? 'aguardando pagamento' : x.status === 'cancelada' ? `cancelado · vale até ${diaPlano(x.pago_ate)}` : `ativo até ${diaPlano(x.pago_ate)}`}</span>
       ${x.ciclo === 'mensal' && x.status !== 'cancelada' ? `<button class="btn sec mini" type="button" data-cancelar-extra="${x.id}">Cancelar</button>` : ''}</li>`).join('');
     return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || 'Plano')} · ${esc(o.nome)}</h2></div>
-        ${o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${dataBR(o.pago_ate)}</span>` : ''}</div>
+        ${o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${diaPlano(o.pago_ate)}</span>` : ''}</div>
       <div class="pu-uso"><b>${o.usados} de ${o.limite}</b><span>usuários em uso (Comando e equipe)</span><i style="--pct:${pct}%" class="${cheio ? 'cheio' : ''}"></i></div>
       ${extras ? `<ul class="pu-extras">${extras}</ul>` : ''}
       ${o.pode_comprar ? `<form class="pu-form" data-org="${o.id}">
