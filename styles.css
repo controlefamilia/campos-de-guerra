@@ -1662,3 +1662,6 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
 .doc-fotos a small { position: absolute; left: 6px; bottom: 6px; font-size: 10px; background: rgba(0, 0, 0, .7); padding: 2px 6px; border-radius: 6px; color: #fff; }
 .doc-leitura { display: flex; flex-direction: column; gap: 2px; font-size: 12px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; }
 .doc-leitura span { color: var(--verde-claro); }
+.doc-fotos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.doc-fotos a img { width: 100%; height: auto; display: block; border-radius: 8px; }
+@media (max-width: 600px) { .doc-fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
