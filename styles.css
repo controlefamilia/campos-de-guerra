@@ -1644,3 +1644,17 @@ a.adm-kpi:hover { border-color: var(--caqui-escuro); transform: translateY(-1px)
 .adm-ficha .caixa h2 { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adm-data { width: auto; font-size: 16px; padding: 4px 8px; border-radius: 8px; }
 .adm-ficha .caixa h3 { margin: 6px 0 0; font-size: 14px; }
+.passos-atalho { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--caqui-escuro); background: rgba(181, 161, 129, .1); color: var(--caqui-claro); font: 600 11.5px var(--corpo); cursor: pointer; }
+.passos-pop { text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.passos-pop h2 { margin: 0; }
+.passos-barra { height: 6px; border-radius: 99px; background: var(--borda); overflow: hidden; }
+.passos-barra i { display: block; height: 100%; background: var(--caqui); }
+.passos-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.passos-lista li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; font-size: 12.5px; }
+.passos-lista li small { display: block; color: var(--verde-claro); font-size: 11px; margin-top: 1px; }
+.passos-lista li.agora { border-color: var(--caqui); background: rgba(181, 161, 129, .08); }
+.passos-lista li.feito { opacity: .6; }
+.passos-n { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--corpo); background: var(--borda-forte); color: var(--texto); }
+.passos-lista li.feito .passos-n { background: var(--ok); color: var(--fundo); }
+.passos-lista li.agora .passos-n { background: var(--caqui); color: var(--fundo); }
+.adm-2fa .acoes { margin-top: 6px; }

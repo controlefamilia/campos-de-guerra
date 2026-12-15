@@ -490,7 +490,9 @@ async function senha() {
     if (error) return aviso(/different from the old/i.test(error.message) ? 'A nova senha precisa ser diferente da provisória.' : error.message, true);
     try { await q(sb.rpc('senha_trocada')); } catch (e) { return falha(e); }
     await carregarSessao();
-    aviso('Senha alterada.'); ir('#/');
+    aviso(primeiro ? 'Senha criada.' : 'Senha alterada.');
+    if (primeiro && typeof ofertaDoisFatores === 'function' && (perfil?.papel === 'gerente' || ehLojista)) return ofertaDoisFatores();
+    ir('#/');
   });
 }
 
@@ -554,6 +556,7 @@ async function painel() {
       <span class="chip">${x.nivel === 'editar' ? 'Ver e lançar' : 'Só ver'}</span><h3>${esc(x.campo.nome)}</h3><div class="meta"><span>Financeiro do campo</span></div></a>`).join('')}</div>`;
   }
   app.innerHTML = html;
+  if (typeof passosIniciais === 'function' && AREA === 'equipe') passosIniciais('comando').catch(() => {});
   if (typeof carregarMenuPainel === 'function') carregarMenuPainel(true).then(() => renderLateral()).catch(() => {});
   atalhosDeJogo().catch(() => {});
   reservasPendentes().catch(() => {});
@@ -1392,7 +1395,7 @@ const rotas = AREA === 'site' ? [
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
   [/^\/hall$/, hallPage], [/^\/lojas$/, (...a) => (VITRINE_LIGADA ? lojas(...a) : lojasEmBreve())], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/minha-loja(?:\/([0-9a-f-]{36}))?(?:\?.*)?$/, (...a) => (VITRINE_LIGADA || ehAdmin() || ehLojista ? minhaLoja(...a) : lojasEmBreve())], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
-  [/^\/recuperar$/, recuperar], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
+  [/^\/recuperar$/, recuperar], [/^\/seguranca$/, seguranca], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
@@ -1413,6 +1416,8 @@ async function rotear() {
   const mesmaTela = rotear.ultima === location.hash, yAntes = window.scrollY;
   rotear.ultima = location.hash;
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
+  // Conta com verificação em duas etapas também pede o código na área do jogador/lojista
+  if (AREA === 'site' && user) { const nv = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (nv.data && nv.data.currentLevel === 'aal1' && nv.data.nextLevel === 'aal2' && await pedirCodigo()) return; }
   if (AREA !== 'site') {
     if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
     if (!user) { recuperar(); return; }

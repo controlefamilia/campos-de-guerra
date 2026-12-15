@@ -556,3 +556,80 @@ async function fichaUsuarioAdmin(id) {
 
 // Endereço antigo do time de suporte: agora é a aba Suporte de Usuários e acessos
 function timeSuporteAdmin() { location.replace('#/painel/usuarios?tipo=suporte'); }
+
+/* ---------------- Primeiro acesso: senha → duas etapas → primeiros passos ---------------- */
+function ofertaDoisFatores() {
+  const seg = AREA === 'site' ? '#/seguranca' : '#/painel/seguranca';
+  const depois = AREA === 'site' ? (ehLojista ? '#/minha-loja' : '#/') : '#/';
+  sessionStorage.setItem('mostrar-passos', '1');
+  app.innerHTML = `<div class="caixa estreita adm-2fa"><p class="rotulo">// Senha criada</p><h1>Quer mais segurança?</h1>
+    <p>Com a <b>verificação em duas etapas</b>, além da senha o site pede um código de 6 números do aplicativo autenticador do seu celular (Google Authenticator, Microsoft Authenticator ou similar). Mesmo que alguém descubra a sua senha, não entra.</p>
+    <p class="vazio">Você pode ativar agora ou depois, em Segurança da conta.</p>
+    <div class="acoes"><a class="btn" href="${seg}">Ativar agora</a><a class="btn sec" href="${depois}">Agora não</a></div></div>`;
+}
+
+const PASSOS_TXT = {
+  comando: { titulo: 'Seus 5 primeiros passos como Comando', passos: [
+    ['Cadastrar o seu campo', 'Digite o nome do campo. Ele já entra aprovado e aparece no site.'],
+    ['Completar a página do campo', 'Endereço, WhatsApp, fotos e logo: é o que o jogador vê.'],
+    ['Configurar o recebimento', 'Chave Pix ou Pix automático pelo Asaas, para vender ingressos.'],
+    ['Montar a sua equipe', 'Cadastre portaria e árbitros. Cada um entra com o próprio login.'],
+    ['Criar o primeiro jogo', 'Data, preço e vagas. Depois é só publicar.'],
+  ] },
+  loja: { titulo: 'Seus 5 primeiros passos como Lojista', passos: [
+    ['Completar os dados da loja', 'Descrição e logo: é o que o jogador vê na vitrine.'],
+    ['Conectar a sua loja online', 'Nuvemshop ou Shopify, para trazer os produtos sozinhos.'],
+    ['Escolher os produtos da vitrine', 'Marque o que aparece para os jogadores.'],
+    ['Criar um cupom de desconto', 'O jogador usa o cupom e você vê as vendas que vieram daqui.'],
+    ['Conferir a sua loja na vitrine', 'Veja como os jogadores enxergam a sua loja.'],
+  ] },
+};
+
+async function estadoPassos(tipo) {
+  if (tipo === 'comando') {
+    const meus = (await q(sb.from('campo_gerentes').select('campo:campos(id, nome, endereco, cidade, whatsapp, logo_path, banner_path, pix_chave, pix_automatico)').eq('user_id', user.id)).catch(() => [])).map((x) => x.campo).filter(Boolean);
+    const c = meus[0];
+    if (!c) return { feitos: [false, false, false, false, false], links: ['#/', '#/', '#/', '#/', '#/'] };
+    const [eq, ev] = await Promise.all([
+      sb.from('colaborador_funcoes').select('user_id', { count: 'exact', head: true }).eq('campo_id', c.id).then((r) => r.count || 0).catch(() => 0),
+      sb.from('eventos').select('id', { count: 'exact', head: true }).eq('campo_id', c.id).then((r) => r.count || 0).catch(() => 0),
+    ]);
+    const pag = `#/painel/campo/${c.id}`;
+    return { feitos: [true, !!(c.endereco && c.cidade && c.whatsapp && (c.logo_path || c.banner_path)), !!(c.pix_chave || c.pix_automatico), eq > 0, ev > 0], links: ['#/', pag, pag, pag, pag] };
+  }
+  const lj = (await q(sb.rpc('minhas_lojas')).catch(() => []))[0];
+  if (!lj) return null;
+  const [p, ints, prods] = await Promise.all([q(sb.from('parceiros').select('descricao, logo_path, cupom').eq('id', lj.id).maybeSingle()).catch(() => null),
+    sb.from('lojas_integracoes').select('id', { count: 'exact', head: true }).eq('parceiro_id', lj.id).then((r) => r.count || 0).catch(() => 0),
+    sb.from('produtos').select('id', { count: 'exact', head: true }).eq('parceiro_id', lj.id).eq('ativo', true).then((r) => r.count || 0).catch(() => 0)]);
+  let viu = false; try { viu = localStorage.getItem('viu-vitrine:' + user.id) === '1'; } catch { /* sem armazenamento */ }
+  return { feitos: [!!(p?.descricao && p?.logo_path), ints > 0, prods > 0, !!p?.cupom, viu], links: ['#/minha-loja', '#/minha-loja', '#/minha-loja', '#/minha-loja', '#/lojas'] };
+}
+
+// Mostra o popup dos primeiros passos (uma vez por sessão, ou logo depois de criar a senha)
+async function passosIniciais(tipo, forcar = false) {
+  if (!user || ehAdmin()) return;
+  if (tipo === 'comando' && perfil?.papel !== 'gerente') return;
+  const e = await estadoPassos(tipo).catch(() => null);
+  if (!e) return;
+  const n = e.feitos.filter(Boolean).length, cfg = PASSOS_TXT[tipo];
+  // Atalho fixo no alto da tela enquanto faltar passo
+  $('#passos-atalho')?.remove();
+  if (n < 5) app.insertAdjacentHTML('afterbegin', `<button type="button" id="passos-atalho" class="passos-atalho">Primeiros passos · ${n} de 5 feitos</button>`);
+  $('#passos-atalho')?.addEventListener('click', () => passosIniciais(tipo, true));
+  const jaViu = sessionStorage.getItem('passos-vistos:' + tipo) === '1', pedir = sessionStorage.getItem('mostrar-passos') === '1';
+  if (n >= 5 || (!forcar && !pedir && jaViu)) return;
+  sessionStorage.setItem('passos-vistos:' + tipo, '1'); sessionStorage.removeItem('mostrar-passos');
+  const prox = e.feitos.indexOf(false);
+  const m = abrirModal(`<div class="passos-pop"><p class="rotulo">// Bem-vindo</p><h2>${cfg.titulo}</h2><div class="passos-barra"><i style="width:${n * 20}%"></i></div>
+    <ol class="passos-lista">${cfg.passos.map(([t, d], i) => `<li class="${e.feitos[i] ? 'feito' : i === prox ? 'agora' : ''}"><span class="passos-n">${e.feitos[i] ? '✓' : i + 1}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ol>
+    <div class="acoes"><button class="btn" type="button" id="passos-ir">${prox === 0 ? 'Começar' : 'Continuar'}: ${cfg.passos[prox][0].toLowerCase()}</button><button class="btn sec" type="button" id="passos-depois">Ver depois</button></div></div>`);
+  m.querySelector('#passos-depois').addEventListener('click', fecharModal);
+  m.querySelector('#passos-ir').addEventListener('click', () => {
+    fecharModal();
+    if (tipo === 'loja' && prox === 4) { try { localStorage.setItem('viu-vitrine:' + user.id, '1'); } catch { /* sem armazenamento */ } }
+    const alvo = e.links[prox];
+    if (location.hash !== alvo) location.hash = alvo;
+    if (tipo === 'comando' && prox === 0) setTimeout(() => { $('#nc-nome')?.focus(); $('#nc-nome')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 600);
+  });
+}
