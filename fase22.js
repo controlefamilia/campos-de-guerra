@@ -412,6 +412,11 @@ async function usuariosAdmin() {
   // Cada pessoa aparece só na aba do papel dela (Suporte e Lojista saem da aba Operadores)
   const doTipo = (p, k) => (k === 'suporte' ? ehSup(p) : k === 'lojista' ? ehLoj(p) : k === 'cliente' ? p.papel === 'cliente' && !ehSup(p) && !ehLoj(p) : p.papel === k);
   const situacao = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${String(ate).slice(0, 10).split('-').reverse().join('/')}</span>` : `<span class="chip">${status === 'ativa' || status === undefined ? 'Plano pago' : esc(status)}</span>`);
+  // Pedido de nova senha aparece só na aba do tipo da pessoa (sem cadastro: aba Operadores); as outras abas mostram só um "!" no botão
+  const tipoDe = (p) => (p ? Object.keys(ABAS_PESSOAS).find((k) => doTipo(p, k)) : null) || 'cliente';
+  const pessoaPedido = (pd) => pessoas.find((x) => (x.email || '').toLowerCase() === pd.email);
+  const pedidosAba = (k) => pedidos.filter((pd) => tipoDe(pessoaPedido(pd)) === k);
+  const pedidosAqui = pedidosAba(tipo);
   const planoCmd = (p) => { const o = orgs.find((x) => x.titular_id === p.id); return o ? situacao(!!o.cortesia_ate, o.cortesia_ate, o.bloqueado_pagamento, o.assinatura_status) : '<span class="vazio">Sem plano</span>'; };
   const cols = {
     cliente: ['Cidade', (p) => '—'],
@@ -421,8 +426,8 @@ async function usuariosAdmin() {
     admin: ['', () => ''],
   }[tipo];
   app.innerHTML = `${topoAdmin('Usuários e acessos', 'Escolha o tipo de pessoa. Cada aba cadastra e mostra só aquele tipo.')}
-    ${pedidos.length ? `<div class="caixa adm-pend"><h2>Pedidos de nova senha</h2><ul>${pedidos.map((pd) => { const u = pessoas.find((x) => (x.email || '').toLowerCase() === pd.email); return `<li><a href="${u ? '#/painel/usuario/' + u.id : '#/painel/usuarios'}"><b>!</b><span>${esc(u?.nome || pd.email)} pediu senha nova · ${dataBR(pd.created_at)}</span>${ic('seta')}</a></li>`; }).join('')}</ul></div>` : ''}
-    <div class="adm-abas" role="tablist">${Object.entries(ABAS_PESSOAS).map(([k, a]) => `<a role="tab" href="#/painel/usuarios?tipo=${k}" aria-selected="${k === tipo}">${a.rot} <small>${pessoas.filter((p) => doTipo(p, k)).length}</small></a>`).join('')}</div>
+    ${pedidosAqui.length ? `<div class="caixa adm-pend"><h2>Pedidos de nova senha</h2><ul>${pedidosAqui.map((pd) => { const u = pessoas.find((x) => (x.email || '').toLowerCase() === pd.email); return `<li><a href="${u ? '#/painel/usuario/' + u.id : '#/painel/usuarios'}"><b>!</b><span>${esc(u?.nome || pd.email)} pediu senha nova · ${dataBR(pd.created_at)}</span>${ic('seta')}</a></li>`; }).join('')}</ul></div>` : ''}
+    <div class="adm-abas" role="tablist">${Object.entries(ABAS_PESSOAS).map(([k, a]) => `<a role="tab" href="#/painel/usuarios?tipo=${k}" aria-selected="${k === tipo}">${a.rot} <small>${pessoas.filter((p) => doTipo(p, k)).length}</small>${k !== tipo && pedidosAba(k).length ? `<b class="adm-aba-alerta" title="${pedidosAba(k).length} pedido(s) de nova senha">!</b>` : ''}</a>`).join('')}</div>
     <div class="caixa adm-aba-topo"><div><h2>${ABAS_PESSOAS[tipo].rot}</h2><p class="vazio">${ABAS_PESSOAS[tipo].txt}</p></div><button class="btn mini" type="button" id="abrir-novo">+ Cadastrar ${ABAS_PESSOAS[tipo].um}</button></div>
     <div id="nu-resultado"></div>
     ${formCadastro(tipo)}
