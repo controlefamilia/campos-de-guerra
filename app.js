@@ -87,6 +87,12 @@ const urlCampo = (c) => (c?.slug ? '/' + c.slug : '/campo/' + c.id);
 const urlJogo = (e) => (e?.slug && e?.campo_slug ? `/${e.campo_slug}/${e.slug}` : '/evento/' + e.id);
 const ir = (hash) => { if (hashAtual() === hash) rotear(); else navegar(hash); };
 
+// Sessão que caiu sozinha (senha trocada em outro aparelho, login encerrado, token vencido): a tela deixa de agir como logada
+sb.auth.onAuthStateChange((ev) => {
+  if (ev !== 'SIGNED_OUT') return;
+  // O botão Sair já recarrega a sessão logo em seguida; aqui só tratamos quando ninguém fez isso
+  setTimeout(async () => { if (!user) return; await carregarSessao(); aviso('Sua sessão terminou. Entre de novo para continuar.'); rotear(); }, 1200);
+});
 async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null; perfil = null; ehColaborador = false; ehFinanceiro = false; ehLojista = false; SUPORTE = null;

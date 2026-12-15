@@ -34,7 +34,7 @@ async function evento(id) {
   const [lotes, extra, espera, reservas] = await Promise.all([
     q(sb.rpc('lotes_do_evento', { p_evento: id })),
     q(sb.from('eventos').select('limite_por_pessoa, campo:campos(pix_automatico)').eq('id', id).maybeSingle()),
-    user ? q(sb.from('lista_espera').select('*').eq('evento_id', id).eq('cliente_id', user.id).in('status', ['aguardando', 'convocado'])) : [],
+    user ? q(sb.from('lista_espera').select('*').eq('evento_id', id).eq('cliente_id', user.id).in('status', ['aguardando', 'convocado'])).catch(() => []) : [],
     user ? q(sb.from('ingressos').select('id').eq('evento_id', id).eq('status', 'aguardando_pagamento').or(`cliente_id.eq.${user.id},comprador_id.eq.${user.id}`).limit(1)).catch(() => []) : [],
   ]);
   const limite = extra?.limite_por_pessoa || 4;
