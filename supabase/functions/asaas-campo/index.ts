@@ -256,7 +256,7 @@ async function emailIngressos(chave: string) {
   }
   const ev = lista[0].evento, campo = ev.campo;
   const quando = new Date(ev.data_inicio).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <contato@airsoftbasebrasil.com.br>");
   for (const [para, itens] of envios) {
     const unicos = [...new Map(itens.map((x) => [x.id, x])).values()];
     const anexos = [], blocos = [];
@@ -301,7 +301,7 @@ async function emailReserva(chave: string) {
   const total = lista.reduce((t: number, x: any) => t + (x.valor_centavos || 0), 0);
   const forma = ({ pix: "Pix", dinheiro: "Dinheiro na portaria", debito: "Cartão de débito", credito: "Cartão de crédito" } as Record<string, string>)[lista[0].forma_pagamento] || lista[0].forma_pagamento;
   const nomes = lista.map((x: any) => `<li>${escH(x.participante_nome || nomeDe(x.cliente_id) || "Participante")}</li>`).join("");
-  const de = Deno.env.get("EMAIL_REMETENTE") ?? "Airsoft Base Brasil <onboarding@resend.dev>";
+  const de = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <contato@airsoftbasebrasil.com.br>");
   const html = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:28px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:26px">
     <h1 style="font-size:22px;margin:0 0 6px;color:#E0D6C4">Recebemos a sua reserva</h1>
     <p style="margin:0 0 16px;color:#A09D90">${escH(ev.titulo)} · ${escH(campo?.nome)}</p>
