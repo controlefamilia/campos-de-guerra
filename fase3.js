@@ -309,7 +309,7 @@ async function unidade(id) {
       ${e.squads.length ? `<select data-m-squad="${m.id}" aria-label="Squad de ${esc(m.nickname || '')}"><option value="">Sem squad</option>${e.squads.map((s) => `<option value="${s.id}"${s.id === m.squad_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
       ${meu === 'comandante' ? `<button class="btn sec mini" type="button" data-m-transferir="${m.id}">Passar o comando</button>` : ''}
       <button class="btn sec mini" type="button" data-m-remover="${m.id}">Remover</button></div>` : ''}</div>`;
-  const linkConvite = (t) => `${location.origin}/#/convite/${t}`;
+  const linkConvite = (t) => `${location.origin}/convite/${t}`;
   app.innerHTML = `<a class="voltar" href="#/unidades">← Unidades</a>
     <div class="caixa identidade">${e.banner_path ? `<img class="banner-perfil" src="${esc(urlMidia(e.banner_path))}" alt="">` : ''}
       <div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>
@@ -371,6 +371,6 @@ async function conviteLink(token) {
   app.innerHTML = `<div class="caixa identidade"><div class="identidade-linha">${brasaoHtml(e, 'grande')}<div><span class="chip ok">Convite</span><h1>${esc(e.nome)} <span class="vazio">[${esc(e.sigla)}]</span></h1>
     <div class="meta"><span>${e.membros} de ${e.limite_membros} integrantes</span><span>Convite vale até ${dataBR(e.expira_em)}</span></div>
     <div class="acoes">${user ? '<button class="btn" type="button" id="cv-aceitar">Aceitar e entrar na unidade</button>' : '<a class="btn" href="#/entrar">Entrar ou criar conta para aceitar</a>'}<a class="btn sec" href="/unidade/${e.id}">Ver unidade</a></div></div></div></div>`;
-  if (!user) sessionStorage.setItem('voltar', location.hash);
+  if (!user) sessionStorage.setItem('voltar', hashAtual());
   $('#cv-aceitar')?.addEventListener('click', async () => { try { const id = await q(sb.rpc('responder_convite', { p_convite: null, p_token: token, p_aceitar: true })); aviso('Você entrou na unidade.'); ir('#/unidade/' + id); } catch (err) { falha(err); } });
 }

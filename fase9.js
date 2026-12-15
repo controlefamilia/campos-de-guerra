@@ -197,14 +197,14 @@ async function anuncios() {
   const registrar = (a, clique) => { sb.rpc('registrar_parceiro', { p_ids: [a.parceiro_id], p_local: 'anuncio:' + a.posicao, p_clique: clique }).then(() => {}, () => {}); };
   const cartao = (a, classe) => { const img = a.banner_path || a.logo_path; return `<a class="vaga-anuncio ${classe}${a.banner_path ? '' : ' so-logo'}" href="${esc(a.site_url)}" target="_blank" rel="sponsored noopener" data-anuncio="${a.id}">
     <span class="chip cinza">Patrocinado</span><img src="${esc(urlMidia(img))}" alt="${esc(a.nome)}" loading="lazy"><span class="vaga-texto"><b>${esc(a.titulo || a.nome)}</b><span>${esc(a.nome)} · abrir o site</span></span></a>`; };
-  const rotaAtual = () => (location.hash.slice(1) || '/');
+  const rotaAtual = () => (hashAtual().slice(1) || '/');
   const POSICAO_DA_ROTA = [[/^\/?$/, 'home_meio'], [/^\/eventos$/, 'eventos_topo'], [/^\/campos$/, 'campos_topo'], [/^\/evento\//, 'evento_pagina'], [/^\/hall$/, 'hall_topo'], [/^\/operador$/, 'central_topo']];
   const SEM_ANUNCIO = /^\/(entrar|cadastro|recuperar|senha|ingressos|termos|uso|privacidade|cancelamento)/;
   const encaixar = async () => {
-    const app = document.getElementById('app'); if (!app || app.querySelector('.carregando') || app.dataset.vagas === location.hash) return;
+    const app = document.getElementById('app'); if (!app || app.querySelector('.carregando') || app.dataset.vagas === hashAtual()) return;
     const rota = rotaAtual(); if (SEM_ANUNCIO.test(rota)) return;
     const todos = await carregar(); if (!todos.length || rotaAtual() !== rota) return;
-    app.dataset.vagas = location.hash;
+    app.dataset.vagas = hashAtual();
     const por = (pos) => todos.filter((a) => a.posicao === pos);
     const pos = (POSICAO_DA_ROTA.find(([re]) => re.test(rota)) || [])[1];
     const postos = [];
@@ -253,7 +253,7 @@ async function anuncios() {
   const gravar = (v) => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch { /* sem armazenamento: aparece só nesta visita */ } };
   let mostradoNestaVisita = false;
   const tentar = () => {
-    const rota = location.hash.slice(1) || '/';
+    const rota = hashAtual().slice(1) || '/';
     if (typeof MODO_APP !== 'undefined' && MODO_APP) return;
     if (mostradoNestaVisita || Date.now() - inicio < ESPERA_MS || FORA.test(rota) || !noCelular() || instalado()) return;
     if (document.querySelector('.convite-app, .modal, .guia-apple, .popup, dialog[open]')) return;

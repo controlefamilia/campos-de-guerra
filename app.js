@@ -68,7 +68,24 @@ function aviso(texto, erro = false) {
 const falha = (e) => { if (typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(e)) { marcarOffline(); return aviso('Sem conexão com o servidor: esta ação precisa de internet. Portaria e jogo ao vivo continuam funcionando offline.', true); } aviso(e?.message || 'Algo deu errado. Tente de novo.', true); };
 // Executa uma chamada ao Supabase e lança o erro, se houver
 async function q(promessa) { const { data, error } = await promessa; if (error) throw error; return data; }
-const ir = (hash) => { if (location.hash === hash) rotear(); else location.hash = hash; };
+// Endereços limpos no site, sem "#": /entrar, /nome-do-campo, /nome-do-campo/nome-do-jogo.
+// Os painéis da equipe e do Admin (equipe/, admin/) continuam com "#". Links antigos com "#/..." seguem funcionando.
+const URL_LIMPA = AREA === 'site';
+function hashAtual() { return URL_LIMPA && !/^#\//.test(location.hash) ? '#' + ((location.pathname.replace(/\/+$/, '') || '/') + location.search) : location.hash; }
+function navegar(destino, trocar = false) {
+  const c = String(destino || '/').replace(/^#/, '') || '/';
+  if (!URL_LIMPA) { location.hash = '#' + c; return; }
+  history[trocar ? 'replaceState' : 'pushState'](null, '', c);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+}
+// Endereço com nome da página que já está aberta (ex.: /evento/<código> vira /nome-do-campo/nome-do-jogo), sem recarregar
+function enderecoComNome(c) {
+  if (!URL_LIMPA || !c || location.pathname + location.search === c) return;
+  history.replaceState(null, '', c); rotear.ultima = hashAtual();
+}
+const urlCampo = (c) => (c?.slug ? '/' + c.slug : '/campo/' + c.id);
+const urlJogo = (e) => (e?.slug && e?.campo_slug ? `/${e.campo_slug}/${e.slug}` : '/evento/' + e.id);
+const ir = (hash) => { if (hashAtual() === hash) rotear(); else navegar(hash); };
 
 async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
@@ -94,7 +111,7 @@ async function carregarSessao() {
 }
 
 function renderNavAntigo() {
-  const h = location.hash || '#/';
+  const h = hashAtual() || '#/';
   const link = (href, txt) => `<a href="${href}"${h === href ? ' class="ativo" aria-current="page"' : ''}>${txt}</a>`;
   // Quem é da equipe ou Admin Master também é jogador: alterna entre as áreas sem trocar de login
   const areaEquipe = !user ? null : ehAdmin() ? ['admin/', 'Admin Master'] : (perfil?.papel === 'gerente' || ehColaborador || ehFinanceiro) ? ['equipe/', 'Equipe'] : null;
@@ -129,7 +146,7 @@ function negadoArea() {
 
 function exigirLogin() {
   if (user) return true;
-  sessionStorage.setItem('voltar', location.hash);
+  sessionStorage.setItem('voltar', hashAtual());
   ir('#/entrar');
   return false;
 }
@@ -155,13 +172,15 @@ async function compartilharLink(caminho, titulo, texto) {
   try { await navigator.clipboard.writeText(url); aviso('Link copiado. Abrindo o WhatsApp…'); } catch { /* sem área de transferência */ }
   window.open(`https://wa.me/?text=${encodeURIComponent(texto + ' ' + url)}`, '_blank', 'noopener');
 }
-// Clique num endereço público: troca de tela sem recarregar a página
+// Clique em qualquer link interno do site: troca de tela sem recarregar e sem "#" no endereço
 document.addEventListener('click', (ev) => {
-  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-  const a = ev.target.closest?.('a[href]'); if (!a || a.target) return;
-  const h = a.getAttribute('href'); if (!CAMINHO_PUBLICO.test(h)) return;
+  if (!URL_LIMPA || ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  const a = ev.target.closest?.('a[href]'); if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+  const h = a.getAttribute('href');
+  const interno = /^#\//.test(h) || (/^\/(?!\/)/.test(h) && !/^\/(equipe|admin|assets|vendor)(\/|$)/.test(h) && !/\.[a-z0-9]{2,5}(\?|$)/i.test(h));
+  if (!interno) return;
   ev.preventDefault();
-  if (CAMINHO_PUBLICO.test(location.pathname)) { history.pushState(null, '', '/#' + h); rotear(); } else ir('#' + h);
+  navegar(h);
 });
 
 async function airsoftLocal(ufMin, cid) {
@@ -187,7 +206,7 @@ async function airsoftLocal(ufMin, cid) {
 function cartaoEvento(e) {
   const esgotado = e.vagas_restantes <= 0;
   const capa = e.banner_path || e.campo_banner_path;
-  return `<a class="cartao" href="/evento/${e.id}">
+  return `<a class="cartao" href="${urlJogo(e)}">
     ${capa ? `<img class="capa" src="${esc(urlMidia(capa))}" alt="" loading="lazy">` : ''}
     <span class="chip">${esc(e.modalidade)}</span>
     <h3>${esc(e.titulo)}</h3>
@@ -204,7 +223,7 @@ const listaModalidades = (txt) => [...new Set(String(txt || '').split(/[,;/]+/).
 const FOTOS_CAMPO_PADRAO = ['https://images.unsplash.com/photo-1689251713606-fbbee3225ae6', 'https://images.unsplash.com/photo-1687349150004-9aceffe89a42',
   'https://images.unsplash.com/photo-1661339050715-007ee06d4dc7', 'https://images.unsplash.com/photo-1677506345287-22efe7c1e510', 'https://images.unsplash.com/photo-1541513982013-5dc4f56697f9'];
 const fotoPadraoCampo = (id, w = 720) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `${FOTOS_CAMPO_PADRAO[h % FOTOS_CAMPO_PADRAO.length]}?auto=format&fit=crop&q=60&w=${w}`; };
-const cartaoCampo = (c) => `<a class="campo-cartao" href="/campo/${c.id}">
+const cartaoCampo = (c) => `<a class="campo-cartao" href="${urlCampo(c)}">
   <img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt="" loading="lazy"${c.banner_path ? '' : ' class="foto-banco"'}>
   <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))}${listaModalidades(c.modalidades).length ? ' · ' + esc(listaModalidades(c.modalidades).join(', ')) : ''}</span></span></a>`;
 
@@ -302,6 +321,7 @@ async function campo(id) {
   await carregarPrecos();
   const c = await q(sb.from('campos').select('*').eq('id', id).maybeSingle());
   if (!c) return negado('Campo não encontrado.');
+  enderecoComNome(urlCampo(c)); window.PAGINA_ID = id;
   tituloPagina(`${c.nome} · campo de airsoft${localTxt(c.cidade, c.uf) ? ' em ' + localTxt(c.cidade, c.uf) : ''}`);
   const todos = await q(sb.from('vitrine_eventos').select('*').eq('campo_id', id).in('status', ['publicado', 'encerrado']).order('data_inicio'));
   const fotos = await q(sb.from('campo_fotos').select('path').eq('campo_id', id).order('created_at'));
@@ -328,9 +348,9 @@ async function campo(id) {
     ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os jogos</a></div>'}
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Jogos anteriores</h2>
-      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="/evento/${e.id}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
+      ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="${urlJogo(e)}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
   campanhasDoCampo(id).catch(() => {});
-  $('#compartilhar').addEventListener('click', () => compartilharLink(`/campo/${id}`, c.nome, `Conhece o ${c.nome}? Campo de airsoft${localTxt(c.cidade, c.uf) ? ' em ' + localTxt(c.cidade, c.uf) : ''}.`));
+  $('#compartilhar').addEventListener('click', () => compartilharLink(urlCampo(c), c.nome, `Conhece o ${c.nome}? Campo de airsoft${localTxt(c.cidade, c.uf) ? ' em ' + localTxt(c.cidade, c.uf) : ''}.`));
   let ref = futuros.length ? new Date(futuros[0].data_inicio) : new Date(); ref = new Date(ref.getFullYear(), ref.getMonth(), 1);
   const desenharCal = (diaSel) => {
     const ano = ref.getFullYear(), mes = ref.getMonth(), dias = new Date(ano, mes + 1, 0).getDate(), vazios = new Date(ano, mes, 1).getDay();
@@ -341,7 +361,7 @@ async function campo(id) {
     for (let d = 1; d <= dias; d++) h += porDia(d).length ? `<button type="button" class="cal-dia tem${d === diaSel ? ' sel' : ''}" data-dia="${d}" aria-label="Dia ${d}, ${porDia(d).length} evento(s)">${d}</button>` : `<span class="cal-dia">${d}</span>`;
     $('#cal').innerHTML = h + '</div>';
     const lista = diaSel ? porDia(diaSel) : doMes;
-    $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="/evento/${e.id}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
+    $('#cal-lista').innerHTML = lista.length ? lista.map((e) => `<a class="cartao compacto" href="${urlJogo(e)}"><div class="linha"><h3>${esc(e.titulo)}</h3><span class="chip">${esc(e.modalidade)}</span></div>
       <div class="meta"><span>${dataBR(e.data_inicio)} · ${brl(precoDe(e))}</span></div></a>`).join('') : '<p class="vazio">Nenhum jogo neste mês.</p>';
     $$('#cal [data-dia]').forEach((b) => b.addEventListener('click', () => desenharCal(+b.dataset.dia === diaSel ? null : +b.dataset.dia)));
   };
@@ -1408,6 +1428,17 @@ async function equipeDoCampo(campoId, minhas) {
   });
 }
 
+/* ---------------- Endereços com nome ---------------- */
+const naoEncontrada = () => { app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><p class="vazio">O endereço pode ter mudado ou o jogo já saiu da agenda.</p><a class="btn sec" href="/">Voltar ao início</a></div>'; };
+async function campoPorNome(s) {
+  const c = await q(sb.from('campos').select('id').eq('slug', s).maybeSingle());
+  return c ? campo(c.id) : naoEncontrada();
+}
+async function jogoPorNome(cs, js) {
+  const e = await q(sb.from('vitrine_eventos').select('id').eq('campo_slug', cs).eq('slug', js).maybeSingle());
+  return e ? evento(e.id) : naoEncontrada();
+}
+
 /* ---------------- Rotas ---------------- */
 
 const ID = '([0-9a-f-]{36})';
@@ -1418,6 +1449,8 @@ const rotas = AREA === 'site' ? [
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
   [/^\/hall$/, hallPage], [/^\/lojas$/, (...a) => (VITRINE_LIGADA ? lojas(...a) : lojasEmBreve())], [/^\/beneficios$/, beneficios], [/^\/avisos$/, avisos], [/^\/unidades$/, unidades], [/^\/minha-unidade$/, minhaUnidade], [/^\/dependentes$/, dependentesPagina], [/^\/minha-loja(?:\/([0-9a-f-]{36}))?(?:\?.*)?$/, (...a) => (VITRINE_LIGADA || ehAdmin() || ehLojista ? minhaLoja(...a) : lojasEmBreve())], [/^\/unidade\/nova$/, novaUnidade], [new RegExp(`^/unidade/${ID}$`), unidade], [/^\/convite\/([^/]+)$/, conviteLink],
   [/^\/recuperar$/, recuperar], [/^\/seguranca$/, seguranca], [/^\/termos$/, termos], [/^\/uso$/, termosDeUso], [/^\/privacidade$/, privacidade], [/^\/cancelamento$/, cancelamento],
+  // Por último: /nome-do-campo/nome-do-jogo e /nome-do-campo
+  [/^\/([a-z0-9-]+)\/([a-z0-9-]+)\/?(?:\?.*)?$/, jogoPorNome], [/^\/([a-z0-9-]+)\/?(?:\?.*)?$/, campoPorNome],
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
@@ -1428,21 +1461,21 @@ const rotas = AREA === 'site' ? [
 let navegacao = 0;
 async function rotear() {
   const atual = ++navegacao;
-  rotear.carregando = Date.now();
+  rotear.carregando = Date.now(); window.PAGINA_ID = null;
   await pararLeitor();
   renderNav();
   if (AREA !== 'site' && user && typeof carregarMenuPainel === 'function' && !MENU_PAINEL) carregarMenuPainel().then(() => renderLateral()).catch(() => {});
-  const bruto = location.hash.slice(1) || ROTA_INICIAL || '/';
+  const bruto = hashAtual().slice(1) || ROTA_INICIAL || '/';
   const caminho = typeof separarSecao === 'function' ? separarSecao(bruto) : bruto;
   // Mesma tela de novo (depois de salvar): não pisca "Carregando" e a tela fica onde estava
-  const mesmaTela = rotear.ultima === location.hash, yAntes = window.scrollY;
-  rotear.ultima = location.hash;
+  const mesmaTela = rotear.ultima === hashAtual(), yAntes = window.scrollY;
+  rotear.ultima = hashAtual();
   if (user && perfil?.precisa_trocar_senha && caminho !== '/senha') { location.hash = '#/senha'; return; }
   // Conta com verificação em duas etapas também pede o código na área do jogador/lojista
   if (AREA === 'site' && user) { const nv = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (nv.data && nv.data.currentLevel === 'aal1' && nv.data.nextLevel === 'aal2' && await pedirCodigo()) return; }
   if (typeof bloqueioAdminJogador === 'function' && bloqueioAdminJogador(caminho)) return;
   if (AREA !== 'site') {
-    if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', location.hash || '#/'); entrar(); return; }
+    if (!user && caminho !== '/recuperar') { if (caminho !== '/entrar') sessionStorage.setItem('voltar', hashAtual() || '#/'); entrar(); return; }
     if (!user) { recuperar(); return; }
     // Conta com verificação em duas etapas: pede o código antes de abrir o painel
     const nivel = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -1452,8 +1485,10 @@ async function rotear() {
   }
   if (typeof portaApp === 'function' && portaApp(caminho)) return;
   if (user && (AREA === 'equipe' || /^\/minha-loja/.test(caminho)) && typeof bloqueadoPorPagamento === 'function' && await bloqueadoPorPagamento(caminho)) return;
+  // Endereço com parâmetros de campanha (?utm_..., ?fbclid...) abre a mesma página
+  const semParametros = caminho.split('?')[0] || '/';
   for (const [re, fn] of rotas) {
-    const m = caminho.match(re);
+    const m = caminho.match(re) || (semParametros !== caminho ? semParametros.match(re) : null);
     if (!m) continue;
     if (!mesmaTela) app.innerHTML = '<p class="carregando">Carregando…</p>';
     if (AREA === 'site') tituloPagina('');
@@ -1467,7 +1502,7 @@ async function rotear() {
     window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;
   }
-  app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="#/">Voltar ao início</a></div>';
+  app.innerHTML = '<div class="caixa"><h2>Página não encontrada</h2><a class="btn sec" href="/">Voltar ao início</a></div>';
 }
 
 // Toque rápido entre telas: uma tela antiga que termina de carregar depois não pode apagar a tela nova
@@ -1487,7 +1522,14 @@ const ROTAS_EM_CURSO = new Map(), ROTAS_VELHAS = new Set(); // telas que ainda c
       d.set.call(this, v);
     } });
 })();
-window.addEventListener('hashchange', rotear);
+window.addEventListener('hashchange', () => {
+  // Link antigo ou trecho do sistema que ainda usa "#/...": vira endereço limpo antes de abrir a tela
+  if (URL_LIMPA && /^#\//.test(location.hash)) history.replaceState(null, '', location.hash.slice(1));
+  rotear();
+});
+if (URL_LIMPA) window.addEventListener('popstate', () => rotear());
+if (URL_LIMPA && /^#\//.test(location.hash)) history.replaceState(null, '', location.hash.slice(1));
+if (URL_LIMPA && /[?&]app=/.test(location.search)) { const p = new URLSearchParams(location.search); p.delete('app'); history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : '') + location.hash); }
 renderRodape();
 carregarMarketing().then(() => { if (temMarketing(MKT.config) && AREA === 'site') { $('.rodape nav')?.insertAdjacentHTML('beforeend', '<a href="#/privacidade" id="pref-cookies">Preferências de cookies</a>'); $('#pref-cookies')?.addEventListener('click', () => setTimeout(avisoConsentimento, 50)); } }).catch(() => {});
 if (AREA === 'site') carregarPrecos(); // já sai junto com a sessão

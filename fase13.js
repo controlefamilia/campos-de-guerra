@@ -110,7 +110,7 @@ function rastrear(nome, d = {}) {
 let ultimaPagina = '';
 function rastrearPagina() {
   if (!MKT.ligado) return;
-  const caminho = location.pathname + (location.hash || '#/').split('?')[0];
+  const caminho = AREA === 'site' ? hashAtual().slice(1).split('?')[0] : location.pathname + (hashAtual() || '#/').split('?')[0];
   if (caminho === ultimaPagina) return; ultimaPagina = caminho;
   const c = MKT.config;
   try {

@@ -15,7 +15,7 @@ async function faixaParceiros(local, temporadaId = null, seletor = null) {
   const html = lista.length ? `<div class="caixa patrocinio"><span class="chip cinza">Patrocinado</span><h2>${temporadaId ? 'Patrocinadores da temporada' : 'Patrocinadores'}</h2>
     <div class="faixa-logos">${lista.map((p) => `<a href="${esc(p.site_url)}" target="_blank" rel="sponsored noopener" data-parceiro="${p.id}" title="${esc(p.nome)}: abrir o site">
       ${p.logo_path ? `<img src="${esc(urlMidia(p.logo_path))}" alt="${esc(p.nome)}" loading="lazy">` : `<b>${esc(p.nome)}</b>`}<span>${esc(hostDe(p.site_url))}</span></a>`).join('')}</div></div>` : '';
-  if (local === 'home' && !/^(#\/?)?$/.test(location.hash)) return;
+  if (local === 'home' && !/^(#\/?)?$/.test(hashAtual())) return;
   if (alvo) alvo.innerHTML = html; else if (html) app.insertAdjacentHTML('beforeend', `<div data-faixa="${local}">${html}</div>`);
   if (!lista.length) return;
   medirParceiros(lista.map((p) => p.id), local);
@@ -54,7 +54,7 @@ async function beneficios() {
 }
 async function campanhasDoCampo(id) {
   const lista = (await q(sb.rpc('campanhas_ativas', { p_campo: id }))).filter((c) => c.status === 'ativa');
-  if (lista.length && location.hash.includes(id)) app.insertAdjacentHTML('beforeend', `<h2>Fidelidade neste campo</h2>${lista.map(cartaoCampanha).join('')}<a class="btn sec mini" href="#/beneficios">Ver todos os benefícios</a>`);
+  if (lista.length && hashAtual().includes(id)) app.insertAdjacentHTML('beforeend', `<h2>Fidelidade neste campo</h2>${lista.map(cartaoCampanha).join('')}<a class="btn sec mini" href="#/beneficios">Ver todos os benefícios</a>`);
 }
 
 // Painel: campanhas de um campo (gerente com a permissão) ou da plataforma (Admin Master, campoId nulo)

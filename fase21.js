@@ -146,7 +146,7 @@ async function escolhaDeTimePendente(forcarIngresso) {
     try {
       const r = await q(sb.rpc('escolher_time', { p_ingresso: i.id, p_time: b.dataset.escolher }));
       fecharModal(); aviso(`Pronto! Você está no time ${r.jogo_faccao}${r.jogo_numero ? ', operador #' + r.jogo_numero : ''}.`);
-      if (location.hash.startsWith('#/ingressos')) rotear();
+      if (hashAtual().startsWith('#/ingressos')) rotear();
     } catch (err) { fecharModal(); falha(err); }
   }));
 }
