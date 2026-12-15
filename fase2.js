@@ -778,7 +778,10 @@ async function financeiroFase2({ escopo, campoId, eventoId, podeEditar, lancs, e
     escopo === 'evento' ? q(sb.from('fechamentos').select('*, quem:profiles!fechamentos_fechado_por_fkey(nome)').eq('evento_id', eventoId).order('fechado_em', { ascending: false })) : [],
   ]);
   const atual = fechs.find((f) => !f.reaberto_em);
-  const R = atual?.resumo;
+  // Fechamentos antigos guardaram um resumo menor: completa com zero para não aparecer "NaN"
+  const R0 = atual?.resumo || {};
+  const R = atual ? { estornos: 0, alugueis: 0, outras_receitas: 0, despesas_pagas: 0, dinheiro_esperado: 0, ...R0,
+    ingressos_recebidos: R0.ingressos_recebidos ?? R0.receita_centavos ?? 0, resultado: R0.resultado ?? R0.receita_centavos ?? 0, entradas: R0.entradas ?? R0.ingressos ?? 0 } : null;
   const linhaResumo = (rot, v, forte) => `<tr><td>${rot}</td><td>${forte ? '<b>' + v + '</b>' : v}</td></tr>`;
   let fechamento = '';
   if (escopo === 'evento') {
