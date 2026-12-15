@@ -71,6 +71,7 @@ async function lojaAluguel(campoId) {
   const livresCombo = (c) => !comboOk(c) ? 0 : Math.min(...c.itens.map((ci) => { const it = eqPor(ci.equipamento_id);
     return Math.floor(Math.max(livres(it) - (CARRINHO[it.id] || 0) - usoCombos(it.id, c.id), 0) / ci.quantidade); }));
   const valorSeparado = (c) => c.itens.reduce((s, ci) => s + (eqPor(ci.equipamento_id)?.aluguel_centavos || 0) * ci.quantidade, 0);
+  const nomeCombo = (n) => /^combo\b/i.test(n || '') ? esc(n) : `Combo ${esc(n)}`;
   const itensDoCombo = (c) => c.itens.map((ci) => `${ci.quantidade}× ${esc(eqPor(ci.equipamento_id)?.nome || '?')}`).join(' · ');
   Object.keys(COMBOS_LJ).forEach((k) => { const c = combos.find((x) => x.id === k); if (!c || !comboOk(c)) delete COMBOS_LJ[k]; });
   Object.keys(CARRINHO).forEach((k) => { const it = ativos.find((i) => i.id === k); if (!it) delete CARRINHO[k]; else CARRINHO[k] = Math.min(CARRINHO[k], livres(it)); if (!CARRINHO[k]) delete CARRINHO[k]; });
@@ -142,7 +143,7 @@ async function lojaAluguel(campoId) {
     box.innerHTML = `<h2>Aluguel</h2>
       <div id="lj-operador"></div>
       <label>Jogo<select id="lj-jogo"><option value="">Sem jogo (para jogar em outro lugar)</option>${jogos.map((j) => `<option value="${j.id}">${esc(j.titulo)} · ${dataBR(j.data_inicio)}</option>`).join('')}</select></label>
-      <div class="lj-linhas">${linhas.length || linhasC.length ? linhasC.map((x) => `<div class="lj-linha"><span>${x.n}× Combo ${esc(x.c.nome)}</span><b>${brl(x.c.preco_centavos * x.n)}</b></div>`).join('') + linhas.map((x) => `<div class="lj-linha"><span>${x.n}× ${esc(x.it.nome)}</span><b>${brl(x.it.aluguel_centavos * x.n)}</b></div>`).join('') : '<p class="vazio">Use o + nos combos ou nos equipamentos para montar o aluguel.</p>'}</div>
+      <div class="lj-linhas">${linhas.length || linhasC.length ? linhasC.map((x) => `<div class="lj-linha"><span>${x.n}× ${nomeCombo(x.c.nome)}</span><b>${brl(x.c.preco_centavos * x.n)}</b></div>`).join('') + linhas.map((x) => `<div class="lj-linha"><span>${x.n}× ${esc(x.it.nome)}</span><b>${brl(x.it.aluguel_centavos * x.n)}</b></div>`).join('') : '<p class="vazio">Use o + nos combos ou nos equipamentos para montar o aluguel.</p>'}</div>
       <div class="lj-linha"><span>Subtotal</span><b>${brl(sub)}</b></div>
       <label class="lj-desconto">Desconto (R$)<input type="number" id="lj-desc-v" min="0" step="0.01" value="${esc(descAntes)}"></label>
       <div class="lj-linha lj-total"><span>Total</span><b id="lj-total">${brl(sub)}</b></div>
@@ -261,7 +262,7 @@ async function lojaAluguel(campoId) {
     $('#lj-lista').innerHTML = l.length ? `<div class="lj-alugueis">${l.map((x) => `<article class="lj-aluguel">
       <div class="pessoa-item fixo">${linhaPessoa(x.cliente || {})}</div>
       <div class="lj-al-info"><span>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'} · ${dataBR(x.created_at)}</span>
-        ${(x.combos || []).length ? `<span><b>${x.combos.map((c) => `${c.quantidade}× Combo ${esc(c.nome)}`).join(', ')}</b></span>` : ''}
+        ${(x.combos || []).length ? `<span><b>${x.combos.map((c) => `${c.quantidade}× ${nomeCombo(c.nome)}`).join(', ')}</b></span>` : ''}
         <span>${(x.itens || []).map((i) => `${i.quantidade}× ${esc(i.equipamento?.nome || '')}${i.equipamento?.consumivel ? ' <em>(consumível)</em>' : i.devolvido_em ? ' <em>(devolvido)</em>' : ''}`).join(', ')}</span>
         ${x.desconto_centavos ? `<span>Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</span>` : ''}${x.observacao ? `<span>${esc(x.observacao)}</span>` : ''}</div>
       <div class="lj-al-valor"><b>${brl(x.total_centavos)}</b>
