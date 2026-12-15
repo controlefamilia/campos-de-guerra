@@ -231,7 +231,9 @@ async function anuncios() {
     document.addEventListener('keydown', function esc1(ev) { if (ev.key === 'Escape') { fechar(); document.removeEventListener('keydown', esc1); } });
   };
   const agendar = () => { clearTimeout(fila); fila = setTimeout(() => encaixar().catch(() => {}), 350); };
-  document.addEventListener('DOMContentLoaded', () => { const app = document.getElementById('app'); if (app) new MutationObserver(agendar).observe(app, { childList: true }); });
+  // Liga já (a tela inicial pode abrir na hora, com dados guardados, antes do DOMContentLoaded) e confere uma vez
+  const ligar = () => { const app = document.getElementById('app'); if (!app || app.dataset.vigiaAnuncio) return; app.dataset.vigiaAnuncio = '1'; new MutationObserver(agendar).observe(app, { childList: true }); agendar(); };
+  ligar(); document.addEventListener('DOMContentLoaded', ligar);
   window.addEventListener('hashchange', () => { const app = document.getElementById('app'); if (app) delete app.dataset.vagas; });
 })();
 
