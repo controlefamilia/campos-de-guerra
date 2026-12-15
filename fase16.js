@@ -191,7 +191,7 @@ async function ativarPlano(token) {
 }
 
 /* ---------------- Admin Master: planos, preços, patrocínio e assinaturas ---------------- */
-const PUBLICO_PLANO = { comando: 'Comando (campo)', loja: 'Lojista', patrocinio: 'Patrocínio (interno)' };
+const PUBLICO_PLANO = { comando: 'Comando (campo)', loja: 'Lojista', patrocinio: 'Patrocínio (interno)', evento: 'Campeonato ou evento (pagamento único)', adicional: 'Adicional do Comando' };
 const SITUACAO_ASSINATURA = { aguardando: ['Aguardando 1º pagamento', 'alerta'], ativa: ['Ativa', 'ok'], atrasada: ['Pagamento atrasado', 'vermelho'], cancelada: ['Cancelada', 'cinza'] };
 async function planosAdmin() {
   if (!exigirLogin()) return;
@@ -200,10 +200,12 @@ async function planosAdmin() {
     q(sb.from('formas_pagamento_planos').select('*').order('ordem')).catch(() => [])]);
   const nomePlano = (c) => planos.find((p) => p.codigo === c)?.nome || c;
   const linha = (p) => `<tr><td data-rot="Plano"><b>${esc(p.nome)}</b><br><small class="vazio">${PUBLICO_PLANO[p.publico]}${p.ativo ? '' : ' · desativado'}</small></td>
-    <td data-rot="Mensal">${brl(p.preco_mensal_centavos)}</td><td data-rot="Anual">${brl(precoCiclo(p, 'anual'))}<br><small class="vazio">${p.meses_gratis_anual} meses grátis</small></td>
+    <td data-rot="Mensal">${p.cobranca === 'unica' ? `${brl(p.preco_mensal_centavos)}<br><small class="vazio">único · ${p.meses_validade || 1} meses</small>` : `${brl(p.preco_mensal_centavos)}${p.publico === 'adicional' ? '<br><small class="vazio">por usuário · mensal ou 1 mês</small>' : ''}`}${p.usuarios_inclusos && p.publico !== 'adicional' ? `<br><small class="vazio">${p.usuarios_inclusos} usuários</small>` : ''}</td>
+    <td data-rot="Anual">${p.cobranca === 'recorrente' ? `${brl(precoCiclo(p, 'anual'))}<br><small class="vazio">${p.meses_gratis_anual} meses grátis</small>` : '<span class="vazio">—</span>'}</td>
     <td><div class="acoes"><button class="btn sec mini" type="button" data-pl-editar="${p.codigo}">Editar</button>${p.publico === 'patrocinio' ? `<button class="btn mini" type="button" data-pl-link="${p.codigo}">Gerar link de pagamento</button>` : ''}</div></td></tr>`;
   const ativas = assin.filter((a) => a.status === 'ativa');
-  const mrr = ativas.reduce((t, a) => t + (a.ciclo === 'anual' ? Math.round(a.valor_centavos / 12) : a.valor_centavos), 0);
+  // Recorrente: só o que se repete (mensal e anual); evento e usuário extra de 1 mês são pagamento único
+  const mrr = ativas.filter((a) => a.ciclo !== 'unico').reduce((t, a) => t + (a.ciclo === 'anual' ? Math.round(a.valor_centavos / 12) : a.valor_centavos), 0);
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Planos e assinaturas</h1>
     <p class="sub">Preços e benefícios que aparecem na página de Planos. O que você muda aqui muda lá na hora. As assinaturas renovam sozinhas pelo Asaas.</p>
     <div class="acoes"><a class="btn sec mini" href="${RAIZ}#/planos" target="_blank" rel="noopener">Ver a página de Planos</a><a class="btn sec mini" href="#/painel/recebimentos">Recebimentos (Asaas)</a></div>
@@ -219,7 +221,7 @@ async function planosAdmin() {
       ${planos.some((p) => p.publico === 'patrocinio') ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Cota</th><th>Mensal</th><th>Anual</th><th></th></tr></thead><tbody>${planos.filter((p) => p.publico === 'patrocinio').map(linha).join('')}</tbody></table></div>` : '<p class="vazio">Nenhuma cota cadastrada ainda.</p>'}</div>
     <div class="caixa"><h2>Assinaturas</h2>${assin.length ? `<div class="tabela-box"><table class="cartoes-celular"><thead><tr><th>Cliente</th><th>Plano</th><th>Valor</th><th>Situação</th><th>Pago até</th><th>Cadastro</th></tr></thead><tbody>
       ${assin.map((a) => `<tr><td data-rot="Cliente"><b>${esc(a.cliente_nome)}</b><br><small class="vazio">${esc(a.cliente_email)}${a.ambiente === 'sandbox' ? ' · teste' : ''}</small></td><td data-rot="Plano">${esc(nomePlano(a.plano_codigo))}</td>
-        <td data-rot="Valor">${brl(a.valor_centavos)}<br><small class="vazio">${a.ciclo}</small></td><td data-rot="Situação"><span class="chip ${SITUACAO_ASSINATURA[a.status][1]}">${SITUACAO_ASSINATURA[a.status][0]}</span></td>
+        <td data-rot="Valor">${brl(a.valor_centavos)}<br><small class="vazio">${a.ciclo === 'unico' ? 'pagamento único' : a.ciclo}${a.quantidade > 1 ? ` · ${a.quantidade} usuários` : ''}</small></td><td data-rot="Situação"><span class="chip ${SITUACAO_ASSINATURA[a.status][1]}">${SITUACAO_ASSINATURA[a.status][0]}</span></td>
         <td data-rot="Pago até">${a.pago_ate ? diaBR(a.pago_ate) : '—'}</td><td data-rot="Cadastro">${a.convite_usado_em ? `<span class="chip ok">Feito em ${diaBR(a.convite_usado_em)}</span>` : a.status === 'ativa' ? `<button class="btn sec mini" type="button" data-pl-convite="${a.convite_token}" data-email="${esc(a.cliente_email)}" data-fone="${esc(a.cliente_telefone || '')}">Reenviar link</button>` : '—'}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio">Nenhuma assinatura ainda.</p>'}</div>`;
   $$('[data-forma-cfg]').forEach((c) => c.addEventListener('change', async () => {
@@ -245,8 +247,10 @@ function editarPlano(p) {
   const m = abrirModal(`<h2>${novo ? 'Nova cota de patrocínio' : 'Editar ' + esc(p.nome)}</h2><form id="pl-form"><div class="campos-form">
     <label>Nome<input id="pl-nome" required minlength="2" maxlength="60" value="${esc(p.nome)}"></label>
     <label>Frase de apoio (opcional)<input id="pl-sub" maxlength="120" value="${esc(p.subtitulo || '')}"></label>
-    <label>Preço mensal (R$)<input type="number" id="pl-preco" min="5" step="0.01" required value="${p.preco_mensal_centavos ? (p.preco_mensal_centavos / 100).toFixed(2) : ''}"></label>
-    <label>Meses grátis no anual<input type="number" id="pl-gratis" min="0" max="11" step="1" required value="${p.meses_gratis_anual}"></label>
+    <label>${p.cobranca === 'unica' ? 'Preço (pagamento único, R$)' : p.publico === 'adicional' ? 'Preço por usuário (R$)' : 'Preço mensal (R$)'}<input type="number" id="pl-preco" min="5" step="0.01" required value="${p.preco_mensal_centavos ? (p.preco_mensal_centavos / 100).toFixed(2) : ''}"></label>
+    ${p.cobranca === 'recorrente' || novo ? `<label>Meses grátis no anual<input type="number" id="pl-gratis" min="0" max="11" step="1" required value="${p.meses_gratis_anual}"></label>` : `<input type="hidden" id="pl-gratis" value="${p.meses_gratis_anual}">`}
+    ${['comando', 'evento'].includes(p.publico) ? `<label>Usuários inclusos (Comando e equipe)<input type="number" id="pl-usuarios" min="1" max="500" step="1" required value="${p.usuarios_inclusos || ''}"></label>` : ''}
+    ${p.cobranca === 'unica' ? `<label>Meses de uso<input type="number" id="pl-meses" min="1" max="24" step="1" required value="${p.meses_validade || 4}"></label>` : ''}
     <label>O que o plano libera (um por linha)<textarea id="pl-benef" rows="7">${esc((p.beneficios || []).join('\n'))}</textarea></label>
     <label class="inline"><input type="checkbox" id="pl-dest"${p.destaque ? ' checked' : ''}> Destacar na página</label>
     <label class="inline"><input type="checkbox" id="pl-ativo"${p.ativo ? ' checked' : ''}> À venda</label></div>
@@ -258,6 +262,8 @@ function editarPlano(p) {
     ev.preventDefault();
     const dados = { nome: $('#pl-nome', m).value.trim(), subtitulo: $('#pl-sub', m).value.trim() || null, preco_mensal_centavos: Math.round(parseFloat($('#pl-preco', m).value) * 100),
       meses_gratis_anual: parseInt($('#pl-gratis', m).value, 10), beneficios: $('#pl-benef', m).value.split('\n').map((x) => x.trim()).filter(Boolean), destaque: $('#pl-dest', m).checked, ativo: $('#pl-ativo', m).checked };
+    if ($('#pl-usuarios', m)) dados.usuarios_inclusos = parseInt($('#pl-usuarios', m).value, 10);
+    if ($('#pl-meses', m)) dados.meses_validade = parseInt($('#pl-meses', m).value, 10);
     try {
       if (novo) await q(sb.from('planos_venda').insert({ ...dados, codigo: 'patro_' + slug(dados.nome).replace(/-/g, '_').slice(0, 30), publico: 'patrocinio', ordem: 50 }));
       else await q(sb.from('planos_venda').update(dados).eq('codigo', p.codigo));
