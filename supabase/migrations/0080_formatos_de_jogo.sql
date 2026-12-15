@@ -250,7 +250,7 @@ create or replace function public.formato_tela(p_evento uuid, p_tela int) return
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.pode_formato(p_evento) then raise exception 'Seu login não controla a transmissão.'; end if;
-  update public.eventos set tv_tela = least(greatest(p_tela, 1), 9) where id = p_evento;
+  update public.eventos set tv_tela = least(greatest(p_tela, 1), 10) where id = p_evento;
 end $$;
 
 revoke all on function public.pode_formato(uuid), public.formato_salvar(uuid, text, jsonb), public.formato_equipe(uuid, text, text, uuid, text), public.formato_equipe_remover(uuid),
