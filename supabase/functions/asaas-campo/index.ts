@@ -338,7 +338,7 @@ async function consultar(u: any, d: any) {
 
 /* ---------------- Pagamento online do aluguel de equipamentos ---------------- */
 async function locacaoDoUsuario(uid: string, id: string) {
-  const { data } = await adm.from("locacoes").select("id, campo_id, cliente_id, total_centavos, pago, status, pagamento_modo, campo:campos(nome, pix_automatico)").eq("id", id).maybeSingle();
+  const { data } = await adm.from("locacoes").select("id, campo_id, cliente_id, total_centavos, pago, status, pagamento_modo, expira_em, campo:campos(nome, pix_automatico)").eq("id", id).maybeSingle();
   return data && data.cliente_id === uid ? data : null;
 }
 const respostaLoc = (cob: any) => ({ status: cob.status, valor_centavos: cob.valor_centavos, aluguel_centavos: cob.aluguel_centavos, taxa_centavos: cob.taxa_centavos ?? 0,
@@ -381,6 +381,10 @@ async function pagarLocacao(u: any, d: any) {
     }
   }
   if (l.pago) return erro("Este aluguel já está pago.");
+  if (l.expira_em && new Date(l.expira_em).getTime() < Date.now()) {
+    await adm.rpc("expirar_reservas_pendentes", { p_campo: l.campo_id });
+    return erro("O prazo de 30 minutos para pagar acabou e a reserva caiu. Faça uma nova reserva na página do campo.");
+  }
   if (l.total_centavos < 500) return erro("O valor mínimo para pagamento online é R$ 5,00. Pague na loja do campo.");
   const conta = comTaxa(l.total_centavos, metodo);
   const cpf = soDigitos(d?.cpf);

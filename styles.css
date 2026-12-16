@@ -1994,7 +1994,7 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-cf-novo .campos-form { margin-bottom: 8px; }
 
 /* Aluguel pelo site (operador, página do campo) */
-.al-op-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.al-op-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
 .al-op-item { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 10px; box-shadow: 0 3px 10px rgba(0,0,0,.22); }
 .al-op-item.sel { border-color: var(--caqui); }
 .al-op-item.esgotado { opacity: .5; }
@@ -2010,8 +2010,9 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .al-op-qtd b { min-width: 14px; text-align: center; font-size: 13px; }
 .al-op-fecha { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--borda); padding-top: 12px; max-width: 520px; }
 .al-op-fecha select { font-size: 16px; }
-.al-op-pag { border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.al-op-pag legend { font-size: 12px; color: var(--texto-2); padding: 0 4px; }
+.al-op-pag { border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 12px; margin: 0; font-size: 12.5px; color: var(--texto-2); }
+.al-op-pag b { color: var(--texto); }
+.lj-so-reserva { font-size: 12px; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 10px; }
 .al-op-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--texto-2); }
 .al-op-total b { font-size: 17px; color: var(--texto); }
 .al-op-fecha .vazio { font-size: 11.5px; }
