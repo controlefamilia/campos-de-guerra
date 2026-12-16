@@ -1,6 +1,7 @@
 // Pix do ingresso direto na conta Asaas de cada campo (o Comando cola a própria chave; nada passa pela conta da plataforma).
 // POST { acao: 'status' | 'conectar' | 'modo' | 'desconectar', campo_id }  → só quem gerencia a equipe do campo
 // POST { acao: 'pagar' | 'consultar', ingresso_id, cpf? }                  → quem comprou o ingresso
+// POST { acao: 'pagar_locacao' | 'consultar_locacao', locacao_id, metodo?, cpf? } → o operador paga o aluguel online
 // POST /asaas-campo/webhook/<campo_id>                                     → aviso do Asaas do campo (cabeçalho asaas-access-token)
 // A chave de API do campo fica criptografada na tabela campo_asaas (só o servidor lê e só esta função abre). Ela nunca volta para o navegador.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -335,6 +336,84 @@ async function consultar(u: any, d: any) {
   return json(await resposta(await conferir(cob)));
 }
 
+/* ---------------- Pagamento online do aluguel de equipamentos ---------------- */
+async function locacaoDoUsuario(uid: string, id: string) {
+  const { data } = await adm.from("locacoes").select("id, campo_id, cliente_id, total_centavos, pago, status, pagamento_modo, campo:campos(nome, pix_automatico)").eq("id", id).maybeSingle();
+  return data && data.cliente_id === uid ? data : null;
+}
+const respostaLoc = (cob: any) => ({ status: cob.status, valor_centavos: cob.valor_centavos, aluguel_centavos: cob.aluguel_centavos, taxa_centavos: cob.taxa_centavos ?? 0,
+  metodo: cob.metodo || "pix", pix: cob.pix_copiaecola ? { copiaecola: cob.pix_copiaecola, imagem: cob.pix_imagem } : null, teste: cob.ambiente === "sandbox", pagina: cob.invoice_url });
+
+async function conferirLoc(cob: any, cfg?: any) {
+  if (cob.status !== "pendente") return cob;
+  const conf = cfg ?? await configCampo(cob.campo_id);
+  if (!conf) return cob;
+  try {
+    const p = await asaas(conf.ambiente, conf.chave_api, `/payments/${cob.asaas_pagamento_id}`);
+    if (STATUS_PAGO.includes(p?.status)) return await liberarLoc(cob);
+    if (p?.deleted) { await adm.from("locacao_cobrancas").update({ status: "cancelado" }).eq("id", cob.id); return { ...cob, status: "cancelado" }; }
+  } catch { /* mantém pendente */ }
+  return cob;
+}
+async function liberarLoc(cob: any) {
+  const { data: virou } = await adm.from("locacao_cobrancas").update({ status: "pago", pago_em: new Date().toISOString() }).eq("id", cob.id).eq("status", "pendente").select().maybeSingle();
+  if (!virou) return { ...cob, status: "pago" };
+  await adm.rpc("confirmar_locacao_asaas", { p_locacao: cob.locacao_id, p_metodo: cob.metodo || "pix" });
+  return virou;
+}
+
+async function pagarLocacao(u: any, d: any) {
+  if (!UUID.test(String(d?.locacao_id ?? ""))) return erro("Aluguel inválido.");
+  const l: any = await locacaoDoUsuario(u.user.id, d.locacao_id);
+  if (!l) return erro("Aluguel não encontrado.", 404);
+  if (l.status === "cancelado") return erro("Esta reserva foi cancelada.");
+  const cfg = await configCampo(l.campo_id);
+  if (!cfg || !l.campo?.pix_automatico) return erro("Este campo não recebe pagamento online. Pague na loja do campo.");
+  const metodo = ["pix", "debito", "credito"].includes(d?.metodo) ? d.metodo : "pix";
+  const { data: ja } = await adm.from("locacao_cobrancas").select("*").eq("locacao_id", l.id).in("status", ["pendente", "pago"]).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (ja) {
+    const r = await conferirLoc(ja, cfg);
+    if (r.status === "pago") return json(respostaLoc(r));
+    if (r.status === "pendente" && (ja.metodo || "pix") === metodo && ja.aluguel_centavos === l.total_centavos) return json(respostaLoc(r));
+    if (r.status === "pendente") {
+      try { await asaas(cfg.ambiente, cfg.chave_api, `/payments/${ja.asaas_pagamento_id}`, "DELETE"); } catch { /* segue */ }
+      await adm.from("locacao_cobrancas").update({ status: "cancelado" }).eq("id", ja.id);
+    }
+  }
+  if (l.pago) return erro("Este aluguel já está pago.");
+  if (l.total_centavos < 500) return erro("O valor mínimo para pagamento online é R$ 5,00. Pague na loja do campo.");
+  const conta = comTaxa(l.total_centavos, metodo);
+  const cpf = soDigitos(d?.cpf);
+  if (cpf.length !== 11 && cpf.length !== 14) return erro(`Informe o CPF de quem está pagando (o Asaas exige para gerar o pagamento por ${NOMES_METODO[metodo]}).`, 422);
+  const { data: perfil } = await adm.from("profiles").select("nome, email, telefone").eq("id", u.user.id).maybeSingle();
+  const reais = (x: number) => "R$ " + (x / 100).toFixed(2).replace(".", ",");
+  try {
+    const busca = await asaas(cfg.ambiente, cfg.chave_api, `/customers?cpfCnpj=${cpf}&limit=1`);
+    const cliente = busca?.data?.[0] ?? await asaas(cfg.ambiente, cfg.chave_api, "/customers", "POST", {
+      name: perfil?.nome || u.user.email, cpfCnpj: cpf, email: perfil?.email || u.user.email, mobilePhone: soDigitos(perfil?.telefone) || undefined, notificationDisabled: true });
+    const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", {
+      customer: cliente.id, billingType: metodo === "pix" ? "PIX" : "CREDIT_CARD", value: conta.total / 100, dueDate: hoje(), externalReference: "aluguel:" + l.id,
+      description: `Aluguel de equipamentos ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${l.campo?.nome ?? ""} · Airsoft Base Brasil`.slice(0, 500) });
+    const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
+    const { data: nova, error } = await adm.from("locacao_cobrancas").insert({ locacao_id: l.id, campo_id: l.campo_id, asaas_pagamento_id: p.id,
+      valor_centavos: conta.total, aluguel_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
+      pix_copiaecola: q?.payload ?? null, pix_imagem: q?.encodedImage ?? null, invoice_url: p.invoiceUrl ?? null, ambiente: cfg.ambiente, criado_por: u.user.id }).select().single();
+    if (error) throw new Error(error.message);
+    return json(respostaLoc(nova));
+  } catch (e) {
+    return erro(`O Asaas do campo recusou o pagamento por ${NOMES_METODO[metodo]}: ` + (e as Error).message, 502);
+  }
+}
+
+async function consultarLocacao(u: any, d: any) {
+  if (!UUID.test(String(d?.locacao_id ?? ""))) return erro("Aluguel inválido.");
+  const l: any = await locacaoDoUsuario(u.user.id, d.locacao_id);
+  if (!l) return erro("Aluguel não encontrado.", 404);
+  const { data: cob } = await adm.from("locacao_cobrancas").select("*").eq("locacao_id", l.id).in("status", ["pendente", "pago"]).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  if (!cob) return json({ status: l.pago ? "pago" : "nenhum" });
+  return json(respostaLoc(await conferirLoc(cob)));
+}
+
 async function webhook(req: Request, campo: string) {
   if (!UUID.test(campo)) return erro("não encontrado", 404);
   const { data: cfg } = await adm.from("campo_asaas").select("aviso_token").eq("campo_id", campo).maybeSingle();
@@ -343,7 +422,14 @@ async function webhook(req: Request, campo: string) {
   const p = corpo?.payment;
   if (!p?.id) return json({ ok: true });
   const { data: cob } = await adm.from("ingresso_cobrancas").select("*").eq("asaas_pagamento_id", p.id).eq("campo_id", campo).maybeSingle();
-  if (!cob) return json({ ok: true });
+  if (!cob) {
+    const { data: cl } = await adm.from("locacao_cobrancas").select("*").eq("asaas_pagamento_id", p.id).eq("campo_id", campo).maybeSingle();
+    if (!cl) return json({ ok: true });
+    if (STATUS_PAGO.includes(p.status) && cl.status === "pendente") await liberarLoc(cl);
+    else if (corpo.event === "PAYMENT_REFUNDED" && cl.status === "pago") await adm.from("locacao_cobrancas").update({ status: "estornado" }).eq("id", cl.id);
+    else if (corpo.event === "PAYMENT_DELETED" && cl.status === "pendente") await adm.from("locacao_cobrancas").update({ status: "cancelado" }).eq("id", cl.id);
+    return json({ ok: true });
+  }
   if (STATUS_PAGO.includes(p.status) && cob.status === "pendente") await liberar(cob);
   else if (corpo.event === "PAYMENT_REFUNDED" && cob.status === "pago") await adm.from("ingresso_cobrancas").update({ status: "estornado" }).eq("id", cob.id);
   else if (corpo.event === "PAYMENT_DELETED" && cob.status === "pendente") await adm.from("ingresso_cobrancas").update({ status: "cancelado" }).eq("id", cob.id);
@@ -362,6 +448,8 @@ Deno.serve(async (req) => {
     const d = await req.json().catch(() => ({}));
     if (d?.acao === "pagar") return await pagar(u, d);
     if (d?.acao === "consultar") return await consultar(u, d);
+    if (d?.acao === "pagar_locacao") return await pagarLocacao(u, d);
+    if (d?.acao === "consultar_locacao") return await consultarLocacao(u, d);
     const campo = String(d?.campo_id ?? "");
     if (!UUID.test(campo)) return erro("Campo inválido.");
     if (!(await podeConfigurar(u, campo))) return erro("Só o Comando do campo pode mexer no recebimento.", 403);
@@ -379,6 +467,11 @@ Deno.serve(async (req) => {
       const cfg = await configCampo(campo);
       if (cfg?.ambiente !== "sandbox") return erro("Simulação só existe com chave de Sandbox.");
       const { data: cob } = await adm.from("ingresso_cobrancas").select("*").eq("campo_id", campo).eq("status", "pendente").order("criado_em", { ascending: false }).limit(1).maybeSingle();
+      const { data: cl } = await adm.from("locacao_cobrancas").select("*").eq("campo_id", campo).eq("status", "pendente").order("criado_em", { ascending: false }).limit(1).maybeSingle();
+      if (cl && (!cob || cl.criado_em > cob.criado_em)) {
+        await asaas("sandbox", cfg.chave_api, `/sandbox/payment/${cl.asaas_pagamento_id}/confirm`, "POST", {});
+        return json(respostaLoc(await conferirLoc(cl, cfg)));
+      }
       if (!cob) return erro("Nenhum Pix pendente neste campo.");
       await asaas("sandbox", cfg.chave_api, `/sandbox/payment/${cob.asaas_pagamento_id}/confirm`, "POST", {});
       return json(await resposta(await conferir(cob, cfg)));

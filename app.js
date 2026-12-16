@@ -354,6 +354,7 @@ async function campo(id) {
       <div class="duas"><div id="cal"></div><div id="cal-lista"></div></div></div>
     <div><p class="rotulo">// Agenda do campo</p><h2>Próximos jogos</h2></div>
     ${futuros.length ? `<div class="agenda-lista">${futuros.map(linhaEvento).join('')}</div>` : '<p class="vazio">Nenhum jogo aberto neste campo agora. Veja o calendário acima ou a agenda completa.</p><div class="acoes"><a class="btn sec" href="#/eventos">Ver todos os jogos</a></div>'}
+    <div class="caixa al-op" id="aluguel-campo" hidden></div>
     <div class="caixa" id="social-campo"></div>
     <div class="caixa"><h2>Jogos anteriores</h2>
       ${passados.length ? `<div class="tabela-box"><table><tbody>${passados.map((e) => `<tr><td>${dataBR(e.data_inicio)}</td><td><a href="${urlJogo(e)}">${esc(e.titulo)}</a></td><td>${esc(e.modalidade)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Ainda não há jogos realizados neste campo.</p>'}</div>`;
@@ -377,6 +378,7 @@ async function campo(id) {
   $('#cal-prox').addEventListener('click', () => { ref = new Date(ref.getFullYear(), ref.getMonth() + 1, 1); desenharCal(); });
   desenharCal();
   socialDoCampo(c).catch(() => {});
+  if (typeof aluguelNoCampo === 'function') aluguelNoCampo(c, futuros).catch(() => {});
 }
 
 function baixarIcs(e) {

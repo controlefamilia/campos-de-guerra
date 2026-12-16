@@ -1992,3 +1992,40 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-cf-novo-bt { align-self: flex-start; margin: 2px 0 6px; }
 .lj-cf-novo { padding: 10px; margin: 4px 0 8px; border-radius: 12px; background: var(--painel-2); border: 1px dashed var(--borda-forte); }
 .lj-cf-novo .campos-form { margin-bottom: 8px; }
+
+/* Aluguel pelo site (operador, página do campo) */
+.al-op-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.al-op-item { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; align-items: center; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 10px; box-shadow: 0 3px 10px rgba(0,0,0,.22); }
+.al-op-item.sel { border-color: var(--caqui); }
+.al-op-item.esgotado { opacity: .5; }
+.al-op-item img, .al-op-sem { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: var(--painel); border: 1px solid var(--borda); display: block; }
+.al-op-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.al-op-txt b { font-size: 13px; line-height: 1.2; }
+.al-op-txt small { font-size: 11px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.al-op-preco { font-size: 12.5px; font-weight: 600; color: var(--caqui-claro); display: flex; gap: 6px; align-items: baseline; }
+.al-op-preco em { font-style: normal; font-weight: 400; font-size: 11px; color: var(--texto-2); }
+.al-op-qtd { display: flex; align-items: center; gap: 6px; }
+.al-op-qtd button { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 8px; border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto); font-size: 15px; line-height: 1; cursor: pointer; }
+.al-op-qtd button:disabled { opacity: .35; cursor: default; }
+.al-op-qtd b { min-width: 14px; text-align: center; font-size: 13px; }
+.al-op-fecha { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--borda); padding-top: 12px; max-width: 520px; }
+.al-op-fecha select { font-size: 16px; }
+.al-op-pag { border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.al-op-pag legend { font-size: 12px; color: var(--texto-2); padding: 0 4px; }
+.al-op-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--texto-2); }
+.al-op-total b { font-size: 17px; color: var(--texto); }
+.al-op-fecha .vazio { font-size: 11.5px; }
+.pag-opcao.sel { border-color: var(--caqui); }
+.lj-al-atraso { color: var(--alerta); font-weight: 600; }
+/* Reserva na ficha da equipe */
+.lj-loc.reserva { border-color: var(--caqui-escuro); }
+.lj-loc-status { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.lj-loc-sep { font-size: 11px; color: var(--caqui-claro); border: 1px solid var(--borda-forte); border-radius: 8px; padding: 3px 8px; }
+.lj-liberar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; background: var(--painel); border: 1px solid var(--borda-forte); border-radius: var(--r-m); padding: 10px; }
+.lj-liberar label { font-size: 12px; }
+.lj-liberar input, .lj-liberar select { font-size: 16px; }
+.lj-liberar .acoes { grid-column: 1 / -1; justify-content: flex-end; }
+.lj-liberar[hidden], .lj-loc-pe[hidden] { display: none; }
+.lj-aba-res { background: var(--alerta); color: #10120F; }
+.lj-site-toggle { background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 9px 12px; font-size: 12.5px; }
+@media (max-width: 560px) { .lj-liberar { grid-template-columns: 1fr; } .al-op-grade { grid-template-columns: 1fr; } }
