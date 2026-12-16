@@ -142,11 +142,34 @@ async function sitemap(origem) {
 
 const TIPOS = { '': 'inicio', eventos: 'eventos', campos: 'campos', guia: 'guia', calculadora: 'calculadora', evento: 'evento', campo: 'campo', operador: 'operador', unidade: 'unidade', airsoft: 'airsoft' };
 
+// Últimas postagens do Instagram para o rodapé do site. Com IG_TOKEN (app da Meta) busca as 3 últimas;
+// sem a chave, ou se a Meta falhar, mostra 3 artes da marca. Guarda por 1 hora na borda.
+const IG_PERFIL = 'https://www.instagram.com/airsoftbasebrasil/';
+async function instagram(context, origem) {
+  const reserva = [1, 2, 3].map((n) => ({ img: `${origem}/assets/instagram/${n}.webp`, link: IG_PERFIL, alt: 'Post da Airsoft Base Brasil no Instagram' }));
+  const resposta = (posts, idade) => new Response(JSON.stringify({ perfil: IG_PERFIL, posts }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${idade}` } });
+  const token = context.env.IG_TOKEN;
+  if (!token) return resposta(reserva, 3600);
+  const chave = new Request(`${origem}/api/instagram?__c=1`);
+  const guardada = await caches.default.match(chave).catch(() => null);
+  if (guardada) return guardada;
+  try {
+    const r = await fetch(`https://graph.instagram.com/me/media?fields=media_type,media_url,thumbnail_url,permalink,caption&limit=3&access_token=${encodeURIComponent(token)}`);
+    const j = await r.json();
+    const posts = (j.data || []).map((m) => ({ img: m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url, link: m.permalink, alt: (m.caption || 'Post da Airsoft Base Brasil no Instagram').slice(0, 120) })).filter((x) => x.img && x.link);
+    if (posts.length < 3) return resposta(reserva, 600);
+    const resp = resposta(posts, 3600);
+    context.waitUntil(caches.default.put(chave, resp.clone()).catch(() => {}));
+    return resp;
+  } catch { return resposta(reserva, 600); }
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   ({ SB, KEY } = /^teste\./.test(url.hostname) ? TESTE : OFICIAL);
   if (context.request.method !== 'GET') return context.next();
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
+  if (url.pathname === '/api/instagram') return instagram(context, url.origin);
   const teste = /^teste\./.test(url.hostname);
   // O site de teste nunca entra no Google (senão concorre com o oficial)
   if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
