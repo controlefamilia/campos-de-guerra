@@ -3,6 +3,14 @@
 
 alter table public.ingressos add column if not exists time_pela_equipe boolean not null default false;
 
+-- Quem pode realocar: o Comando do campo (quem gerencia a equipe) e o admin do site
+create or replace function public.pode_realocar(p_evento uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.is_admin() or exists (select 1 from public.eventos e where e.id = p_evento and public.gerente_do_campo(e.campo_id));
+$$;
+revoke all on function public.pode_realocar(uuid) from public, anon;
+grant execute on function public.pode_realocar(uuid) to authenticated;
+
 create or replace function public.definir_time(p_ingresso uuid, p_faccao text)
 returns public.ingressos language plpgsql security definer set search_path to '' as $$
 declare v public.ingressos; v_num integer; t public.jogo_times; v_ocup int; e public.eventos; v_antes text;
@@ -11,6 +19,10 @@ begin
   if not found then raise exception 'Ingresso não encontrado.'; end if;
   if not (public.pode_ler_qr(v.evento_id) or public.pode_jogo(v.evento_id, true) or public.gerencia_times(v.evento_id)) then raise exception 'Seu login não pode definir o time deste jogador.'; end if;
   v_antes := v.jogo_faccao;
+  -- Colocar no time quem está sem time: portaria, arbitragem e Comando. Trocar ou tirar quem já tem time: só o Comando.
+  if v.jogo_faccao is not null and v.jogo_faccao is distinct from btrim(coalesce(p_faccao, '')) and not public.pode_realocar(v.evento_id) then
+    raise exception 'Só o Comando do campo pode trocar ou tirar jogadores de time.';
+  end if;
   if coalesce(btrim(p_faccao), '') = '' then
     -- Tirado do time: volta a poder escolher (no jogo com escolha online)
     update public.ingressos set jogo_faccao = null, time_pela_equipe = false where id = p_ingresso returning * into v; return v;

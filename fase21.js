@@ -12,10 +12,11 @@ const PALETA_NOVO_TIME = ['#E5484D', '#3E8ED0', '#46A758', '#F5C542', '#A970FF',
 async function timesDoJogoPainel(e) {
   const alvo = $('#times-jogo'); if (!alvo) return;
   const podeModo = e.podeModo !== false;
-  const [times, ops, membros] = await Promise.all([
+  const [times, ops, membros, podeMover] = await Promise.all([
     q(sb.rpc('times_do_jogo', { p_evento: e.id })),
     q(sb.rpc('operadores_do_jogo', { p_evento: e.id })).catch(() => []),
     q(sb.rpc('membros_dos_times', { p_evento: e.id })).catch(() => []),
+    q(sb.rpc('pode_realocar', { p_evento: e.id })).catch(() => false), // trocar ou tirar de time: só o Comando
   ]);
   const reservados = (time) => membros.filter((m) => m.time_nome === time && !m.pago);
   const modo = e.escolha_time === 'online' ? 'online' : 'campo';
@@ -24,7 +25,7 @@ async function timesDoJogoPainel(e) {
   const aguardando = semTime.filter(dentro), foraAinda = semTime.filter((o) => !dentro(o));
   const nomeOp = (o) => `${o.jogo_numero ? '#' + o.jogo_numero + ' · ' : ''}${esc(o.nome || 'Operador')}`;
   const pelaEquipe = new Set(membros.filter((m) => m.pela_equipe).map((m) => m.ingresso_id));
-  const moverSel = (id, atual) => `<select class="tm-mover" data-tm-mover="${id}" aria-label="Mover para outro time"><option value="">Mover</option>${times.filter((t) => t.nome !== atual).map((t) => {
+  const moverSel = (id, atual) => !podeMover ? '' : `<select class="tm-mover" data-tm-mover="${id}" aria-label="Mover para outro time"><option value="">Mover</option>${times.filter((t) => t.nome !== atual).map((t) => {
       const cheio = t.vagas && t.ocupadas >= t.vagas; return `<option value="${esc(t.nome)}"${cheio ? ' disabled' : ''}>${esc(t.nome)}${cheio ? ' (completo)' : ''}</option>`; }).join('')}<option value="__tirar">Tirar do time</option></select>`;
   const reservado = (m, t) => `<div class="tm-membro tm-reserva"><span class="pessoa-txt"><b>${esc(m.nome)}${m.codigo ? ' #' + m.codigo : ''}</b><span>reservado, aguardando pagamento${m.pela_equipe ? ' · colocado pelo campo' : ''}</span></span>${moverSel(m.ingresso_id, t)}</div>`;
   const membro = (o) => `<div class="tm-membro">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b>
@@ -33,8 +34,8 @@ async function timesDoJogoPainel(e) {
   const botoesTime = (o) => times.map((t) => { const cheio = t.vagas && t.ocupadas >= t.vagas;
     return `<button type="button" class="tm-por" style="--cor:${esc(t.cor)}" data-tm-por="${o.id}" data-nome="${esc(t.nome)}" ${cheio ? 'disabled title="Time completo"' : ''}>${esc(t.nome)}</button>`; }).join('');
   alvo.innerHTML = `${podeModo ? `<div class="jg-tipos tm-modos" role="tablist">${MODOS_TIME.map(([k, r]) => `<button type="button" data-tm-modo="${k}" class="${k === modo ? 'ativa' : ''}">${r}</button>`).join('')}</div>` : ''}
-    <p class="sub">${modo === 'online' ? 'O jogador escolhe o time logo ao reservar, no site e no app: reservado aparece em amarelo e, quando o pagamento é confirmado, fica no time de vez. Cancelado sai do time. Times completos ficam bloqueados. Para equilibrar o jogo, use "Mover" na linha de cada pessoa: quem é realocado recebe um aviso e não troca mais de time sozinho.'
-      : 'Depois que a pessoa entra pela portaria, ela aparece em "Esperando time". Toque no time de cada uma: o número e a cor saem na hora e já valem para o mapa ao vivo. Para trocar alguém de time, use "Mover" na linha da pessoa.'}</p>
+    <p class="sub">${modo === 'online' ? 'O jogador escolhe o time logo ao reservar, no site e no app: reservado aparece em amarelo e, quando o pagamento é confirmado, fica no time de vez. Cancelado sai do time. Times completos ficam bloqueados. Para equilibrar o jogo, use "Mover" na linha de cada pessoa: quem é realocado recebe um aviso e não troca mais de time sozinho. Só o Comando pode trocar jogadores de time.'
+      : 'Depois que a pessoa entra pela portaria, ela aparece em "Esperando time". Toque no time de cada uma: o número e a cor saem na hora e já valem para o mapa ao vivo. Para trocar alguém de time, o Comando usa "Mover" na linha da pessoa.'}</p>
     ${times.length ? `<div class="tm-espera"><h3>Esperando time (${aguardando.length})</h3>
       ${aguardando.length ? aguardando.map((o) => `<div class="tm-linha-op">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b><span>${o.codigo ? '#' + o.codigo : ''}</span></span>
         <div class="tm-botoes">${botoesTime(o)}</div></div>`).join('') : '<p class="vazio">Ninguém esperando. Quem passar pela portaria aparece aqui.</p>'}
