@@ -71,7 +71,7 @@ async function evento(id) {
       ${chamado ? `<div class="pix"><b>Chegou a sua vez</b><span>${minha.quantidade} ${minha.quantidade > 1 ? 'vagas reservadas' : 'vaga reservada'} para você até ${dataBR(minha.expira_em)}.</span></div>` : ''}
       ${aVenda.length ? `<div class="grupo-radio"><b>Ingresso</b>${aVenda.map((l, i) => `<label class="inline"><input type="radio" name="lote" value="${l.id}" data-preco="${l.preco_centavos}"${i ? '' : ' checked'}> <span>${esc(l.nome)} · ${brl(l.preco_centavos)}${l.quantidade ? ` <span class="vazio">(restam ${l.quantidade - l.vendidos})</span>` : ''}${l.fim_venda ? ` <span class="vazio">até ${dataBR(l.fim_venda)}</span>` : ''}</span></label>`).join('')}</div>` : ''}
       <div class="operadores-compra"><b>Quem vai jogar</b><div id="lista-op"></div>
-        <div class="busca-op"><label>Comprar também para outro operador cadastrado<input id="op-termo" placeholder="nickname ou e-mail" autocomplete="off" autocapitalize="none"></label><button class="btn sec mini" type="button" id="op-add">Adicionar</button></div>
+        <div class="busca-op"><label>Comprar também para outro operador cadastrado<input id="op-termo" type="search" placeholder="Digite o nome, nick ou #número" autocomplete="off" autocapitalize="none"></label><button class="btn sec mini" type="button" id="op-add">Adicionar</button></div>
         <div class="acoes" id="op-deps"></div></div>
       ${online ? `<div class="grupo-radio formas-online"><b>Como você vai pagar</b>
         <label class="inline"><input type="radio" name="metodo" value="pix" checked> Pix</label>
@@ -152,9 +152,9 @@ async function evento(id) {
       const d = deps.find((x) => x.id === b.dataset.opDep); ops.push({ id: d.id, nome: d.nome, nickname: d.nickname, menor: true }); desenhar();
     }));
   };
-  const adicionar = async () => {
-    const termo = $('#op-termo').value.trim();
-    if (termo.length < 3) return aviso('Digite o nickname ou o e-mail do operador.', true);
+  const adicionar = async (escolhido) => {
+    const termo = escolhido || $('#op-termo').value.trim();
+    if (termo.length < 2) return aviso('Digite o nome, nick ou #número do operador e toque nele na lista.', true);
     if (ops.length >= maxOp) return aviso(`Limite de ${maxOp} ingressos nesta compra.`, true);
     try {
       const r = (await q(sb.rpc('buscar_operador_compra', { p_termo: termo })))[0];
@@ -165,7 +165,8 @@ async function evento(id) {
       $('#op-termo').value = ''; desenhar();
     } catch (err) { falha(err); }
   };
-  $('#op-add').addEventListener('click', adicionar);
+  $('#op-add').addEventListener('click', () => adicionar());
+  sugestoesPessoa($('#op-termo'), { aoEscolher: (p) => adicionar(p.id) });
   $('#op-termo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); adicionar(); } });
   desenhar();
   $$('input[name=lote], input[name=metodo]').forEach((r) => r.addEventListener('change', desenhar));
@@ -324,13 +325,15 @@ async function ingressos() {
   }));
   $$('[data-transferir]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.transferir;
-    b.outerHTML = `<form class="campos-form" data-form-transf="${id}"><label>Nickname ou e-mail do operador cadastrado<input data-tf-termo required minlength="3" autocomplete="off" autocapitalize="none"></label>
+    b.outerHTML = `<form class="campos-form" data-form-transf="${id}"><label>Operador cadastrado (nome, nick ou #número)<input data-tf-termo type="search" required minlength="2" autocomplete="off" autocapitalize="none"></label>
       <button class="btn mini" type="submit">Buscar operador</button><p data-tf-res></p></form>`;
-    const f = $(`[data-form-transf="${id}"]`);
+    const f = $(`[data-form-transf="${id}"]`), tf = $('[data-tf-termo]', f);
+    tf.addEventListener('input', () => { delete f.dataset.pessoa; });
+    sugestoesPessoa(tf, { aoEscolher: (p) => { tf.value = p.usuario || p.nome; f.dataset.pessoa = p.id; f.requestSubmit(); } });
     f.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
-        const r = (await q(sb.rpc('buscar_operador_compra', { p_termo: $('[data-tf-termo]', f).value })))[0];
+        const r = (await q(sb.rpc('buscar_operador_compra', { p_termo: f.dataset.pessoa || tf.value })))[0];
         const res = $('[data-tf-res]', f);
         if (!r) { res.textContent = 'Nenhum operador com esse nickname ou e-mail. A pessoa precisa ter cadastro no site.'; return; }
         if (r.impedimento) { res.textContent = r.impedimento; return; }
@@ -636,8 +639,7 @@ async function leitor(id) {
     if (termoAtual === null) return;
     const termo = termoAtual.toLowerCase(), dig = termoAtual.replace(/\D/g, '');
     const semHash = termo.replace(/^[#@]/, '');
-    const lista = listaLocal().filter((t) => !termo || (t.participante || '').toLowerCase().includes(semHash) || (t.comprador || '').toLowerCase().includes(semHash)
-      || (t.usuario || '').toLowerCase().includes(semHash) || (t.email || '').toLowerCase() === semHash || (t.cod && String(t.cod) === dig)
+    const lista = listaLocal().filter((t) => !termo || casaBusca(`${t.participante || ''} ${t.comprador || ''} ${t.usuario || ''}`, semHash) || (t.email || '').toLowerCase() === semHash || (t.cod && String(t.cod).startsWith(dig) && dig.length >= 2)
       || (dig.length > 2 && String(t.telefone || '').replace(/\D/g, '').includes(dig)));
     if (!vivo()) return;
     $('#pt-lista').innerHTML = lista.length ? lista.map((t) => {
@@ -727,6 +729,8 @@ async function leitor(id) {
       validar(cod);
     } catch (err) { mostrar('negado', 'Código incompleto', [esc(err.message || '')]); }
   });
+  let ptTimer = null;
+  $('#pt-termo').addEventListener('input', () => { clearTimeout(ptTimer); ptTimer = setTimeout(() => { const t = $('#pt-termo').value.trim(); if (t.length === 1) return; termoAtual = t || null; if (!t) { $('#pt-lista').innerHTML = ''; return; } buscar().catch(falha); }, 220); });
   $('#pt-busca').addEventListener('submit', async (ev) => { ev.preventDefault(); const t = $('#pt-termo').value.trim(); if (t.length === 1) return aviso('Digite ao menos 2 letras.', true); termoAtual = t; try { await buscar(); } catch (err) { falha(err); } });
   $('#pt-avulso')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();

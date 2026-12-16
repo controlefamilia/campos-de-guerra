@@ -342,3 +342,34 @@ function buscaPessoaNoCampo(inp) {
 }
 new MutationObserver(() => { document.querySelectorAll(CAMPOS_EMAIL_PESSOA).forEach(buscaPessoaNoCampo); })
   .observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+
+/* ---------------- Busca de pessoas em todo quadrado de pesquisa ----------------
+   Sem diferença de acento e maiúscula, palavras em qualquer ordem: "lu" acha Lucas e Maria Luiza. */
+const normBusca = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function casaBusca(texto, termo) {
+  const a = normBusca(texto);
+  return normBusca(termo).replace(/^[#@]/, '').split(/[^a-z0-9@._-]+/).filter(Boolean).every((w) => a.includes(w));
+}
+/* Lista com foto embaixo do campo a partir da 2ª letra; tocar na pessoa chama aoEscolher(pessoa). */
+function sugestoesPessoa(inp, { aoEscolher, limite = 8, minimo = 2, vazio = 'Ninguém encontrado. A pessoa precisa ter cadastro no site.', fonte } = {}) {
+  if (!inp || inp.dataset.sugestoes) return;
+  inp.dataset.sugestoes = '1'; inp.autocomplete = 'off';
+  const lista = document.createElement('div'); lista.className = 'pessoa-lista flutuante'; lista.hidden = true; lista.setAttribute('role', 'listbox');
+  (inp.closest('label') || inp).after(lista);
+  let timer = null, seq = 0;
+  const buscar = async () => {
+    const t = inp.value.trim(), meu = ++seq;
+    if (t.length < minimo) { lista.hidden = true; return; }
+    lista.hidden = false; lista.innerHTML = '<p class="vazio">Buscando…</p>';
+    try {
+      const r = fonte ? await fonte(t) : await q(sb.rpc('buscar_pessoas', { p_termo: t, p_limite: limite }));
+      if (meu !== seq) return;
+      lista.innerHTML = r.length ? r.map((p, i) => `<button type="button" class="pessoa-item" role="option" data-i="${i}">${linhaPessoa(p)}</button>`).join('') : `<p class="vazio">${esc(vazio)}</p>`;
+      $$('[data-i]', lista).forEach((b) => b.addEventListener('mousedown', (ev) => { ev.preventDefault(); lista.hidden = true; aoEscolher?.(r[+b.dataset.i]); }));
+    } catch (err) { if (meu === seq) lista.innerHTML = `<p class="vazio">${esc(err.message)}</p>`; }
+  };
+  inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(buscar, 220); });
+  inp.addEventListener('focus', () => { if (inp.value.trim().length >= minimo) buscar(); });
+  inp.addEventListener('blur', () => setTimeout(() => { lista.hidden = true; }, 180));
+  return { fechar: () => { lista.hidden = true; } };
+}
