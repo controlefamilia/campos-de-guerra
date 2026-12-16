@@ -165,7 +165,7 @@ const localTxt = (cidade, uf) => (cidade ? (uf && !cidade.includes(uf) ? `${cida
 const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 // Endereços públicos que o Google lê (o servidor monta título, capa e resumo de cada um)
-const TITULO_BASE = 'Airsoft Base Brasil · Jogos de Airsoft';
+const TITULO_BASE = 'Airsoft no Brasil · campos e jogos de airsoft perto de você';
 const tituloPagina = (t) => { document.title = (typeof AMBIENTE_TESTE !== 'undefined' && AMBIENTE_TESTE ? 'TESTE · ' : '') + (t ? `${t} · Airsoft Base Brasil` : TITULO_BASE); };
 const CAMINHO_PUBLICO = /^\/(evento|campo|operador|unidade|campos|eventos|airsoft)(\/|$)/;
 const slug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -261,6 +261,7 @@ function ligarBarraBusca(p, filtros, aoMudar) {
 }
 
 async function eventosPagina() {
+  tituloPagina('Próximos jogos de airsoft');
   await carregarPrecos();
   const [eventos, listaCampos] = await Promise.all([
     q(sb.from('vitrine_eventos').select('*').eq('status', 'publicado').gte('data_inicio', new Date().toISOString()).order('data_inicio')),
@@ -298,6 +299,7 @@ async function eventosPagina() {
 }
 
 async function campos(consulta) {
+  tituloPagina('Campos de airsoft perto de você');
   const pc = new URLSearchParams(consulta || '');
   const lista = await q(sb.from('campos').select('*').eq('ativo', true).order('nome'));
   const ufs = [...new Set(lista.map((c) => c.uf).filter(Boolean))].sort();

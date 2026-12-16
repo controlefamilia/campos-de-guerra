@@ -19,6 +19,7 @@ const pesoTxt = (g) => numBR(g, 2) + ' g';
 /* ---------------- Calculadora ---------------- */
 
 async function calculadoraPagina(consulta) {
+  tituloPagina('Calculadora de FPS e joules para airsoft');
   const p = new URLSearchParams(consulta || '');
   const campos = (await q(sb.from('campos').select('id, nome, cidade, uf, limites_fps, bbs_aceitas').eq('ativo', true).order('nome')))
     .filter((c) => c.limites_fps && Object.keys(c.limites_fps).length);
@@ -180,6 +181,7 @@ const chipsCampo = (c) => `${c.aceita_iniciante ? '<span class="chip ok">Recebe 
 /* ---------------- Guia do iniciante ---------------- */
 
 async function guiaPagina() {
+  tituloPagina('Como começar no airsoft · Guia do iniciante');
   await carregarPrecos();
   const [lista, eventos] = await Promise.all([
     q(sb.from('campos').select('*').eq('ativo', true).or('aceita_iniciante.eq.true,aluga_equipamento.eq.true').order('nome')),
