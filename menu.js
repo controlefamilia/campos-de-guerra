@@ -1,3 +1,11 @@
+// Perguntas frequentes da página inicial (o mesmo texto vai para o Google em functions/_middleware.js)
+const PERGUNTAS_AIRSOFT = [
+  ['O que é airsoft?', 'Airsoft é um esporte de simulação em equipe. Os jogadores usam réplicas que disparam bolinhas plásticas de 6 mm (BBs) e cumprem objetivos, como dominar uma área ou defender uma base. Quem é atingido levanta a mão e sai do jogo: a honestidade de cada um faz o jogo funcionar.'],
+  ['Onde jogar airsoft perto de mim?', 'Aqui você encontra campos de airsoft por estado e por cidade, com endereço, modalidades e a agenda de jogos de cada campo. Escolha o jogo, garanta a vaga online e entre com o QR Code. <a href="/campos">Ver os campos</a>.'],
+  ['Preciso ter equipamento para jogar airsoft?', 'Não. Muitos campos alugam réplica, máscara e colete. Na página de cada campo aparece se ele aluga equipamento e se recebe quem nunca jogou. O <a href="/guia">Guia do iniciante</a> explica o que vestir e levar.'],
+  ['Quais são as modalidades de airsoft?', 'As mais comuns são SAR e Pré-SAR (jogos de objetivos), CQB (combate em ambiente fechado), Milsim (simulação militar, com jogos longos) e Skirmish (partidas rápidas). Cada jogo mostra a modalidade e as regras.'],
+  ['Como funciona o limite de FPS no airsoft?', 'Cada campo define a potência máxima de cada classe de réplica, medida em FPS com BB de 0,20 g, e confere na cronagem antes do jogo. A <a href="/calculadora">Calculadora de FPS</a> mostra se a sua réplica está dentro do limite de cada campo.'],
+];
 /* Navegação: barra superior enxuta, menu lateral com ícones e subitens, e a página inicial de apresentação. */
 
 const ICONES = {
@@ -309,6 +317,10 @@ async function inicio() {
         ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
         ${recurso('beneficio', 'Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
       </div>
+    </section>
+    <section class="faixa" aria-labelledby="t-faq">
+      <div>${rotulo('Dúvidas')}<h2 id="t-faq">Perguntas frequentes sobre airsoft</h2></div>
+      <div class="faq">${PERGUNTAS_AIRSOFT.map(([p, r]) => `<details><summary>${p}</summary><p>${r}</p></details>`).join('')}</div>
     </section>
     <section class="faixa">
       ${chamadaPlanos()}
