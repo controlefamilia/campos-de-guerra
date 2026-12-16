@@ -1474,7 +1474,8 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .tm-meu { display: flex; align-items: center; gap: 10px; }
 .tm-meu i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cor); }
 .tm-meu .btn { margin-left: auto; }
-@media (max-width: 700px) { .tm-modos { flex-direction: column; } .tm-grade { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .tm-modos { flex-direction: column; } .tm-grade { grid-template-columns: minmax(0, 1fr); } }
+.tm-time { min-width: 0; } .tm-topo .tm-nome { flex: 1; min-width: 0; } .tm-linha label { flex: 1; min-width: 0; }
 .pessoa-lista.flutuante { margin-top: -4px; }
 .pt-pessoa { display: flex; gap: 10px; align-items: flex-start; }
 .pt-pessoa > div { flex: 1; min-width: 0; }
