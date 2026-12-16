@@ -93,12 +93,14 @@ async function lojaAluguel(campoId) {
         ${combos.length ? `<div class="loja-grade">${combos.map((c) => {
           const l = livresCombo(c), n = COMBOS_LJ[c.id] || 0, sep = valorSeparado(c);
           return `<article class="loja-item combo${c.ativo ? '' : ' desligado'}${n ? ' no-carrinho' : ''}">
+            ${c.foto_path ? `<img class="loja-foto" src="${esc(urlMidia(c.foto_path))}" alt="" loading="lazy">` : ''}
             <div class="loja-topo"><h3>${esc(c.nome)}</h3><b class="loja-preco">${c.preco_centavos ? brl(c.preco_centavos) : 'Grátis'}</b></div>
             <p class="loja-desc">${itensDoCombo(c)}</p>${c.descricao ? `<p class="loja-desc">${esc(c.descricao)}</p>` : ''}
             <div class="loja-estoque"><span class="chip ${l ? 'ok' : 'vermelho'}">${l} disponíve${l === 1 ? 'l' : 'is'}</span>${sep > c.preco_centavos ? `<span>Separado ${brl(sep)} · economia ${brl(sep - c.preco_centavos)}</span>` : ''}</div>
             ${comboOk(c) ? `<div class="loja-qtd"><button type="button" class="btn sec mini" data-cmenos="${c.id}" ${n ? '' : 'disabled'} aria-label="Tirar um">−</button><span>${n}</span>
               <button type="button" class="btn sec mini" data-cmais="${c.id}" ${l ? '' : 'disabled'} aria-label="Pôr mais um">+</button></div>` : `<p class="vazio">${c.ativo ? 'Algum item do combo está desligado da loja.' : 'Desligado da loja.'}</p>`}
             <div class="acoes"><button class="btn sec mini" type="button" data-cedit="${c.id}">Editar</button>
+              <label class="btn sec mini lj-foto-bt">${c.foto_path ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-foto-tab="equipamento_combos" data-foto-id="${c.id}" data-foto-antiga="${esc(c.foto_path || '')}" hidden></label>
               <button class="btn sec mini" type="button" data-cativo="${c.id}" data-para="${c.ativo ? '0' : '1'}">${c.ativo ? 'Desligar' : 'Religar'}</button></div></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum combo ainda. Junte réplica, munição, capacete, luva e roupa num pacote com preço fechado.</p>'}
         <div class="linha"><h2>Equipamentos</h2><button type="button" class="btn sec mini" id="lj-novo-bt">+ Novo equipamento</button></div>
@@ -107,11 +109,13 @@ async function lojaAluguel(campoId) {
           <label>Quantidade em estoque<input type="number" id="lj-qtd" min="0" step="1" required value="1"></label>
           <label>Preço do aluguel por unidade (R$)<input type="number" id="lj-preco" min="0" step="0.01" value="0"></label>
           <label class="check largo"><input type="checkbox" id="lj-consumivel"> Consumível (munição, BBs, gás): sai do estoque e não precisa devolver</label>
-          <label class="largo">Descrição<textarea id="lj-desc" rows="2" maxlength="400" placeholder="Ex.: máscara com lente antiembaçante, tamanho único"></textarea></label></div>
+          <label class="largo">Descrição<textarea id="lj-desc" rows="2" maxlength="400" placeholder="Ex.: máscara com lente antiembaçante, tamanho único"></textarea></label>
+          <label class="largo">Foto (opcional)<input type="file" id="lj-foto" accept="image/jpeg,image/png,image/webp"></label></div>
           <div class="acoes"><button class="btn" type="submit">Adicionar</button><button class="btn sec" type="button" id="lj-novo-x">Cancelar</button></div></form>
         ${itens.length ? `<div class="loja-grade">${itens.map((it) => {
           const l = livres(it), u = emUso(it.id), n = CARRINHO[it.id] || 0;
           return `<article class="loja-item${it.ativo ? '' : ' desligado'}${n ? ' no-carrinho' : ''}">
+            ${it.foto_path ? `<img class="loja-foto" src="${esc(urlMidia(it.foto_path))}" alt="" loading="lazy">` : ''}
             <div class="loja-topo"><h3>${esc(it.nome)}</h3><b class="loja-preco">${it.aluguel_centavos ? brl(it.aluguel_centavos) : 'Grátis'}</b></div>
             <p class="loja-desc">${esc(it.descricao || 'Sem descrição.')}</p>
             <div class="loja-estoque"><span class="chip ${l ? 'ok' : 'vermelho'}">${l} disponíve${l === 1 ? 'l' : 'is'}</span>${it.consumivel ? '<span class="chip">Consumível</span><span>não volta</span>' : `<span>${u} alugado${u === 1 ? '' : 's'} · ${it.quantidade_total} no total</span>`}</div>
@@ -124,6 +128,8 @@ async function lojaAluguel(campoId) {
               <label class="largo">Descrição<textarea rows="2" maxlength="400" data-ed-desc="${it.id}">${esc(it.descricao || '')}</textarea></label>
               <label class="check largo"><input type="checkbox" data-ed-cons="${it.id}"${it.consumivel ? ' checked' : ''}> Consumível: sai do estoque e não precisa devolver</label></div>
               <div class="acoes"><button class="btn mini" type="button" data-ed-salvar="${it.id}">Salvar</button>
+              <label class="btn sec mini lj-foto-bt">${it.foto_path ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-foto-tab="equipamentos" data-foto-id="${it.id}" data-foto-antiga="${esc(it.foto_path || '')}" hidden></label>
+              ${it.foto_path ? `<button class="btn sec mini" type="button" data-foto-tirar="equipamentos" data-foto-id="${it.id}" data-foto-antiga="${esc(it.foto_path)}">Tirar foto</button>` : ''}
               <button class="btn sec mini" type="button" data-ed-ativo="${it.id}" data-para="${it.ativo ? '0' : '1'}">${it.ativo ? 'Desligar' : 'Religar'}</button></div></details></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum equipamento ainda. Adicione máscaras, réplicas, coletes, rádios…</p>'}
       </section>
@@ -238,7 +244,9 @@ async function lojaAluguel(campoId) {
   $('#lj-novo-x').addEventListener('click', () => { $('#lj-novo').hidden = true; });
   $('#lj-novo').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    try { await q(sb.from('equipamentos').insert({ campo_id: campoId, nome: $('#lj-nome').value.trim(), descricao: $('#lj-desc').value.trim() || null, quantidade_total: parseInt($('#lj-qtd').value, 10) || 0, aluguel_centavos: reais('#lj-preco'), consumivel: $('#lj-consumivel').checked })); aviso('Equipamento adicionado.'); recarregar(); }
+    try { const novo = await q(sb.from('equipamentos').insert({ campo_id: campoId, nome: $('#lj-nome').value.trim(), descricao: $('#lj-desc').value.trim() || null, quantidade_total: parseInt($('#lj-qtd').value, 10) || 0, aluguel_centavos: reais('#lj-preco'), consumivel: $('#lj-consumivel').checked }).select('id').single());
+      const arq = $('#lj-foto').files[0]; if (arq && novo?.id) { const cam = await enviarMidia(`aluguel/${campoId}`, arq, 1200); await q(sb.from('equipamentos').update({ foto_path: cam }).eq('id', novo.id)); }
+      aviso('Equipamento adicionado.'); recarregar(); }
     catch (err) { falha(err); }
   });
   $$('[data-ed-salvar]').forEach((b) => b.addEventListener('click', async () => {
@@ -249,6 +257,18 @@ async function lojaAluguel(campoId) {
         consumivel: $(`[data-ed-cons="${k}"]`).checked }).eq('id', k));
       aviso('Equipamento salvo.'); recarregar();
     } catch (err) { falha(err); }
+  }));
+  $$('[data-foto-tab]').forEach((inp) => inp.addEventListener('change', async () => {
+    const arq = inp.files[0]; if (!arq) return;
+    const bt = inp.closest('label'); bt.classList.add('carregando');
+    try {
+      const cam = await enviarMidia(`aluguel/${campoId}`, arq, 1200);
+      await q(sb.from(inp.dataset.fotoTab).update({ foto_path: cam }).eq('id', inp.dataset.fotoId));
+      apagarMidia(inp.dataset.fotoAntiga || null); aviso('Foto salva.'); recarregar();
+    } catch (err) { bt.classList.remove('carregando'); falha(err); }
+  }));
+  $$('[data-foto-tirar]').forEach((b) => b.addEventListener('click', async () => {
+    try { await q(sb.from(b.dataset.fotoTirar).update({ foto_path: null }).eq('id', b.dataset.fotoId)); apagarMidia(b.dataset.fotoAntiga); aviso('Foto removida.'); recarregar(); } catch (err) { falha(err); }
   }));
   $$('[data-ed-ativo]').forEach((b) => b.addEventListener('click', async () => {
     try { await q(sb.from('equipamentos').update({ ativo: b.dataset.para === '1' }).eq('id', b.dataset.edAtivo)); recarregar(); } catch (err) { falha(err); }
