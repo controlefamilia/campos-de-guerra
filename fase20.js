@@ -41,7 +41,7 @@ function campoPessoa(el, { rotulo = 'Operador', dica = 'Nome, usuário, email ou
 
 /* ---------------- Loja de aluguel ---------------- */
 const FORMAS_ALUGUEL = [['pix', 'Pix'], ['dinheiro', 'Dinheiro']];
-let CARRINHO = {}, COMBOS_LJ = {}, OPERADOR_LJ = null, PAGO_LJ = true;
+let CARRINHO = {}, COMBOS_LJ = {}, OPERADOR_LJ = null, PAGO_LJ = true, ABA_LJ = 'alugar', FILTRO_LJ = 'abertos', FICHA_LJ = null;
 
 async function lojaAluguel(campoId) {
   if (!exigirLogin()) return;
@@ -53,7 +53,7 @@ async function lojaAluguel(campoId) {
     q(sb.from('equipamentos').select('*').eq('campo_id', campoId).order('nome')),
     q(sb.from('emprestimos').select('equipamento_id, quantidade').eq('campo_id', campoId).is('devolvido_em', null)),
     q(sb.from('eventos').select('id, titulo, data_inicio').eq('campo_id', campoId).gte('data_inicio', desde).order('data_inicio').limit(20)),
-    q(sb.from('locacoes').select('*, cliente:profiles!locacoes_cliente_id_fkey(id, nome, usuario, codigo, avatar_path), evento:eventos(titulo, data_inicio), itens:emprestimos(id, quantidade, valor_centavos, devolvido_em, equipamento:equipamentos(nome, consumivel))')
+    q(sb.from('locacoes').select('*, cliente:profiles!locacoes_cliente_id_fkey(id, nome, usuario, codigo, avatar_path), evento:eventos(titulo, data_inicio), itens:emprestimos(id, equipamento_id, quantidade, valor_centavos, devolvido_em, equipamento:equipamentos(nome, consumivel))')
       .eq('campo_id', campoId).order('created_at', { ascending: false }).limit(200)),
     q(sb.from('equipamento_combos').select('*, itens:equipamento_combo_itens(quantidade, equipamento_id)').eq('campo_id', campoId).order('nome')).catch(() => []),
   ]);
@@ -81,14 +81,19 @@ async function lojaAluguel(campoId) {
   const comOperador = fora.reduce((s, m) => s + m.quantidade, 0);
 
   app.innerHTML = `<a class="voltar" href="#/painel/campo/${campoId}">← ${esc(campo.nome)}</a>
-    <h1>Loja de aluguel</h1><p class="sub">Equipamentos do campo: monte o aluguel, escolha o operador responsável e receba na hora ou depois.</p>
+    <h1>Loja de aluguel</h1>
+    <div class="jg-tipos lj-abas" role="tablist">
+      <button type="button" role="tab" data-lj-aba="alugar">Alugar</button>
+      <button type="button" role="tab" data-lj-aba="locacoes">Locações${comOperador ? ` <small>${comOperador}</small>` : ''}</button>
+      <button type="button" role="tab" data-lj-aba="estoque">Estoque</button></div>
+    <div id="lj-pagina" data-aba="${ABA_LJ}">
     <div class="stats loja-stats">
       <div class="stat"><b>${comOperador}</b><span>itens com operadores</span></div>
       <div class="stat"><b>${aReceber.length}</b><span>aluguéis a receber</span></div>
       <div class="stat"><b>${brl(aReceber.reduce((s, l) => s + l.total_centavos, 0))}</b><span>falta receber</span></div>
       <div class="stat"><b>${brl(recebidoMes)}</b><span>recebido no mês</span></div></div>
     <div class="loja">
-      <section class="loja-vitrine"><div class="linha"><h2>Combos</h2><button type="button" class="btn sec mini" id="lj-combo-bt">+ Novo combo</button></div>
+      <section class="loja-vitrine"><div class="linha"><h2>Combos</h2><button type="button" class="btn sec mini lj-so-estoque" id="lj-combo-bt">+ Novo combo</button></div>
         <div id="lj-combo-form"></div>
         ${combos.length ? `<div class="loja-grade">${combos.map((c) => {
           const l = livresCombo(c), n = COMBOS_LJ[c.id] || 0, sep = valorSeparado(c);
@@ -97,13 +102,13 @@ async function lojaAluguel(campoId) {
             <div class="loja-topo"><h3>${esc(c.nome)}</h3><b class="loja-preco">${c.preco_centavos ? brl(c.preco_centavos) : 'Grátis'}</b></div>
             <p class="loja-desc">${itensDoCombo(c)}</p>${c.descricao ? `<p class="loja-desc">${esc(c.descricao)}</p>` : ''}
             <div class="loja-estoque"><span class="chip ${l ? 'ok' : 'vermelho'}">${l} disponíve${l === 1 ? 'l' : 'is'}</span>${sep > c.preco_centavos ? `<span>Separado ${brl(sep)} · economia ${brl(sep - c.preco_centavos)}</span>` : ''}</div>
-            ${comboOk(c) ? `<div class="loja-qtd"><button type="button" class="btn sec mini" data-cmenos="${c.id}" ${n ? '' : 'disabled'} aria-label="Tirar um">−</button><span>${n}</span>
+            ${comboOk(c) ? `<div class="loja-qtd lj-so-alugar"><button type="button" class="btn sec mini" data-cmenos="${c.id}" ${n ? '' : 'disabled'} aria-label="Tirar um">−</button><span>${n}</span>
               <button type="button" class="btn sec mini" data-cmais="${c.id}" ${l ? '' : 'disabled'} aria-label="Pôr mais um">+</button></div>` : `<p class="vazio">${c.ativo ? 'Algum item do combo está desligado da loja.' : 'Desligado da loja.'}</p>`}
-            <div class="acoes"><button class="btn sec mini" type="button" data-cedit="${c.id}">Editar</button>
+            <div class="acoes lj-so-estoque"><button class="btn sec mini" type="button" data-cedit="${c.id}">Editar</button>
               <label class="btn sec mini lj-foto-bt">${c.foto_path ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-foto-tab="equipamento_combos" data-foto-id="${c.id}" data-foto-antiga="${esc(c.foto_path || '')}" hidden></label>
               <button class="btn sec mini" type="button" data-cativo="${c.id}" data-para="${c.ativo ? '0' : '1'}">${c.ativo ? 'Desligar' : 'Religar'}</button></div></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum combo ainda. Junte réplica, munição, capacete, luva e roupa num pacote com preço fechado.</p>'}
-        <div class="linha"><h2>Equipamentos</h2><button type="button" class="btn sec mini" id="lj-novo-bt">+ Novo equipamento</button></div>
+        <div class="linha"><h2>Equipamentos</h2><button type="button" class="btn sec mini lj-so-estoque" id="lj-novo-bt">+ Novo equipamento</button></div>
         <form id="lj-novo" class="caixa" hidden><div class="campos-form">
           <label>Nome<input id="lj-nome" required maxlength="80" placeholder="Ex.: Máscara de proteção"></label>
           <label>Quantidade em estoque<input type="number" id="lj-qtd" min="0" step="1" required value="1"></label>
@@ -119,9 +124,9 @@ async function lojaAluguel(campoId) {
             <div class="loja-topo"><h3>${esc(it.nome)}</h3><b class="loja-preco">${it.aluguel_centavos ? brl(it.aluguel_centavos) : 'Grátis'}</b></div>
             <p class="loja-desc">${esc(it.descricao || 'Sem descrição.')}</p>
             <div class="loja-estoque"><span class="chip ${l ? 'ok' : 'vermelho'}">${l} disponíve${l === 1 ? 'l' : 'is'}</span>${it.consumivel ? '<span class="chip">Consumível</span><span>não volta</span>' : `<span>${u} alugado${u === 1 ? '' : 's'} · ${it.quantidade_total} no total</span>`}</div>
-            ${it.ativo ? `<div class="loja-qtd"><button type="button" class="btn sec mini" data-menos="${it.id}" ${n ? '' : 'disabled'} aria-label="Tirar um">−</button><span>${n}</span>
+            ${it.ativo ? `<div class="loja-qtd lj-so-alugar"><button type="button" class="btn sec mini" data-menos="${it.id}" ${n ? '' : 'disabled'} aria-label="Tirar um">−</button><span>${n}</span>
               <button type="button" class="btn sec mini" data-mais="${it.id}" ${n < livresItem(it) ? '' : 'disabled'} aria-label="Pôr mais um">+</button></div>` : '<p class="vazio">Desligado da loja.</p>'}
-            <details class="loja-editar"><summary>Editar</summary><div class="campos-form">
+            <details class="loja-editar lj-so-estoque"><summary>Editar</summary><div class="campos-form">
               <label>Nome<input data-ed-nome="${it.id}" maxlength="80" value="${esc(it.nome)}"></label>
               <label>Estoque<input type="number" min="0" step="1" data-ed-qtd="${it.id}" value="${it.quantidade_total}"></label>
               <label>Preço (R$)<input type="number" min="0" step="0.01" data-ed-preco="${it.id}" value="${(it.aluguel_centavos / 100).toFixed(2)}"></label>
@@ -133,11 +138,15 @@ async function lojaAluguel(campoId) {
               <button class="btn sec mini" type="button" data-ed-ativo="${it.id}" data-para="${it.ativo ? '0' : '1'}">${it.ativo ? 'Desligar' : 'Religar'}</button></div></details></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum equipamento ainda. Adicione máscaras, réplicas, coletes, rádios…</p>'}
       </section>
-      <aside class="loja-carrinho caixa" id="lj-carrinho"></aside>
-    </div><button type="button" class="lj-flutua" id="lj-flutua" hidden></button>
-    <div class="caixa"><div class="linha"><h2>Aluguéis</h2><div class="jg-tipos lj-filtros" role="tablist">
-      <button type="button" data-filtro="abertos" class="ativa">Com o operador</button><button type="button" data-filtro="receber">A receber</button><button type="button" data-filtro="todos">Todos</button></div></div>
-      <div id="lj-lista"></div></div>`;
+      <aside class="loja-carrinho caixa lj-so-alugar" id="lj-carrinho"></aside>
+    </div><button type="button" class="lj-flutua lj-so-alugar" id="lj-flutua" hidden></button>
+    <section class="lj-locacoes"><div class="lj-loc-topo">
+      <span class="pessoa-busca">${ic('lupa')}<input id="lj-busca" type="search" autocomplete="off" placeholder="Buscar cliente: nome, usuário ou #número"></span>
+      <div class="jg-tipos lj-filtros" role="tablist"><button type="button" data-filtro="abertos">Com o operador</button><button type="button" data-filtro="receber">A receber</button><button type="button" data-filtro="devolvidos">Devolvidos</button><button type="button" data-filtro="todos">Todos</button></div></div>
+      <div id="lj-lista"></div></section></div>`;
+  const abaLj = (a) => { ABA_LJ = a; $('#lj-pagina').dataset.aba = a; $$('[data-lj-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ljAba === a))); };
+  $$('[data-lj-aba]').forEach((b) => b.addEventListener('click', () => abaLj(b.dataset.ljAba)));
+  abaLj(ABA_LJ);
 
   // carrinho
   const desenharCarrinho = () => {
@@ -274,35 +283,66 @@ async function lojaAluguel(campoId) {
     try { await q(sb.from('equipamentos').update({ ativo: b.dataset.para === '1' }).eq('id', b.dataset.edAtivo)); recarregar(); } catch (err) { falha(err); }
   }));
 
-  // lista de aluguéis
-  let filtro = 'abertos';
-  const desenharLista = () => {
-    const l = locs.filter((x) => filtro === 'todos' || (filtro === 'abertos' ? !x.devolvido_em : !x.pago && x.total_centavos > 0));
-    if (!$('#lj-lista')) return;
-    $('#lj-lista').innerHTML = l.length ? `<div class="lj-alugueis">${l.map((x) => `<article class="lj-aluguel">
-      <div class="pessoa-item fixo">${linhaPessoa(x.cliente || {})}</div>
-      <div class="lj-al-info"><span>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'} · ${dataBR(x.created_at)}</span>
-        ${(x.combos || []).length ? `<span><b>${x.combos.map((c) => `${c.quantidade}× ${nomeCombo(c.nome)}`).join(', ')}</b></span>` : ''}
-        <span>${(x.itens || []).map((i) => `${i.quantidade}× ${esc(i.equipamento?.nome || '')}${i.equipamento?.consumivel ? ' <em>(consumível)</em>' : i.devolvido_em ? ' <em>(devolvido)</em>' : ''}`).join(', ')}</span>
-        ${x.desconto_centavos ? `<span>Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</span>` : ''}${x.observacao ? `<span>${esc(x.observacao)}</span>` : ''}</div>
-      <div class="lj-al-valor"><b>${brl(x.total_centavos)}</b>
-        <span class="chip ${x.pago || !x.total_centavos ? 'ok' : 'alerta'}">${x.pago ? 'Pago · ' + (x.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro') : x.total_centavos ? 'A receber' : 'Sem cobrança'}</span>
-        <span class="chip ${x.devolvido_em ? 'cinza' : 'ok'}">${x.devolvido_em ? 'Devolvido' : 'Com o operador'}</span></div>
-      <div class="acoes lj-al-acoes">${!x.pago && x.total_centavos ? `<select data-rec-forma="${x.id}" aria-label="Forma de pagamento">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select>
-        <button class="btn mini" type="button" data-receber="${x.id}">Marcar como pago</button>` : ''}
-        ${x.devolvido_em ? '' : `<button class="btn sec mini" type="button" data-devolver="${x.id}">Devolução de tudo</button>`}</div></article>`).join('')}</div>`
-      : `<p class="vazio">${filtro === 'abertos' ? 'Nenhum equipamento com operadores agora.' : filtro === 'receber' ? 'Nada a receber. Tudo pago.' : 'Nenhum aluguel ainda.'}</p>`;
-    $$('[data-receber]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { await q(sb.rpc('receber_locacao', { p_locacao: b.dataset.receber, p_forma: $(`[data-rec-forma="${b.dataset.receber}"]`).value })); aviso('Pagamento registrado.'); recarregar(); } catch (err) { b.disabled = false; falha(err); }
-    }));
-    $$('[data-devolver]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { await q(sb.rpc('devolver_locacao', { p_locacao: b.dataset.devolver })); aviso('Devolução registrada.'); recarregar(); } catch (err) { b.disabled = false; falha(err); }
-    }));
+  // Locações: clientes agrupados e a ficha de locação de cada um
+  const devolvivel = (i) => !i.equipamento?.consumivel;
+  const fora_ = (x) => (x.itens || []).filter((i) => devolvivel(i) && !i.devolvido_em);
+  const horaBR = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const grupos = () => {
+    const m = new Map();
+    locs.forEach((x) => { const k = x.cliente?.id || x.cliente_id || 'sem'; if (!m.has(k)) m.set(k, { id: k, cliente: x.cliente || {}, locs: [] }); m.get(k).locs.push(x); });
+    return [...m.values()].map((g) => ({ ...g,
+      fora: g.locs.reduce((s_, x) => s_ + fora_(x).reduce((a, i) => a + i.quantidade, 0), 0),
+      deve: g.locs.filter((x) => !x.pago && x.total_centavos > 0).reduce((s_, x) => s_ + x.total_centavos, 0),
+      ultima: g.locs[0]?.created_at }));
   };
-  $$('[data-filtro]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.filtro; $$('[data-filtro]').forEach((x) => x.classList.toggle('ativa', x === b)); desenharLista(); }));
+  const desenharLista = () => {
+    if (!$('#lj-lista')) return;
+    $$('[data-filtro]').forEach((b) => b.classList.toggle('ativa', b.dataset.filtro === FILTRO_LJ));
+    const t = ($('#lj-busca')?.value || '').trim();
+    const l = grupos().filter((g) => (FILTRO_LJ === 'todos' || (FILTRO_LJ === 'abertos' ? g.fora > 0 : FILTRO_LJ === 'receber' ? g.deve > 0 : g.fora === 0))
+      && (!t || casaBusca(`${g.cliente.nome || ''} ${g.cliente.usuario || ''} ${g.cliente.codigo || ''}`, t)))
+      .sort((a, b) => (b.fora - a.fora) || (new Date(b.ultima) - new Date(a.ultima)));
+    $('#lj-lista').innerHTML = l.length ? `<div class="lj-clientes">${l.map((g) => `<button type="button" class="lj-cliente" data-ficha="${g.id}">
+        ${fotoPessoa(g.cliente)}<span class="pessoa-txt"><b>${nomeId(g.cliente)}</b><span>${esc(g.cliente.nome || '')} · ${g.locs.length} locaç${g.locs.length === 1 ? 'ão' : 'ões'} · última ${dataBR(g.ultima)}</span></span>
+        <span class="lj-cli-chips">${g.fora ? `<span class="chip ok">${g.fora} com ele</span>` : '<span class="chip cinza">Tudo devolvido</span>'}${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : ''}</span>
+        <span class="lj-cli-abrir">Abrir ficha</span></button>`).join('')}</div>`
+      : `<p class="vazio">${t ? 'Nenhum cliente encontrado.' : FILTRO_LJ === 'abertos' ? 'Nenhum equipamento com operadores agora.' : FILTRO_LJ === 'receber' ? 'Nada a receber. Tudo pago.' : FILTRO_LJ === 'devolvidos' ? 'Nenhuma devolução ainda.' : 'Nenhum aluguel ainda.'}</p>`;
+    $$('[data-ficha]', $('#lj-lista')).forEach((b) => b.addEventListener('click', () => abrirFicha(b.dataset.ficha)));
+  };
+  const abrirFicha = (id) => {
+    const g = grupos().find((x) => x.id === id); if (!g) { FICHA_LJ = null; return; }
+    FICHA_LJ = id;
+    const ordem = [...g.locs].sort((a, b) => (fora_(b).length ? 1 : 0) - (fora_(a).length ? 1 : 0) || new Date(b.created_at) - new Date(a.created_at));
+    const m = abrirModal(`<div class="lj-ficha"><div class="lj-ficha-topo">${fotoPessoa(g.cliente, 'grande')}<div><p class="rotulo">// Ficha de locação</p><h2>${nomeId(g.cliente)}</h2><span class="vazio">${esc(g.cliente.nome || '')}</span></div>
+        <button type="button" class="btn sec mini lj-ficha-x" data-ficha-x aria-label="Fechar">✕</button></div>
+      <div class="lj-ficha-resumo"><span class="chip ${g.fora ? 'ok' : 'cinza'}">${g.fora ? `${g.fora} ${g.fora === 1 ? 'item' : 'itens'} com ele` : 'Tudo devolvido'}</span>${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : '<span class="chip cinza">Nada a pagar</span>'}</div>
+      ${g.fora ? `<button type="button" class="btn lj-dev-tudo" data-dev-cliente>Devolver tudo (${g.fora})</button>` : ''}
+      ${ordem.map((x) => {
+        const abertos = fora_(x);
+        return `<article class="lj-loc${abertos.length ? '' : ' fechada'}"><div class="lj-loc-cab"><b>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'}</b><span>${horaBR(x.created_at)}</span><b class="lj-loc-valor">${brl(x.total_centavos)}</b></div>
+          ${(x.combos || []).length ? `<p class="lj-loc-combos">${x.combos.map((c) => `${c.quantidade}× ${nomeCombo(c.nome)}`).join(' · ')}</p>` : ''}
+          <ul class="lj-loc-itens">${(x.itens || []).map((i) => {
+            const foto = eqPor(i.equipamento_id)?.foto_path;
+            return `<li class="${i.devolvido_em || !devolvivel(i) ? 'ok' : ''}">${foto ? `<img src="${esc(urlMidia(foto))}" alt="" loading="lazy">` : '<span class="lj-loc-sem"></span>'}
+              <span class="lj-loc-nome"><b>${i.quantidade}× ${esc(i.equipamento?.nome || '')}</b><small>${!devolvivel(i) ? 'Consumível · não volta' : i.devolvido_em ? 'Devolvido · ' + horaBR(i.devolvido_em) : 'Com o operador'}</small></span>
+              ${devolvivel(i) && !i.devolvido_em ? `<button type="button" class="btn sec mini" data-dev-item="${i.id}">Devolver</button>` : `<span class="lj-loc-ok">✓</span>`}</li>`; }).join('')}</ul>
+          ${x.desconto_centavos ? `<p class="vazio">Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</p>` : ''}${x.observacao ? `<p class="vazio">${esc(x.observacao)}</p>` : ''}
+          <div class="lj-loc-pe">${x.pago ? `<span class="chip ok">Pago · ${x.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'}</span>` : x.total_centavos ? `<select data-rec-forma="${x.id}" aria-label="Forma de pagamento">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select><button class="btn mini" type="button" data-receber="${x.id}">Marcar como pago</button>` : '<span class="chip cinza">Sem cobrança</span>'}
+            ${abertos.length > 1 ? `<button class="btn sec mini" type="button" data-devolver="${x.id}">Devolver esta locação</button>` : ''}</div></article>`;
+      }).join('')}</div>`);
+    m.classList.add('lj-ficha-modal');
+    m.addEventListener('click', (ev) => { if (ev.target === m) { FICHA_LJ = null; fecharModal(); } });
+    $('[data-ficha-x]', m).addEventListener('click', () => { FICHA_LJ = null; fecharModal(); });
+    const depois = async (fn, msg, b) => { b.disabled = true; try { await fn(); aviso(msg); fecharModal(); recarregar(); } catch (err) { b.disabled = false; falha(err); } };
+    $$('[data-dev-item]', m).forEach((b) => b.addEventListener('click', () => depois(() => q(sb.rpc('devolver_equipamento', { p_emprestimo: b.dataset.devItem })), 'Item devolvido.', b)));
+    $$('[data-devolver]', m).forEach((b) => b.addEventListener('click', () => depois(() => q(sb.rpc('devolver_locacao', { p_locacao: b.dataset.devolver })), 'Locação devolvida.', b)));
+    $('[data-dev-cliente]', m)?.addEventListener('click', (ev) => depois(async () => { for (const x of g.locs.filter((y) => fora_(y).length)) await q(sb.rpc('devolver_locacao', { p_locacao: x.id })); }, 'Tudo devolvido.', ev.currentTarget));
+    $$('[data-receber]', m).forEach((b) => b.addEventListener('click', () => depois(() => q(sb.rpc('receber_locacao', { p_locacao: b.dataset.receber, p_forma: $(`[data-rec-forma="${b.dataset.receber}"]`, m).value })), 'Pagamento registrado.', b)));
+  };
+  $$('[data-filtro]').forEach((b) => b.addEventListener('click', () => { FILTRO_LJ = b.dataset.filtro; desenharLista(); }));
+  $('#lj-busca').addEventListener('input', desenharLista);
   desenharLista();
+  if (FICHA_LJ) abrirFicha(FICHA_LJ);
 }
 
 // Operador: o que está no nome dele
