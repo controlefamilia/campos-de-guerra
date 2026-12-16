@@ -86,13 +86,18 @@ async function dados(tipo, chave, origem) {
       tipo === 'eventos' ? [] : api('campos?ativo=eq.true&select=id,slug,nome,cidade,uf&order=nome')]);
     const ufs = [...new Set((cs || []).map((c) => c.uf).filter(Boolean))].sort();
     const porEstado = ufs.length ? `<h2>Airsoft por estado</h2><ul>${ufs.map((u) => `<li><a href="/airsoft/${u.toLowerCase()}">Airsoft em ${esc(NOME_UF[u] || u)}</a></li>`).join('')}</ul>` : '';
-    if (tipo === 'inicio') return { titulo: 'Airsoft Base Brasil · jogos de airsoft, campos e ingressos online', descricao: 'Encontre campos e jogos de airsoft perto de você, garanta a vaga online e entre com QR Code. Ranking, equipes, Hall e loja para operadores, campos e lojistas.',
-      corpo: `<h1>Jogos de airsoft no Brasil</h1><p>Escolha o campo, garanta a vaga e entre com o QR Code.</p><h2>Próximos jogos</h2>${listaEventos(evs)}<p><a href="/eventos">Ver todos os jogos</a></p><h2>Campos</h2>${listaCampos(cs)}<p><a href="/campos">Ver todos os campos</a></p>${porEstado}`,
-      ld: [{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Airsoft Base Brasil', url: origem, logo: `${origem}/assets/logo.png` },
+    if (tipo === 'inicio') return { titulo: 'Airsoft no Brasil · campos e jogos de airsoft perto de você', descricao: 'Encontre campos de airsoft e jogos perto de você em todo o Brasil: SAR, CQB, Milsim e mais. Garanta a vaga online e entre com QR Code. Guia do iniciante e calculadora de FPS.',
+      corpo: `<h1>Airsoft no Brasil: campos e jogos de airsoft</h1><p>Encontre um campo de airsoft perto de você, escolha o jogo, garanta a vaga e entre com o QR Code.</p><h2>Próximos jogos de airsoft</h2>${listaEventos(evs)}<p><a href="/eventos">Ver todos os jogos</a></p><h2>Campos de airsoft</h2>${listaCampos(cs)}<p><a href="/campos">Ver todos os campos</a></p>${porEstado}<p><a href="/guia">Guia do iniciante: como começar no airsoft</a> · <a href="/calculadora">Calculadora de FPS</a></p><h2>Perguntas frequentes sobre airsoft</h2>${PERGUNTAS.map(([p, r]) => `<h3>${esc(p)}</h3><p>${esc(r)}</p>`).join('')}`,
+      ld: [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: PERGUNTAS.map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) }, { '@context': 'https://schema.org', '@type': 'Organization', name: 'Airsoft Base Brasil', url: origem, logo: `${origem}/assets/logo.png` },
         { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Airsoft Base Brasil', url: origem, inLanguage: 'pt-BR' }] };
     if (tipo === 'eventos') return { titulo: 'Próximos jogos de airsoft · Airsoft Base Brasil', descricao: 'Agenda de jogos de airsoft: SAR, CQB, Milsim e mais. Garanta a vaga online e entre com QR Code.', corpo: `<h1>Próximos jogos de airsoft</h1>${listaEventos(evs)}`, ld: null };
-    return { titulo: 'Campos de airsoft no Brasil · Airsoft Base Brasil', descricao: `Lista de campos de airsoft${ufs.length ? ' em ' + ufs.join(', ') : ''}. Veja endereço, modalidades, próximos jogos e garanta a vaga online.`, corpo: `<h1>Campos de airsoft</h1>${listaCampos(cs)}${porEstado}`, ld: null };
+    return { titulo: 'Campos de airsoft perto de você · Airsoft Base Brasil', descricao: `Lista de campos de airsoft${ufs.length ? ' em ' + ufs.join(', ') : ''}. Veja endereço, modalidades, próximos jogos e garanta a vaga online.`, corpo: `<h1>Campos de airsoft no Brasil</h1>${listaCampos(cs)}${porEstado}`, ld: null };
   }
+  // Páginas de conteúdo: guia do iniciante e calculadora de FPS
+  if (tipo === 'guia') return { titulo: 'Como começar no airsoft · Guia do iniciante · Airsoft Base Brasil', descricao: 'O que é airsoft, o que vestir e levar, alugar ou comprar equipamento, regras e segurança, e onde jogar a primeira vez. Tudo para o seu primeiro jogo de airsoft.',
+    corpo: '<h1>Guia do iniciante: como começar no airsoft</h1><h2>O que é airsoft</h2><p>Airsoft é um esporte de simulação em equipe. Os jogadores usam réplicas que disparam bolinhas plásticas de 6 mm (BBs) e cumprem objetivos.</p><h2>O primeiro dia</h2><p>Para estrear, você não precisa comprar nada: escolha um campo que recebe iniciantes e aluga equipamento, compre o ingresso pelo site e chegue cedo.</p><h2>O que vestir e levar</h2><h2>Alugar ou comprar</h2><h2>Como é o dia de jogo</h2><h2>Regras e segurança</h2><p><a href="/campos">Encontre um campo de airsoft perto de você</a></p>', ld: null };
+  if (tipo === 'calculadora') return { titulo: 'Calculadora de FPS e joules para airsoft · Airsoft Base Brasil', descricao: 'Converta FPS em joules e veja se a sua réplica de airsoft está dentro do limite de cada classe e de cada campo, com BBs de 0,20 g a 0,50 g.',
+    corpo: '<h1>Calculadora de FPS para airsoft</h1><p>Informe o FPS medido com BB de 0,20 g e veja a energia em joules, a velocidade com outros pesos de BB e se a réplica passa na cronagem de cada campo.</p><p><a href="/guia">Guia do iniciante</a> · <a href="/campos">Campos de airsoft</a></p>', ld: null };
   if (tipo === 'airsoft') {
     const [ufMin, cid] = chave.split('/');
     const uf = String(ufMin || '').toUpperCase();
@@ -112,12 +117,21 @@ async function dados(tipo, chave, origem) {
   return null;
 }
 
+// Perguntas frequentes da página inicial: o mesmo texto aparece no site e vai para o Google (FAQPage)
+const PERGUNTAS = [
+  ['O que é airsoft?', 'Airsoft é um esporte de simulação em equipe. Os jogadores usam réplicas que disparam bolinhas plásticas de 6 mm (BBs) e cumprem objetivos, como dominar uma área ou defender uma base. Quem é atingido levanta a mão e sai do jogo: a honestidade de cada um faz o jogo funcionar.'],
+  ['Onde jogar airsoft perto de mim?', 'No Airsoft Base Brasil você encontra campos de airsoft por estado e por cidade, com endereço, modalidades e a agenda de jogos de cada campo. Escolha o jogo, garanta a vaga online e entre com o QR Code.'],
+  ['Preciso ter equipamento para jogar airsoft?', 'Não. Muitos campos alugam réplica, máscara e colete. Na página de cada campo aparece se ele aluga equipamento e se recebe quem nunca jogou. O Guia do iniciante explica o que vestir e levar.'],
+  ['Quais são as modalidades de airsoft?', 'As mais comuns são SAR e Pré-SAR (jogos de objetivos), CQB (combate em ambiente fechado), Milsim (simulação militar, com jogos longos) e Skirmish (partidas rápidas). Cada jogo mostra a modalidade e as regras.'],
+  ['Como funciona o limite de FPS no airsoft?', 'Cada campo define a potência máxima de cada classe de réplica, medida em FPS com BB de 0,20 g, e confere na cronagem antes do jogo. A Calculadora de FPS mostra se a sua réplica está dentro do limite de cada campo.'],
+];
+
 async function sitemap(origem) {
   const [campos, eventos, nicks, unidades] = await Promise.all([api('campos?ativo=eq.true&select=id,slug,cidade,uf'), api('vitrine_eventos?status=in.(publicado,encerrado)&select=id,slug,campo_slug,status,data_inicio&order=data_inicio.desc&limit=5000'), api('rpc/nicknames_publicos', {}), api('rpc/equipes_publicas', {})]);
   const ufs = [...new Set((campos || []).map((c) => c.uf).filter(Boolean))];
   const cidades = [...new Set((campos || []).filter((c) => c.cidade && c.uf).map((c) => linkCidade(c.cidade, c.uf)))];
   const u = (loc, extra = '') => `<url><loc>${esc(origem + loc)}</loc>${extra}</url>`;
-  const urls = [u('/', '<changefreq>daily</changefreq><priority>1.0</priority>'), u('/eventos', '<changefreq>daily</changefreq><priority>0.9</priority>'), u('/campos', '<changefreq>weekly</changefreq><priority>0.9</priority>'),
+  const urls = [u('/', '<changefreq>daily</changefreq><priority>1.0</priority>'), u('/eventos', '<changefreq>daily</changefreq><priority>0.9</priority>'), u('/campos', '<changefreq>weekly</changefreq><priority>0.9</priority>'), u('/guia', '<changefreq>monthly</changefreq><priority>0.7</priority>'), u('/calculadora', '<changefreq>monthly</changefreq><priority>0.6</priority>'),
     ...ufs.map((x) => u(`/airsoft/${x.toLowerCase()}`, '<changefreq>daily</changefreq><priority>0.8</priority>')), ...cidades.map((x) => u(x, '<changefreq>daily</changefreq><priority>0.8</priority>')),
     ...(campos || []).map((c) => u(urlC(c), '<changefreq>weekly</changefreq><priority>0.8</priority>')),
     ...(eventos || []).map((e) => u(urlJ(e), e.status === 'publicado' ? '<changefreq>daily</changefreq><priority>0.7</priority>' : '<priority>0.3</priority>')),
@@ -126,7 +140,7 @@ async function sitemap(origem) {
     { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
 }
 
-const TIPOS = { '': 'inicio', eventos: 'eventos', campos: 'campos', evento: 'evento', campo: 'campo', operador: 'operador', unidade: 'unidade', airsoft: 'airsoft' };
+const TIPOS = { '': 'inicio', eventos: 'eventos', campos: 'campos', guia: 'guia', calculadora: 'calculadora', evento: 'evento', campo: 'campo', operador: 'operador', unidade: 'unidade', airsoft: 'airsoft' };
 
 export async function onRequest(context) {
   const url = new URL(context.request.url);
@@ -144,7 +158,7 @@ export async function onRequest(context) {
   if (!tipo) return context.next();
   let chave = '';
   if (tipo === 'airsoft') { if (partes.length < 2 || partes.length > 3 || (partes.length === 3 && !partes[2])) return context.next(); chave = partes.slice(1).filter(Boolean).join('/').toLowerCase(); }
-  else if (['inicio', 'eventos', 'campos'].includes(tipo)) { if (partes.length !== 1) return context.next(); }
+  else if (['inicio', 'eventos', 'campos', 'guia', 'calculadora'].includes(tipo)) { if (partes.length !== 1) return context.next(); }
   else if (comNome) chave = partes.join('/');
   else { if (partes.length !== 2 || !partes[1]) return context.next(); chave = partes[1]; try { chave = decodeURIComponent(chave); } catch { /* mantém */ } }
   // Cache na borda da Cloudflare: a mesma página volta pronta por 5 minutos (cai sozinho a cada nova publicação do site)
