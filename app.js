@@ -1109,11 +1109,23 @@ function cancelamento() {
 
 /* ---------------- Rodapé e aviso de cookies ---------------- */
 
+// Rodapé: "Siga @airsoftbasebrasil" com as 3 últimas postagens (cada uma abre no Instagram)
+const IG_ICONE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>';
+async function blocoInstagram() {
+  const alvo = $('.rodape .ig'); if (!alvo) return;
+  const perfil = 'https://www.instagram.com/airsoftbasebrasil/';
+  let posts = [1, 2, 3].map((n) => ({ img: `/assets/instagram/${n}.webp?v=2`, link: perfil, alt: 'Post da Airsoft Base Brasil no Instagram' }));
+  try { const r = await fetch('/api/instagram'); if (r.ok) { const j = await r.json(); if (j.posts?.length >= 3) posts = j.posts.slice(0, 3); } } catch { /* fica com as artes da marca */ }
+  alvo.innerHTML = `<a class="ig-topo" href="${perfil}" target="_blank" rel="noopener">${IG_ICONE}<span>Siga <b>@airsoftbasebrasil</b></span></a>
+    <div class="ig-grade">${posts.map((p) => `<a href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="Abrir post no Instagram"><img src="${esc(p.img)}" alt="${esc(p.alt)}" loading="lazy" decoding="async" width="120" height="150"></a>`).join('')}</div>`;
+}
+
 function renderRodape() {
   const base = AREA === 'site' ? '' : '../';
-  $('.rodape').innerHTML = `<span>Airsoft Base Brasil · Plataforma de jogos de airsoft</span>
+  $('.rodape').innerHTML = `${AREA === 'site' ? '<section class="ig" aria-label="Instagram"></section>' : ''}<span>Airsoft Base Brasil · Plataforma de jogos de airsoft</span>
     <a class="btn sec mini" href="${base}#/app">Baixar o app · iOS e Android</a>
     <nav aria-label="Informações legais">${LEGAIS.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}</nav>`;
+  if (AREA === 'site') blocoInstagram();
   let aceito = false;
   try { aceito = localStorage.getItem('cb_aviso_cookies') === '1'; } catch { /* navegador sem armazenamento */ }
   if (aceito) return;
