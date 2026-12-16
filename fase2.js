@@ -15,7 +15,7 @@ function carregarPrecos(forcar = false) {
     .finally(() => { PRECOS_BUSCA = null; });
   return PRECOS_BUSCA;
 }
-const pagto = (f) => (f === 'pix' ? 'Pix' : 'Dinheiro');
+const pagto = (f) => ({ pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito' }[f] || 'Dinheiro');
 const reais = (id) => Math.round(parseFloat(($(id).value || '0').replace(',', '.')) * 100);
 const numOpcoes = (n, sel = 1) => Array.from({ length: Math.max(n, 1) }, (_, i) => `<option${i + 1 === sel ? ' selected' : ''}>${i + 1}</option>`).join('');
 const TIPOS_OCORRENCIA = { seguranca: 'Segurança', atendimento: 'Atendimento / primeiros socorros', conduta: 'Conduta', equipamento: 'Equipamento', outro: 'Outro' };
