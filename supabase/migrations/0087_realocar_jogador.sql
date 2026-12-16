@@ -30,9 +30,9 @@ begin
   if v_antes is not null and v_antes is distinct from v.jogo_faccao and v.cliente_id is not null then
     select * into e from public.eventos where id = v.evento_id;
     begin
-      perform public.notificar(v.cliente_id, 'time', 'Você mudou de time',
+      perform public.notificar(v.cliente_id, 'ingresso', 'Você mudou de time',
         format('A equipe do campo colocou você no time %s no jogo %s.', v.jogo_faccao, e.titulo),
-        coalesce((select '/' || c.slug || '/' || e.slug from public.campos c where c.id = e.campo_id and c.slug is not null and e.slug is not null), '/evento/' || e.id));
+        coalesce((select '#/' || c.slug || '/' || e.slug from public.campos c where c.id = e.campo_id and c.slug is not null and e.slug is not null), '#/evento/' || e.id));
     exception when others then null; -- o aviso nunca impede a troca
     end;
   end if;

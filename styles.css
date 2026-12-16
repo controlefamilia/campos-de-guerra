@@ -1454,9 +1454,10 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .tm-membros .vazio { margin: 0; font-size: 12px; }
 .tm-membro { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .tm-membro .btn { margin-left: auto; }
-.tm-mover { margin-left: auto; flex: none; width: 128px; height: 30px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--painel); color: var(--texto); font: 600 11.5px var(--corpo); cursor: pointer; }
-.tm-reserva b { color: var(--amarelo, #e3b341); }
-@media (max-width: 700px) { .tm-mover { font-size: 16px; height: 34px; width: 120px; } }
+.tm-membro .pessoa-txt { flex: 1; min-width: 0; }
+.tm-membro select.tm-mover { margin-left: auto; flex: none; width: 92px; min-width: 0; height: 30px; min-height: 30px; padding: 0 22px 0 9px; border-radius: 9px; font: 600 11.5px var(--corpo); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; cursor: pointer; }
+@media (max-width: 700px) { .tm-membro select.tm-mover { width: 96px; height: 34px; min-height: 34px; } }
+.tm-reserva b { color: #e8c547; }
 .pessoa-foto.mini { width: 28px; height: 28px; font-size: 12px; }
 .tm-sem { margin-top: 12px; }
 .tm-sem h3 { margin: 0 0 4px; font-size: 13px; }
