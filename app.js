@@ -1114,7 +1114,7 @@ const IG_ICONE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="t
 async function blocoInstagram() {
   const alvo = $('.rodape .ig'); if (!alvo) return;
   const perfil = 'https://www.instagram.com/airsoftbasebrasil/';
-  let posts = [1, 2, 3].map((n) => ({ img: `/assets/instagram/${n}.webp`, link: perfil, alt: 'Post da Airsoft Base Brasil no Instagram' }));
+  let posts = [1, 2, 3].map((n) => ({ img: `/assets/instagram/${n}.webp?v=2`, link: perfil, alt: 'Post da Airsoft Base Brasil no Instagram' }));
   try { const r = await fetch('/api/instagram'); if (r.ok) { const j = await r.json(); if (j.posts?.length >= 3) posts = j.posts.slice(0, 3); } } catch { /* fica com as artes da marca */ }
   alvo.innerHTML = `<a class="ig-topo" href="${perfil}" target="_blank" rel="noopener">${IG_ICONE}<span>Siga <b>@airsoftbasebrasil</b></span></a>
     <div class="ig-grade">${posts.map((p) => `<a href="${esc(p.link)}" target="_blank" rel="noopener" aria-label="Abrir post no Instagram"><img src="${esc(p.img)}" alt="${esc(p.alt)}" loading="lazy" decoding="async" width="120" height="150"></a>`).join('')}</div>`;

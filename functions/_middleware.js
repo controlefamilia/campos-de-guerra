@@ -146,7 +146,7 @@ const TIPOS = { '': 'inicio', eventos: 'eventos', campos: 'campos', guia: 'guia'
 // sem a chave, ou se a Meta falhar, mostra 3 artes da marca. Guarda por 1 hora na borda.
 const IG_PERFIL = 'https://www.instagram.com/airsoftbasebrasil/';
 async function instagram(context, origem) {
-  const reserva = [1, 2, 3].map((n) => ({ img: `${origem}/assets/instagram/${n}.webp`, link: IG_PERFIL, alt: 'Post da Airsoft Base Brasil no Instagram' }));
+  const reserva = [1, 2, 3].map((n) => ({ img: `${origem}/assets/instagram/${n}.webp?v=2`, link: IG_PERFIL, alt: 'Post da Airsoft Base Brasil no Instagram' }));
   const resposta = (posts, idade) => new Response(JSON.stringify({ perfil: IG_PERFIL, posts }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': `public, max-age=${idade}` } });
   const token = context.env.IG_TOKEN;
   if (!token) return resposta(reserva, 3600);
