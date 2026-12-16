@@ -222,7 +222,14 @@ async function lojaAluguel(campoId) {
       <label class="largo">Descrição (opcional)<input id="cf-desc" maxlength="400" value="${esc(c?.descricao || '')}" placeholder="Ex.: tudo o que precisa para jogar o dia todo"></label></div>
       <p class="rotulo">// O que vem no combo</p>
       ${itens.length ? `<div class="lj-cf-itens">${itens.map((it) => `<label class="lj-cf-item${it.ativo ? '' : ' desligado'}"><span>${esc(it.nome)} <small>${brl(it.aluguel_centavos)}${it.consumivel ? ' · consumível' : ''}</small></span>
-        <input type="number" min="0" max="999" step="1" data-cf-qtd="${it.id}" data-cf-preco="${it.aluguel_centavos}" value="${q_(it.id)}"></label>`).join('')}</div>` : '<p class="vazio">Cadastre os equipamentos primeiro.</p>'}
+        <input type="number" min="0" max="999" step="1" data-cf-qtd="${it.id}" data-cf-preco="${it.aluguel_centavos}" value="${q_(it.id)}"></label>`).join('')}</div>` : '<p class="vazio">Nenhum equipamento ainda: cadastre logo abaixo.</p>'}
+      <button type="button" class="btn sec mini lj-cf-novo-bt" id="cf-novo-bt">+ Cadastrar equipamento novo</button>
+      <div class="lj-cf-novo" id="cf-novo" hidden><div class="campos-form">
+        <label>Nome do equipamento<input id="cfn-nome" maxlength="80" placeholder="Ex.: Luva tática"></label>
+        <label>Estoque<input type="number" id="cfn-qtd" min="0" step="1" value="1"></label>
+        <label>Preço avulso (R$)<input type="number" id="cfn-preco" min="0" step="0.01" value="0"></label>
+        <label class="check largo"><input type="checkbox" id="cfn-cons"> Consumível (munição, BBs, gás)</label></div>
+        <div class="acoes"><button type="button" class="btn mini" id="cfn-salvar">Cadastrar e pôr no combo</button><button type="button" class="btn sec mini" id="cfn-x">Cancelar</button></div></div>
       <p class="vazio" id="cf-resumo"></p>
       <div class="acoes"><button class="btn" type="submit">${c ? 'Salvar combo' : 'Criar combo'}</button><button class="btn sec" type="button" id="cf-x">Cancelar</button></div></form>`;
     const resumo = () => { const sel = $$('[data-cf-qtd]', caixa).filter((x) => +x.value > 0);
@@ -230,6 +237,23 @@ async function lojaAluguel(campoId) {
       $('#cf-resumo').textContent = `${sel.length} ${sel.length === 1 ? 'equipamento' : 'equipamentos'} · separado ${brl(sep)}${preco && sep > preco ? ` · economia de ${brl(sep - preco)} para o operador` : ''}`; };
     caixa.addEventListener('input', resumo); resumo();
     $('#cf-x').addEventListener('click', () => { caixa.innerHTML = ''; });
+    $('#cf-novo-bt').addEventListener('click', () => { $('#cf-novo').hidden = false; $('#cf-novo-bt').hidden = true; $('#cfn-nome').focus(); });
+    $('#cfn-x').addEventListener('click', () => { $('#cf-novo').hidden = true; $('#cf-novo-bt').hidden = false; });
+    $('#cfn-salvar').addEventListener('click', async (ev) => {
+      const nome = $('#cfn-nome').value.trim(); if (!nome) return aviso('Digite o nome do equipamento.', true);
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const novo = await q(sb.from('equipamentos').insert({ campo_id: campoId, nome, quantidade_total: parseInt($('#cfn-qtd').value, 10) || 0,
+          aluguel_centavos: Math.round(parseFloat($('#cfn-preco').value || '0') * 100) || 0, consumivel: $('#cfn-cons').checked }).select('*').single());
+        const antes = { nome: $('#cf-nome').value, preco: $('#cf-preco').value, desc: $('#cf-desc').value, qtd: Object.fromEntries($$('[data-cf-qtd]', caixa).map((x) => [x.dataset.cfQtd, x.value])) };
+        itens.push(novo); itens.sort((a, b_) => a.nome.localeCompare(b_.nome)); antes.qtd[novo.id] = '1';
+        formCombo(c);
+        $('#cf-nome').value = antes.nome; $('#cf-preco').value = antes.preco; $('#cf-desc').value = antes.desc;
+        $$('[data-cf-qtd]', $('#lj-combo-form')).forEach((x) => { if (antes.qtd[x.dataset.cfQtd] != null) x.value = antes.qtd[x.dataset.cfQtd]; });
+        $('#lj-combo-form').dispatchEvent(new Event('input'));
+        aviso(`${nome} cadastrado e colocado no combo.`);
+      } catch (err) { b.disabled = false; falha(err); }
+    });
     $('#lj-cf').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const sel = $$('[data-cf-qtd]', caixa).filter((x) => +x.value > 0).map((x) => ({ equipamento: x.dataset.cfQtd, quantidade: parseInt(x.value, 10) }));

@@ -1989,3 +1989,6 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-loc-pe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .lj-loc-pe select { width: auto; min-width: 110px; }
 @media (max-width: 640px) { .lj-cliente { flex-wrap: wrap; row-gap: 6px; } .lj-cliente .pessoa-txt { flex: 1 1 calc(100% - 52px); } .lj-cli-chips { flex: 1; justify-content: flex-start; padding-left: 48px; } .lj-cli-abrir { margin-left: auto; } }
+.lj-cf-novo-bt { align-self: flex-start; margin: 2px 0 6px; }
+.lj-cf-novo { padding: 10px; margin: 4px 0 8px; border-radius: 12px; background: var(--painel-2); border: 1px dashed var(--borda-forte); }
+.lj-cf-novo .campos-form { margin-bottom: 8px; }
