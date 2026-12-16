@@ -197,8 +197,8 @@ async function comandosAdmin() {
 
 function filtrarPorTexto(campo, itens) {
   $(campo)?.addEventListener('input', (ev) => {
-    const t = ev.target.value.trim().toLowerCase().replace(/^#/, '');
-    $$(itens).forEach((el) => { el.hidden = !!t && !el.dataset.busca.includes(t); });
+    const t = ev.target.value.trim();
+    $$(itens).forEach((el) => { el.hidden = !!t && !casaBusca(el.dataset.busca, t); });
   });
 }
 
@@ -230,6 +230,7 @@ async function equipesCamposAdmin() {
 }
 
 /* ---------------- Operadores ---------------- */
+let opSeq = 0;
 async function operadoresAdmin() {
   if (!exigirLogin()) return;
   const d = await q(sb.rpc('admin_painel'));
@@ -240,11 +241,13 @@ async function operadoresAdmin() {
   const carregar = async (txt = '') => {
     $('#op-lista').innerHTML = '<p class="vazio">Carregando…</p>';
     let qy = sb.from('profiles').select('id, nome, email, usuario, nickname, codigo, cidade, uf, avatar_path, created_at, papel, perfil_suspenso, menor_status').order('created_at', { ascending: false }).limit(60);
-    const t = txt.trim().replace(/^#/, '');
-    if (/^\d{3,6}$/.test(t)) qy = qy.eq('codigo', Number(t));
-    else if (t) { const s = t.replace(/[%,()]/g, ' '); qy = qy.or(`nome.ilike.%${s}%,email.ilike.%${s}%,usuario.ilike.%${s}%,nickname.ilike.%${s}%`); }
+    const t = txt.trim(), meu = ++opSeq;
+    let ordem = null;
+    if (t) { const achados = await q(sb.rpc('buscar_pessoas', { p_termo: t, p_limite: 30 })).catch(() => []); ordem = achados.map((p) => p.id); qy = qy.in('id', ordem.length ? ordem : ['00000000-0000-0000-0000-000000000000']); }
     try {
-      const lista = await q(qy);
+      let lista = await q(qy);
+      if (meu !== opSeq) return;
+      if (ordem) lista = lista.sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id));
       const PAPEL = { cliente: 'Operador', gerente: 'Comando', admin: 'Admin' };
       $('#op-lista').innerHTML = lista.length ? `<div class="tabela-box"><table class="adm-tab"><thead><tr><th>Operador</th><th>Cidade</th><th>Papel</th><th>Cadastro</th><th></th></tr></thead><tbody>
         ${lista.map((p) => `<tr><td><span class="adm-pessoa">${fotoPessoa(p)}<span><b>${nomeId(p)}</b><br><span class="vazio">${esc(p.nome || '')} · ${esc(p.email || '')}</span></span></span></td>
@@ -255,6 +258,8 @@ async function operadoresAdmin() {
     } catch (e) { $('#op-lista').innerHTML = `<p class="vazio">${esc(e.message)}</p>`; }
   };
   $('#op-busca').addEventListener('submit', (ev) => { ev.preventDefault(); carregar($('#op-txt').value); });
+  let opTimer = null;
+  $('#op-txt').addEventListener('input', () => { clearTimeout(opTimer); opTimer = setTimeout(() => { const t = $('#op-txt').value.trim(); if (t.length !== 1) carregar(t); }, 250); });
   carregar();
 }
 
@@ -435,8 +440,8 @@ async function usuariosAdmin() {
     <div class="tabela-box"><table class="adm-tab"><thead><tr><th>Pessoa</th>${cols[0] && tipo !== 'cliente' ? `<th>${cols[0]}</th>` : ''}<th>Cadastro</th><th></th></tr></thead><tbody id="us-linhas"></tbody></table></div>`;
   const lista = pessoas.filter((p) => doTipo(p, tipo));
   const desenhar = () => {
-    const t = ($('#adm-busca').value || '').trim().toLowerCase().replace(/^#/, '');
-    const vis = lista.filter((p) => !t || `${p.nome} ${p.email} ${p.codigo} ${p.usuario || ''}`.toLowerCase().includes(t));
+    const t = ($('#adm-busca').value || '').trim();
+    const vis = lista.filter((p) => !t || casaBusca(`${p.nome} ${p.email} ${p.codigo} ${p.usuario || ''} ${p.nickname || ''}`, t));
     $('#us-linhas').innerHTML = vis.slice(0, 300).map((p) => `<tr><td><span class="adm-pessoa">${fotoPessoa(p)}<span><b>${esc(p.nome || 'Sem nome')}</b><small class="cod">#${p.codigo ?? '-----'}</small><br><span class="vazio">${esc(p.email || '')}</span></span></span>${p.perfil_suspenso ? ' <span class="chip alerta">suspenso</span>' : ''}</td>
       ${cols[0] && tipo !== 'cliente' ? `<td>${cols[1](p)}</td>` : ''}<td>${dataBR(p.created_at)}</td>
       <td><a class="btn sec mini" href="#/painel/usuario/${p.id}?de=${tipo}">Abrir ficha</a></td></tr>`).join('') || `<tr><td colspan="4" class="vazio">Nenhum ${ABAS_PESSOAS[tipo].um.toLowerCase()} ${t ? 'encontrado' : 'cadastrado ainda'}.</td></tr>`;

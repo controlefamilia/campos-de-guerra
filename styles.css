@@ -1939,3 +1939,53 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .faq summary::after { content: '+'; color: var(--caqui); font-weight: 700; }
 .faq details[open] summary::after { content: '−'; }
 .faq details p { margin: 0 0 12px; font-size: 13px; color: var(--texto-2); line-height: 1.55; }
+/* Loja de aluguel: foto do item e do combo */
+.loja-foto { display: block; width: calc(100% + 28px); margin: -14px -14px 2px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 13px 13px 0 0; border-bottom: 1px solid var(--borda); background: var(--painel-2); }
+.lj-foto-bt { cursor: pointer; }
+.lj-foto-bt.carregando { opacity: .55; pointer-events: none; }
+@media (max-width: 640px) { .loja-foto { width: calc(100% + 20px); margin: -10px -10px 2px; } }
+/* Loja de aluguel em abas: Alugar | Locações | Estoque */
+.lj-abas { max-width: 520px; }
+.lj-abas button[aria-selected="true"] { background: var(--caqui); color: #1B1A14; }
+.lj-abas small { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: rgba(0,0,0,.25); font-size: 10px; }
+#lj-pagina[data-aba="alugar"] .lj-so-estoque, #lj-pagina[data-aba="estoque"] .lj-so-alugar { display: none !important; }
+#lj-pagina[data-aba="estoque"] .loja { grid-template-columns: minmax(0, 1fr); }
+#lj-pagina:not([data-aba="locacoes"]) .lj-locacoes, #lj-pagina[data-aba="locacoes"] .loja, #lj-pagina[data-aba="locacoes"] .lj-flutua { display: none !important; }
+#lj-pagina:not([data-aba="locacoes"]) .loja-stats { display: none; }
+.lj-loc-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.lj-loc-topo .pessoa-busca { flex: 1 1 260px; }
+.lj-loc-topo .jg-tipos { flex: 1 1 360px; margin: 0; }
+.lj-clientes { display: flex; flex-direction: column; gap: 6px; }
+.lj-cliente { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 12px; background: var(--painel); border: 1px solid var(--borda); color: var(--texto); text-align: left; cursor: pointer; font: inherit; transition: border-color .15s, transform .15s; }
+.lj-cliente:hover { border-color: var(--caqui); transform: translateY(-1px); }
+.lj-cliente .pessoa-txt { flex: 1; min-width: 0; }
+.lj-cli-chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.lj-cli-abrir { font-size: 11px; font-weight: 600; color: var(--caqui-claro); white-space: nowrap; }
+.lj-ficha-modal .modal-rede-caixa { width: min(560px, 100%); padding: 1rem; }
+.lj-ficha { display: flex; flex-direction: column; gap: 10px; }
+.lj-ficha-topo { display: flex; align-items: center; gap: 10px; }
+.lj-ficha-topo > div { flex: 1; min-width: 0; }
+.lj-ficha-topo h2 { margin: 0; font-size: 20px; }
+.lj-ficha-topo .rotulo { margin: 0; }
+.pessoa-foto.grande { width: 48px; height: 48px; font-size: 18px; }
+.lj-ficha-x { flex: none; }
+.lj-ficha-resumo { display: flex; gap: 6px; flex-wrap: wrap; }
+.lj-dev-tudo { width: 100%; }
+.lj-loc { padding: 10px; border-radius: 12px; background: var(--painel-2); border: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
+.lj-loc.fechada { opacity: .72; }
+.lj-loc-cab { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--texto-2); }
+.lj-loc-cab b:first-child { color: var(--texto); font-size: 13px; }
+.lj-loc-valor { margin-left: auto; color: var(--texto); }
+.lj-loc-combos { margin: 0; font-size: 12px; color: var(--caqui-claro); }
+.lj-loc-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lj-loc-itens li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--painel); border: 1px solid var(--borda); }
+.lj-loc-itens li.ok { border-color: rgba(111,207,127,.25); }
+.lj-loc-itens img, .lj-loc-sem { flex: none; width: 34px; height: 34px; border-radius: 8px; object-fit: cover; background: var(--painel-2); border: 1px solid var(--borda); }
+.lj-loc-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
+.lj-loc-nome small { color: var(--texto-2); font-size: 11px; }
+.lj-loc-itens li.ok .lj-loc-nome small { color: #6fcf7f; }
+.lj-loc-ok { color: #6fcf7f; font-weight: 700; width: 70px; text-align: center; }
+.lj-loc-itens .btn.mini { width: 70px; }
+.lj-loc-pe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.lj-loc-pe select { width: auto; min-width: 110px; }
+@media (max-width: 640px) { .lj-cliente { flex-wrap: wrap; row-gap: 6px; } .lj-cliente .pessoa-txt { flex: 1 1 calc(100% - 52px); } .lj-cli-chips { flex: 1; justify-content: flex-start; padding-left: 48px; } .lj-cli-abrir { margin-left: auto; } }

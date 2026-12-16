@@ -142,7 +142,7 @@ async function operadores() {
   const classes = await q(sb.from('classes_jogo').select('*').eq('ativo', true).order('ordem'));
   app.innerHTML = `${capaPagina('operadores', 'Comunidade', 'Operadores', 'Só aparecem aqui os jogadores que escolheram ter perfil público.')}
     <form id="bo" class="caixa"><div class="campos-form">
-      <label>Nome, nickname ou #número<input id="bo-termo" type="search" autocomplete="off" maxlength="40" placeholder="Ex.: Leone ou #12543"></label>
+      <label>Nome, nickname ou #número<input id="bo-termo" type="search" autocomplete="off" maxlength="40" placeholder="Digite 2 letras do nome, nick ou #número"></label>
       <label>Estado<select id="bo-uf"><option value="">Todos</option>${opcoes(UFS)}</select></label>
       <label>Classe<select id="bo-classe"><option value="">Todas</option>${classes.map((c) => `<option value="${c.chave}">${esc(c.nome)}</option>`).join('')}</select></label></div>
       <button class="btn" type="submit">Buscar</button></form>
@@ -158,6 +158,9 @@ async function operadores() {
     $('#bo-mais').innerHTML = lista.length === 30 ? '<button class="btn sec" type="button" id="bo-ver-mais">Ver mais</button>' : '';
     $('#bo-ver-mais')?.addEventListener('click', () => buscar(true).catch(falha));
   };
+  let boTimer = null;
+  $('#bo-termo').addEventListener('input', () => { clearTimeout(boTimer); boTimer = setTimeout(() => { const t = $('#bo-termo').value.trim(); if (t.length === 1) return; buscar().catch(falha); }, 250); });
+  $$('#bo-uf, #bo-classe').forEach((s) => s.addEventListener('change', () => buscar().catch(falha)));
   $('#bo').addEventListener('submit', (ev) => { ev.preventDefault(); buscar(false).catch(falha); });
   await buscar(false);
 }
@@ -330,7 +333,7 @@ async function unidade(id) {
         <div class="acoes"><button class="btn mini" type="button" data-pd="${p.id}" data-ok="1">Aceitar</button><button class="btn sec mini" type="button" data-pd="${p.id}" data-ok="0">Recusar</button></div></div>`).join('') : '<p class="vazio">Nenhum pedido.</p>'}
       <h3>Convites em aberto</h3>${e.convites.length ? e.convites.map((c) => `<div class="item-linha"><div>${c.token ? `<b>Link de convite</b> <span class="vazio">${c.usos} de ${c.max_usos} usos</span><div class="qr pequeno" data-qr-link="${esc(linkConvite(c.token))}"></div>` : `<b>${esc(c.nickname || 'Operador')}</b>`}<p class="vazio">Vale até ${dataBR(c.expira_em)}</p></div>
         <div class="acoes">${c.token ? `<button class="btn sec mini" type="button" data-copiar-link="${esc(linkConvite(c.token))}">Copiar link</button>` : ''}<button class="btn sec mini" type="button" data-cv-rev="${c.id}">Revogar</button></div></div>`).join('') : '<p class="vazio">Nenhum convite em aberto.</p>'}
-      <form id="un-convidar" class="campos-form"><label>Convidar por nickname<input id="cv-nick" maxlength="20" required></label><button class="btn sec" type="submit">Enviar convite</button></form>
+      <form id="un-convidar" class="campos-form"><label>Convidar operador (digite 2 letras do nick)<input id="cv-nick" type="search" maxlength="40" required autocomplete="off"></label><button class="btn sec" type="submit">Enviar convite</button></form>
       <form id="un-link" class="campos-form"><label>Link ou QR Code: quantas pessoas podem usar<input type="number" id="cv-usos" min="1" max="50" value="10"></label><label>Validade (dias)<input type="number" id="cv-dias" min="1" max="30" value="7"></label><button class="btn sec" type="submit">Gerar link de convite</button></form></div>` : ''}
     ${comando ? `<div class="caixa"><h2>Dados da unidade</h2><form id="un-editar">${formEquipe(e)}
       <div class="campos-form"><label>Brasão<input type="file" id="un-brasao" accept="image/jpeg,image/png,image/webp"></label><label>Banner<input type="file" id="un-banner" accept="image/jpeg,image/png,image/webp"></label></div>
@@ -355,6 +358,9 @@ async function unidade(id) {
   $$('[data-pd]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('responder_pedido_equipe', { p_pedido: b.dataset.pd, p_aceitar: b.dataset.ok === '1' })), 'Pedido respondido.')));
   $$('[data-cv-rev]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('revogar_convite', { p_convite: b.dataset.cvRev })), 'Convite revogado.')));
   $$('[data-copiar-link]').forEach((b) => b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(b.dataset.copiarLink); aviso('Link copiado.'); } catch { aviso('Não foi possível copiar.', true); } }));
+  sugestoesPessoa($('#cv-nick'), { vazio: 'Ninguém com perfil público e nickname encontrado.',
+    fonte: (t) => q(sb.rpc('buscar_operadores', { p_termo: t, p_limite: 8 })).then((l) => l.map((x) => ({ ...x, nome: x.nickname }))),
+    aoEscolher: (p) => { $('#cv-nick').value = p.nickname; } });
   $('#un-convidar')?.addEventListener('submit', acao(() => q(sb.rpc('convidar_para_equipe', { p_equipe: id, p_nickname: $('#cv-nick').value, p_max_usos: 1, p_dias: 7 })), 'Convite enviado.'));
   $('#un-link')?.addEventListener('submit', acao(() => q(sb.rpc('convidar_para_equipe', { p_equipe: id, p_nickname: null, p_max_usos: parseInt($('#cv-usos').value, 10), p_dias: parseInt($('#cv-dias').value, 10) })), 'Link de convite criado.'));
   $('#un-editar')?.addEventListener('submit', acao(() => q(sb.rpc('editar_equipe', { p_equipe: id, p: dadosEquipe() })), 'Unidade salva.'));
