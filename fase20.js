@@ -40,7 +40,8 @@ function campoPessoa(el, { rotulo = 'Operador', dica = 'Nome, usuário, email ou
 }
 
 /* ---------------- Loja de aluguel ---------------- */
-const FORMAS_ALUGUEL = [['pix', 'Pix'], ['dinheiro', 'Dinheiro']];
+const FORMAS_ALUGUEL = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['credito', 'Crédito'], ['debito', 'Débito']];
+const nomeForma = (f) => ({ pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito' }[f] || 'Dinheiro');
 let CARRINHO = {}, COMBOS_LJ = {}, OPERADOR_LJ = null, PAGO_LJ = true, ABA_LJ = 'alugar', FILTRO_LJ = 'abertos', FICHA_LJ = null;
 
 async function lojaAluguel(campoId) {
@@ -351,7 +352,7 @@ async function lojaAluguel(campoId) {
               <span class="lj-loc-nome"><b>${i.quantidade}× ${esc(i.equipamento?.nome || '')}</b><small>${!devolvivel(i) ? 'Consumível · não volta' : i.devolvido_em ? 'Devolvido · ' + horaBR(i.devolvido_em) : 'Com o operador'}</small></span>
               ${devolvivel(i) && !i.devolvido_em ? `<button type="button" class="btn sec mini" data-dev-item="${i.id}">Devolver</button>` : `<span class="lj-loc-ok">✓</span>`}</li>`; }).join('')}</ul>
           ${x.desconto_centavos ? `<p class="vazio">Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</p>` : ''}${x.observacao ? `<p class="vazio">${esc(x.observacao)}</p>` : ''}
-          <div class="lj-loc-pe">${x.pago ? `<span class="chip ok">Pago · ${x.forma_pagamento === 'pix' ? 'Pix' : 'Dinheiro'}</span>` : x.total_centavos ? `<select data-rec-forma="${x.id}" aria-label="Forma de pagamento">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select><button class="btn mini" type="button" data-receber="${x.id}">Marcar como pago</button>` : '<span class="chip cinza">Sem cobrança</span>'}
+          <div class="lj-loc-pe">${x.pago ? `<span class="chip ok">Pago · ${nomeForma(x.forma_pagamento)}</span>` : x.total_centavos ? `<select data-rec-forma="${x.id}" aria-label="Forma de pagamento">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select><button class="btn mini" type="button" data-receber="${x.id}">Marcar como pago</button>` : '<span class="chip cinza">Sem cobrança</span>'}
             ${abertos.length > 1 ? `<button class="btn sec mini" type="button" data-devolver="${x.id}">Devolver esta locação</button>` : ''}</div></article>`;
       }).join('')}</div>`);
     m.classList.add('lj-ficha-modal');

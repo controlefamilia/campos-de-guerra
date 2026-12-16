@@ -12,7 +12,7 @@ const ORIGENS = { automatico: 'Automático', recorrente: 'Recorrente', manual: '
 // Junta ingressos (agregados) e lançamentos em uma lista única de movimentações
 function movimentos(lancs, ings) {
   const hoje = hojeISO();
-  const forma = (i) => (i.forma === 'pix' ? 'Pix' : 'Dinheiro');
+  const forma = (i) => ({ pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito' }[i.forma] || 'Dinheiro');
   const m = ings.map((i) => (i.situacao === 'estornado' ? {
     origem: 'automatico', tipo: 'despesa', categoria: 'Estornos', valor: Number(i.total), data: i.dia, situacao: 'recebido', qtd: 0,
     descricao: `Estornos de ingressos · ${forma(i)} (${i.qtd})`, campo_id: i.campo_id, evento_id: i.evento_id,
