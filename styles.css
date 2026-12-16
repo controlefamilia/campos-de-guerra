@@ -1951,7 +1951,7 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 #lj-pagina[data-aba="alugar"] .lj-so-estoque, #lj-pagina[data-aba="estoque"] .lj-so-alugar { display: none !important; }
 #lj-pagina[data-aba="estoque"] .loja { grid-template-columns: minmax(0, 1fr); }
 #lj-pagina:not([data-aba="locacoes"]) .lj-locacoes, #lj-pagina[data-aba="locacoes"] .loja, #lj-pagina[data-aba="locacoes"] .lj-flutua { display: none !important; }
-#lj-pagina:not([data-aba="locacoes"]) .loja-stats .stat:nth-child(n+2) { display: none; }
+#lj-pagina:not([data-aba="locacoes"]) .loja-stats { display: none; }
 .lj-loc-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .lj-loc-topo .pessoa-busca { flex: 1 1 260px; }
 .lj-loc-topo .jg-tipos { flex: 1 1 360px; margin: 0; }
@@ -1988,4 +1988,4 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-loc-itens .btn.mini { width: 70px; }
 .lj-loc-pe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .lj-loc-pe select { width: auto; min-width: 110px; }
-@media (max-width: 640px) { .lj-cliente { flex-wrap: wrap; } .lj-cli-chips { order: 3; justify-content: flex-start; } .lj-cli-abrir { margin-left: auto; } }
+@media (max-width: 640px) { .lj-cliente { flex-wrap: wrap; row-gap: 6px; } .lj-cliente .pessoa-txt { flex: 1 1 calc(100% - 52px); } .lj-cli-chips { flex: 1; justify-content: flex-start; padding-left: 48px; } .lj-cli-abrir { margin-left: auto; } }
