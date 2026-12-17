@@ -464,10 +464,10 @@ async function alugarNoCampo(id) {
   tituloPagina(`Alugar equipamento · ${c.nome}`);
   const futuros = (await q(sb.from('vitrine_eventos').select('id, titulo, data_inicio').eq('campo_id', id).eq('status', 'publicado').gt('data_inicio', new Date().toISOString()).order('data_inicio').limit(30)));
   app.innerHTML = `<div class="al-cab"><a class="al-voltar" href="#/alugar">‹ Escolher outro campo</a>
-      <div class="al-cab-campo"><img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt=""><span><small>Alugar equipamento</small><b>${esc(c.nome)}</b><em>${esc(localTxt(c.cidade, c.uf))}</em></span>
+      <div class="al-cab-campo"><img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt=""><span><b>${esc(c.nome)}</b><em>${esc(localTxt(c.cidade, c.uf))}</em></span>
       <a class="btn sec mini" href="${urlCampo(c)}">Ver o campo</a></div></div>
     <div class="caixa al-op" id="aluguel-campo"><p class="vazio">Carregando os equipamentos…</p></div>`;
-  await aluguelNoCampo(c, futuros);
+  await aluguelNoCampo(c, futuros, true);
   if ($('#aluguel-campo')?.hidden) { $('#aluguel-campo').hidden = false; $('#aluguel-campo').innerHTML = '<p class="vazio">Este campo não está alugando pelo site agora. Fale com a loja do campo.</p><div class="acoes"><a class="btn sec mini" href="#/alugar">Escolher outro campo</a></div>'; }
 }
 
@@ -486,7 +486,7 @@ async function chamadaAluguelCampo(c) {
    Reserva separa o estoque na hora. A equipe toca em "Equipamento liberado" na retirada e marca a devolução.
    Pagamento online (Asaas do campo: Pix, débito, crédito) ou na loja (Pix, débito, crédito, dinheiro). */
 let CARR_OP = {};
-async function aluguelNoCampo(c, futuros = []) {
+async function aluguelNoCampo(c, futuros = [], pagina = false) {
   const box = $('#aluguel-campo');
   if (!box) return;
   let v = null;
@@ -509,7 +509,7 @@ async function aluguelNoCampo(c, futuros = []) {
   const desenhar = () => {
     const tot = total(), n = qtdTotal();
     box.hidden = false;
-    box.innerHTML = `<div class="linha"><h2>Alugar equipamentos</h2><span class="vazio">${v.online ? 'Reserve pagando online e retire na loja do campo' : 'Aluguel na loja do campo'}</span></div>
+    box.innerHTML = `${pagina ? `<p class="vazio al-op-sub">${v.online ? 'Escolha o que vai alugar. Você reserva pagando online e retira na loja do campo.' : ''}</p>` : `<div class="linha"><h2>Alugar equipamentos</h2><span class="vazio">${v.online ? 'Reserve pagando online e retire na loja do campo' : 'Aluguel na loja do campo'}</span></div>`}
       ${v.online ? '' : '<p class="vazio">Este campo ainda não recebe pagamento online. Para alugar ou reservar, fale com a loja do campo.</p>'}
       ${combos.length ? `<p class="rotulo">// Combos</p><div class="al-op-grade">${combos.map((x) => cartao('c', x)).join('')}</div>` : ''}
       ${itens.length ? `<p class="rotulo">// Equipamentos</p><div class="al-op-grade">${itens.map((x) => cartao('e', x)).join('')}</div>` : ''}
@@ -529,8 +529,8 @@ async function aluguelNoCampo(c, futuros = []) {
       try {
         const loc = await q(sb.rpc('reservar_aluguel', { p_campo: c.id, p_itens: pega('e'), p_combos: pega('c'), p_evento: $('#al-op-jogo', box).value || null, p_pagamento: 'online' }));
         CARR_OP = { _campo: c.id };
-        aluguelNoCampo(c, futuros); pagarAluguelOnline(loc.id, loc.total_centavos, true);
-      } catch (err) { b.disabled = false; b.textContent = 'Reservar e pagar'; falha(err); aluguelNoCampo(c, futuros); }
+        aluguelNoCampo(c, futuros, pagina); pagarAluguelOnline(loc.id, loc.total_centavos, true);
+      } catch (err) { b.disabled = false; b.textContent = 'Reservar e pagar'; falha(err); aluguelNoCampo(c, futuros, pagina); }
     });
   };
   desenhar();
