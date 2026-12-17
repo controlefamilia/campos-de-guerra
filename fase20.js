@@ -48,6 +48,7 @@ async function lojaAluguel(campoId) {
   if (!exigirLogin()) return;
   const perms = await q(sb.rpc('minhas_permissoes', { p_campo: campoId })).catch(() => []);
   if (!perms.includes('estoque.gerenciar') && !ehAdmin()) return negado('A loja de aluguel deste campo não está liberada para o seu login.');
+  const ehComandoLj = perms.includes('equipe.gerenciar') || ehAdmin();
   const desde = new Date(Date.now() - 2 * 86400e3).toISOString();
   const [campo, itens, fora, jogos, locs, combos] = await Promise.all([
     q(sb.from('campos').select('id, nome, aluguel_pelo_site, aluguel_prazo_dias').eq('id', campoId).maybeSingle()),
@@ -110,8 +111,9 @@ async function lojaAluguel(campoId) {
               <label class="btn sec mini lj-foto-bt">${c.foto_path ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-foto-tab="equipamento_combos" data-foto-id="${c.id}" data-foto-antiga="${esc(c.foto_path || '')}" hidden></label>
               <button class="btn sec mini" type="button" data-cativo="${c.id}" data-para="${c.ativo ? '0' : '1'}">${c.ativo ? 'Desligar' : 'Religar'}</button></div></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum combo ainda. Junte réplica, munição, capacete, luva e roupa num pacote com preço fechado.</p>'}
-        <div class="lj-prazo lj-so-estoque"><span><b>Prazo de devolução</b><small>Vale para todo aluguel deste campo. A data aparece para a equipe e para o operador.</small></span>
-          <select id="lj-prazo" aria-label="Prazo de devolução">${PRAZOS_ALUGUEL.map(([v, r]) => `<option value="${v}"${String(campo.aluguel_prazo_dias ?? '') === v ? ' selected' : ''}>${r}</option>`).join('')}${campo.aluguel_prazo_dias != null && !PRAZOS_ALUGUEL.some(([v]) => v === String(campo.aluguel_prazo_dias)) ? `<option value="${campo.aluguel_prazo_dias}" selected>${campo.aluguel_prazo_dias} dias</option>` : ''}</select></div>
+        <div class="lj-prazo lj-so-estoque"><span><b>Prazo de devolução</b><small>${ehComandoLj ? 'Regra do campo para todo aluguel, no site ou na loja. Só o Comando muda.' : 'Regra definida pelo Comando do campo para todo aluguel.'}</small></span>
+          ${ehComandoLj ? '' : `<b class="lj-prazo-fixo">${campo.aluguel_prazo_dias == null ? 'Sem prazo' : Number(campo.aluguel_prazo_dias) === 0 ? 'No mesmo dia' : `${campo.aluguel_prazo_dias} ${Number(campo.aluguel_prazo_dias) === 1 ? 'dia' : 'dias'}`}</b>`}
+          <select${ehComandoLj ? '' : ' hidden'} id="lj-prazo" aria-label="Prazo de devolução">${PRAZOS_ALUGUEL.map(([v, r]) => `<option value="${v}"${String(campo.aluguel_prazo_dias ?? '') === v ? ' selected' : ''}>${r}</option>`).join('')}${campo.aluguel_prazo_dias != null && !PRAZOS_ALUGUEL.some(([v]) => v === String(campo.aluguel_prazo_dias)) ? `<option value="${campo.aluguel_prazo_dias}" selected>${campo.aluguel_prazo_dias} dias</option>` : ''}</select></div>
         <label class="inline lj-site-toggle lj-so-estoque"><input type="checkbox" id="lj-pelo-site"${campo.aluguel_pelo_site ? ' checked' : ''}> <span><b>Operadores alugam pelo site.</b> O que estiver ativo aparece na página do campo; o operador reserva, o estoque fica separado e a equipe libera na retirada.</span></label>
         <div class="linha"><h2>Equipamentos</h2><button type="button" class="btn sec mini lj-so-estoque" id="lj-novo-bt">+ Novo equipamento</button></div>
         <form id="lj-novo" class="caixa" hidden><div class="campos-form">
@@ -377,7 +379,7 @@ async function lojaAluguel(campoId) {
               <span class="lj-loc-nome"><b>${i.quantidade}× ${esc(i.equipamento?.nome || '')}</b><small>${canc ? 'Reserva cancelada' : res ? (devolvivel(i) ? 'Separado para retirada' : 'Consumível · separado') : !devolvivel(i) ? 'Consumível · não volta' : i.devolvido_em ? 'Devolvido · ' + horaBR(i.devolvido_em) : 'Com o operador'}</small></span>
               ${res ? '' : !canc && devolvivel(i) && !i.devolvido_em ? `<button type="button" class="btn sec mini" data-dev-item="${i.id}">Devolver</button>` : `<span class="lj-loc-ok">✓</span>`}</li>`; }).join('')}</ul>
           ${x.desconto_centavos ? `<p class="vazio">Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</p>` : ''}${x.observacao ? `<p class="vazio">${esc(x.observacao)}</p>` : ''}
-          ${res ? `<div class="lj-liberar" data-lib-box="${x.id}" hidden><label>Devolução prevista<input type="datetime-local" data-lib-data="${x.id}" value="${pdData(campo.aluguel_prazo_dias != null ? prazoAte(campo.aluguel_prazo_dias) : x.evento?.data_inicio && new Date(x.evento.data_inicio) > new Date() ? new Date(new Date(x.evento.data_inicio).setHours(18, 0, 0, 0)) : new Date(new Date(Date.now() + 3 * 3600e3).setMinutes(0, 0, 0)))}"></label>
+          ${res ? `<div class="lj-liberar" data-lib-box="${x.id}" hidden>${campo.aluguel_prazo_dias != null ? `<p class="lj-lib-prazo">Devolução até <b>${horaBR(prazoAte(campo.aluguel_prazo_dias).toISOString())}</b><small>Prazo do campo</small></p>` : `<label>Devolução prevista<input type="datetime-local" data-lib-data="${x.id}" value="${pdData(campo.aluguel_prazo_dias != null ? prazoAte(campo.aluguel_prazo_dias) : x.evento?.data_inicio && new Date(x.evento.data_inicio) > new Date() ? new Date(new Date(x.evento.data_inicio).setHours(18, 0, 0, 0)) : new Date(new Date(Date.now() + 3 * 3600e3).setMinutes(0, 0, 0)))}"></label>`}
             ${x.pago ? '' : `<label>Pagamento<select data-lib-forma="${x.id}"><option value="">Ainda não pago</option>${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">Recebido agora · ${r}</option>`).join('')}</select></label>`}
             <div class="acoes"><button type="button" class="btn sec mini" data-lib-volta="${x.id}">Voltar</button><button type="button" class="btn mini" data-lib-ok="${x.id}">Confirmar liberação</button></div></div>
           <div class="lj-loc-pe lj-loc-res" data-lib-pe="${x.id}">${x.pago ? `<span class="chip ok">Pago · ${nomeForma(x.forma_pagamento)}</span>` : '<span class="chip alerta">A pagar</span>'}
@@ -397,9 +399,9 @@ async function lojaAluguel(campoId) {
     $$('[data-liberar]', m).forEach((b) => b.addEventListener('click', () => caixaLib(b.dataset.liberar, true)));
     $$('[data-lib-volta]', m).forEach((b) => b.addEventListener('click', () => caixaLib(b.dataset.libVolta, false)));
     $$('[data-lib-ok]', m).forEach((b) => b.addEventListener('click', () => {
-      const id = b.dataset.libOk, v = $(`[data-lib-data="${id}"]`, m).value;
-      if (!v) return aviso('Marque a data da devolução.', true);
-      depois(() => q(sb.rpc('liberar_locacao', { p_locacao: id, p_devolucao: new Date(v).toISOString(), p_forma: $(`[data-lib-forma="${id}"]`, m)?.value || null })), 'Equipamento liberado. O operador foi avisado da data de devolução.', b);
+      const id = b.dataset.libOk, campoData = $(`[data-lib-data="${id}"]`, m), v = campoData?.value;
+      if (campoData && !v) return aviso('Marque a data da devolução.', true);
+      depois(() => q(sb.rpc('liberar_locacao', { p_locacao: id, p_devolucao: v ? new Date(v).toISOString() : null, p_forma: $(`[data-lib-forma="${id}"]`, m)?.value || null })), 'Equipamento liberado. O operador foi avisado da data de devolução.', b);
     }));
     $$('[data-cancelar-res]', m).forEach((b) => b.addEventListener('click', (ev) => {
       if (!doisToques(ev.currentTarget, 'Toque de novo para cancelar')) return;

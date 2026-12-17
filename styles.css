@@ -2055,3 +2055,7 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-prazo-nota { margin: 0; font-size: 12px; color: var(--texto-2); }
 .lj-prazo-nota b { color: var(--texto); }
 @media (max-width: 560px) { .lj-prazo { flex-direction: column; align-items: stretch; } .lj-prazo select { width: 100%; } }
+.lj-prazo-fixo { font-size: 13px; background: var(--painel); border: 1px solid var(--borda-forte); border-radius: 8px; padding: 6px 12px; white-space: nowrap; }
+.lj-prazo select[hidden] { display: none; }
+.lj-lib-prazo { margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.lj-lib-prazo small { font-size: 11px; color: var(--texto-2); }
