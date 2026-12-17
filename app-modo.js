@@ -56,7 +56,7 @@ function menusDoApp(menus) {
     suporte: null,
   };
   // Grupos com submenu que ficam no app: campos e próximos jogos da equipe; cadastro e acessos do Admin
-  const gruposFicam = { equipe: ['Meu campo', 'Campos', 'Próximos jogos'], admin: ['Cadastro e acessos'] };
+  const gruposFicam = { site: ['Aluguéis'], equipe: ['Meu campo', 'Campos', 'Próximos jogos'], admin: ['Cadastro e acessos'] };
   const extra = {
     site: user && !ehAdmin() ? [{ ic: 'operador', rot: 'Minha carreira', href: '#/operador' }, { ic: 'sino', rot: 'Avisos', href: '#/avisos' }, { ic: 'usuarios', rot: 'Meus dependentes', href: '#/dependentes' }] : [],
   };

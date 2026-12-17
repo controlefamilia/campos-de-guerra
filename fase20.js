@@ -438,6 +438,50 @@ async function meusAlugueis() {
   }));
 }
 
+/* ---------------- Menu Aluguéis > Alugar equipamento ----------------
+   1) lista os campos que alugam pelo site; 2) o operador escolhe o campo e cai na página de aluguel dele. */
+async function alugarEscolherCampo() {
+  tituloPagina('Alugar equipamento de airsoft');
+  const lista = await q(sb.rpc('campos_aluguel_site'));
+  app.innerHTML = `${capaPagina('campos', 'Aluguéis', 'Alugar equipamento', 'Escolha o campo onde você vai jogar para ver o que ele aluga.')}
+    ${lista.length > 6 ? `<div class="caixa busca busca-compacta"><label class="al-busca">Buscar campo ou cidade<input id="al-busca" type="search" placeholder="Nome do campo ou cidade" autocomplete="off"></label></div>` : ''}
+    <div id="al-campos"></div>
+    <div class="acoes"><a class="btn sec mini" href="#/alugueis">Ver meus aluguéis</a></div>`;
+  const desenhar = (t = '') => {
+    const r = lista.filter((c) => !t || casaBusca(`${c.nome} ${c.cidade || ''} ${c.uf || ''}`, t));
+    $('#al-campos').innerHTML = r.length ? `<div class="campos-grade">${r.map((c) => `<a class="campo-cartao" href="#/alugar/${c.id}">
+      <img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt="" loading="lazy"${c.banner_path ? '' : ' class="foto-banco"'}>
+      <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))} · ${c.itens} ${c.itens === 1 ? 'equipamento' : 'equipamentos'}${c.online ? '' : ' · só na loja'}</span></span></a>`).join('')}</div>`
+      : `<p class="vazio">${lista.length ? 'Nenhum campo encontrado com esse nome.' : 'Nenhum campo aluga equipamento pelo site ainda.'}</p>`;
+  };
+  $('#al-busca')?.addEventListener('input', (e) => desenhar(e.target.value.trim()));
+  desenhar();
+}
+
+async function alugarNoCampo(id) {
+  const c = await q(sb.from('campos').select('id, nome, cidade, uf, banner_path, slug').eq('id', id).maybeSingle());
+  if (!c) return negado('Campo não encontrado.');
+  tituloPagina(`Alugar equipamento · ${c.nome}`);
+  const futuros = (await q(sb.from('vitrine_eventos').select('id, titulo, data_inicio').eq('campo_id', id).eq('status', 'publicado').gt('data_inicio', new Date().toISOString()).order('data_inicio').limit(30)));
+  app.innerHTML = `<div class="al-cab"><a class="al-voltar" href="#/alugar">‹ Escolher outro campo</a>
+      <div class="al-cab-campo"><img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt=""><span><small>Alugar equipamento</small><b>${esc(c.nome)}</b><em>${esc(localTxt(c.cidade, c.uf))}</em></span>
+      <a class="btn sec mini" href="${urlCampo(c)}">Ver o campo</a></div></div>
+    <div class="caixa al-op" id="aluguel-campo"><p class="vazio">Carregando os equipamentos…</p></div>`;
+  await aluguelNoCampo(c, futuros);
+  if ($('#aluguel-campo')?.hidden) { $('#aluguel-campo').hidden = false; $('#aluguel-campo').innerHTML = '<p class="vazio">Este campo não está alugando pelo site agora. Fale com a loja do campo.</p><div class="acoes"><a class="btn sec mini" href="#/alugar">Escolher outro campo</a></div>'; }
+}
+
+// Na página do campo: só um atalho para a página de aluguel
+async function chamadaAluguelCampo(c) {
+  const box = $('#aluguel-campo');
+  if (!box) return;
+  const lista = await q(sb.rpc('campos_aluguel_site'));
+  const meu = lista.find((x) => x.id === c.id);
+  if (!meu) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="al-chamada"><span><b>Alugar equipamento neste campo</b><small>${meu.itens} ${meu.itens === 1 ? 'equipamento disponível' : 'equipamentos disponíveis'}${meu.online ? ' · reserve pagando online' : ' · aluguel na loja'}</small></span><a class="btn mini" href="#/alugar/${c.id}">Alugar</a></div>`;
+}
+
 /* ---------------- Operador aluga pelo site, na página do campo ----------------
    Reserva separa o estoque na hora. A equipe toca em "Equipamento liberado" na retirada e marca a devolução.
    Pagamento online (Asaas do campo: Pix, débito, crédito) ou na loja (Pix, débito, crédito, dinheiro). */
