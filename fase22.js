@@ -645,7 +645,7 @@ async function passosIniciais(tipo, forcar = false) {
 }
 
 // Admin Master não usa a área do jogador (ingressos, carreira, times...): pede a conta de jogador
-const ROTAS_SO_JOGADOR = [/^\/ingressos/, /^\/alugueis/, /^\/operador$/, /^\/beneficios/, /^\/minha-unidade/, /^\/dependentes/, /^\/em-jogo/, /^\/meus-times/, /^\/carteira/, /^\/minha-loja/];
+const ROTAS_SO_JOGADOR = [/^\/ingressos/, /^\/alugueis/, /^\/alugar/, /^\/operador$/, /^\/beneficios/, /^\/minha-unidade/, /^\/dependentes/, /^\/em-jogo/, /^\/meus-times/, /^\/carteira/, /^\/minha-loja/];
 function bloqueioAdminJogador(caminho) {
   if (AREA !== 'site' || !user || !ehAdmin() || !ROTAS_SO_JOGADOR.some((re) => re.test(caminho))) return false;
   app.innerHTML = `<div class="caixa estreita"><p class="rotulo">// Conta Admin</p><h1>Esta é a área do jogador</h1>

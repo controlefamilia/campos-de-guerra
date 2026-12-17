@@ -42,7 +42,7 @@ function campoPessoa(el, { rotulo = 'Operador', dica = 'Nome, usuário, email ou
 /* ---------------- Loja de aluguel ---------------- */
 const FORMAS_ALUGUEL = [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['credito', 'Crédito'], ['debito', 'Débito']];
 const nomeForma = (f) => ({ pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Crédito', debito: 'Débito' }[f] || 'Dinheiro');
-let CARRINHO = {}, COMBOS_LJ = {}, OPERADOR_LJ = null, PAGO_LJ = true, ABA_LJ = 'alugar', FILTRO_LJ = 'abertos', FICHA_LJ = null;
+let CARRINHO = {}, COMBOS_LJ = {}, OPERADOR_LJ = null, PAGO_LJ = true, RESERVA_LJ = false, ABA_LJ = 'alugar', FILTRO_LJ = 'abertos', FICHA_LJ = null;
 
 async function lojaAluguel(campoId) {
   if (!exigirLogin()) return;
@@ -50,7 +50,7 @@ async function lojaAluguel(campoId) {
   if (!perms.includes('estoque.gerenciar') && !ehAdmin()) return negado('A loja de aluguel deste campo não está liberada para o seu login.');
   const desde = new Date(Date.now() - 2 * 86400e3).toISOString();
   const [campo, itens, fora, jogos, locs, combos] = await Promise.all([
-    q(sb.from('campos').select('id, nome').eq('id', campoId).maybeSingle()),
+    q(sb.from('campos').select('id, nome, aluguel_pelo_site').eq('id', campoId).maybeSingle()),
     q(sb.from('equipamentos').select('*').eq('campo_id', campoId).order('nome')),
     q(sb.from('emprestimos').select('equipamento_id, quantidade').eq('campo_id', campoId).is('devolvido_em', null)),
     q(sb.from('eventos').select('id, titulo, data_inicio').eq('campo_id', campoId).gte('data_inicio', desde).order('data_inicio').limit(20)),
@@ -76,7 +76,8 @@ async function lojaAluguel(campoId) {
   const itensDoCombo = (c) => c.itens.map((ci) => `${ci.quantidade}× ${esc(eqPor(ci.equipamento_id)?.nome || '?')}`).join(' · ');
   Object.keys(COMBOS_LJ).forEach((k) => { const c = combos.find((x) => x.id === k); if (!c || !comboOk(c)) delete COMBOS_LJ[k]; });
   Object.keys(CARRINHO).forEach((k) => { const it = ativos.find((i) => i.id === k); if (!it) delete CARRINHO[k]; else CARRINHO[k] = Math.min(CARRINHO[k], livres(it)); if (!CARRINHO[k]) delete CARRINHO[k]; });
-  const aReceber = locs.filter((l) => !l.pago && l.total_centavos > 0);
+  const aReceber = locs.filter((l) => !l.pago && l.total_centavos > 0 && l.status !== 'cancelado');
+  const nReservas = locs.filter((l) => l.status === 'reservado').length;
   const mesIni = new Date(); mesIni.setDate(1); mesIni.setHours(0, 0, 0, 0);
   const recebidoMes = locs.filter((l) => l.pago && new Date(l.pago_em) >= mesIni).reduce((s, l) => s + l.total_centavos, 0);
   const comOperador = fora.reduce((s, m) => s + m.quantidade, 0);
@@ -85,7 +86,7 @@ async function lojaAluguel(campoId) {
     <h1>Loja de aluguel</h1>
     <div class="jg-tipos lj-abas" role="tablist">
       <button type="button" role="tab" data-lj-aba="alugar">Alugar</button>
-      <button type="button" role="tab" data-lj-aba="locacoes">Locações${comOperador ? ` <small>${comOperador}</small>` : ''}</button>
+      <button type="button" role="tab" data-lj-aba="locacoes">Locações${comOperador ? ` <small>${comOperador}</small>` : ''}${nReservas ? ` <small class="lj-aba-res" title="Reservas para retirar">${nReservas}</small>` : ''}</button>
       <button type="button" role="tab" data-lj-aba="estoque">Estoque</button></div>
     <div id="lj-pagina" data-aba="${ABA_LJ}">
     <div class="stats loja-stats">
@@ -109,6 +110,7 @@ async function lojaAluguel(campoId) {
               <label class="btn sec mini lj-foto-bt">${c.foto_path ? 'Trocar foto' : 'Pôr foto'}<input type="file" accept="image/jpeg,image/png,image/webp" data-foto-tab="equipamento_combos" data-foto-id="${c.id}" data-foto-antiga="${esc(c.foto_path || '')}" hidden></label>
               <button class="btn sec mini" type="button" data-cativo="${c.id}" data-para="${c.ativo ? '0' : '1'}">${c.ativo ? 'Desligar' : 'Religar'}</button></div></article>`;
         }).join('')}</div>` : '<p class="vazio">Nenhum combo ainda. Junte réplica, munição, capacete, luva e roupa num pacote com preço fechado.</p>'}
+        <label class="inline lj-site-toggle lj-so-estoque"><input type="checkbox" id="lj-pelo-site"${campo.aluguel_pelo_site ? ' checked' : ''}> <span><b>Operadores alugam pelo site.</b> O que estiver ativo aparece na página do campo; o operador reserva, o estoque fica separado e a equipe libera na retirada.</span></label>
         <div class="linha"><h2>Equipamentos</h2><button type="button" class="btn sec mini lj-so-estoque" id="lj-novo-bt">+ Novo equipamento</button></div>
         <form id="lj-novo" class="caixa" hidden><div class="campos-form">
           <label>Nome<input id="lj-nome" required maxlength="80" placeholder="Ex.: Máscara de proteção"></label>
@@ -143,7 +145,7 @@ async function lojaAluguel(campoId) {
     </div><button type="button" class="lj-flutua lj-so-alugar" id="lj-flutua" hidden></button>
     <section class="lj-locacoes"><div class="lj-loc-topo">
       <span class="pessoa-busca">${ic('lupa')}<input id="lj-busca" type="search" autocomplete="off" placeholder="Buscar cliente: nome, usuário ou #número"></span>
-      <div class="jg-tipos lj-filtros" role="tablist"><button type="button" data-filtro="abertos">Com o operador</button><button type="button" data-filtro="receber">A receber</button><button type="button" data-filtro="devolvidos">Devolvidos</button><button type="button" data-filtro="todos">Todos</button></div></div>
+      <div class="jg-tipos lj-filtros" role="tablist"><button type="button" data-filtro="reservas">Reservas</button><button type="button" data-filtro="abertos">Com o operador</button><button type="button" data-filtro="receber">A receber</button><button type="button" data-filtro="devolvidos">Devolvidos</button><button type="button" data-filtro="todos">Todos</button></div></div>
       <div id="lj-lista"></div></section></div>`;
   const abaLj = (a) => { ABA_LJ = a; $('#lj-pagina').dataset.aba = a; $$('[data-lj-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ljAba === a))); };
   $$('[data-lj-aba]').forEach((b) => b.addEventListener('click', () => abaLj(b.dataset.ljAba)));
@@ -165,6 +167,7 @@ async function lojaAluguel(campoId) {
       <div class="lj-linha lj-total"><span>Total</span><b id="lj-total">${brl(sub)}</b></div>
       <div class="jg-tipos lj-pag" role="tablist"><button type="button" data-pago="1" class="${PAGO_LJ ? 'ativa' : ''}">Receber agora</button><button type="button" data-pago="0" class="${PAGO_LJ ? '' : 'ativa'}">Receber depois</button></div>
       ${PAGO_LJ ? `<label>Forma de pagamento<select id="lj-forma">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}"${v === formaAntes ? ' selected' : ''}>${r}</option>`).join('')}</select></label>` : '<p class="vazio">Fica como "a receber" no nome do operador até você marcar como pago.</p>'}
+      <label class="inline lj-so-reserva"><input type="checkbox" id="lj-reserva"${RESERVA_LJ ? ' checked' : ''}> <span><b>Só reservar.</b> O cliente retira depois; o estoque fica separado e você toca em "Equipamento liberado" na retirada.</span></label>
       <label>Observação (opcional)<input id="lj-obs" maxlength="300" value="${esc(obsAntes)}" placeholder="Ex.: devolver no fim do dia"></label>
       <button type="button" class="btn" id="lj-alugar" ${linhas.length || linhasC.length ? '' : 'disabled'}>${PAGO_LJ ? 'Alugar e receber' : 'Alugar para receber depois'}</button>`;
     $('#lj-jogo').value = jogoAntes;
@@ -177,16 +180,18 @@ async function lojaAluguel(campoId) {
     $('#lj-desc-v').addEventListener('input', () => { $('#lj-total').textContent = brl(total()); });
     $('#lj-total').textContent = brl(total());
     $$('[data-pago]', box).forEach((b) => b.addEventListener('click', () => { PAGO_LJ = b.dataset.pago === '1'; desenharCarrinho(); }));
+    $('#lj-reserva', box).addEventListener('change', (e) => { RESERVA_LJ = e.target.checked; });
     $('#lj-alugar').addEventListener('click', async () => {
       if (!OPERADOR_LJ) return aviso('Escolha o operador responsável (precisa ter cadastro no site).', true);
       const desconto = Math.round(parseFloat(($('#lj-desc-v').value || '0').replace(',', '.')) * 100) || 0;
       if (desconto > sub) return aviso('O desconto não pode passar do subtotal.', true);
       const bt = $('#lj-alugar'); bt.disabled = true; bt.classList.add('salvando');
       try {
-        await q(sb.rpc('alugar_equipamentos', { p_campo: campoId, p_cliente: OPERADOR_LJ.id, p_itens: linhas.map((x) => ({ equipamento: x.it.id, quantidade: x.n })), p_combos: linhasC.map((x) => ({ combo: x.c.id, quantidade: x.n })),
+        const novaLoc = await q(sb.rpc('alugar_equipamentos', { p_campo: campoId, p_cliente: OPERADOR_LJ.id, p_itens: linhas.map((x) => ({ equipamento: x.it.id, quantidade: x.n })), p_combos: linhasC.map((x) => ({ combo: x.c.id, quantidade: x.n })),
           p_evento: $('#lj-jogo').value || null, p_desconto_centavos: desconto, p_pago: PAGO_LJ, p_forma: PAGO_LJ ? $('#lj-forma').value : null, p_obs: $('#lj-obs').value }));
-        const quem = OPERADOR_LJ.nome; CARRINHO = {}; COMBOS_LJ = {}; OPERADOR_LJ = null;
-        aviso(`Aluguel registrado no nome de ${quem}.`);
+        if (RESERVA_LJ && novaLoc?.id) await q(sb.rpc('marcar_como_reserva', { p_locacao: novaLoc.id }));
+        const quem = OPERADOR_LJ.nome, reservou = RESERVA_LJ; CARRINHO = {}; COMBOS_LJ = {}; OPERADOR_LJ = null; RESERVA_LJ = false;
+        aviso(reservou ? `Reserva separada no nome de ${quem}. Na retirada, toque em "Equipamento liberado".` : `Aluguel registrado no nome de ${quem}.`);
         lojaAluguel(campoId);
       } catch (err) { bt.disabled = false; bt.classList.remove('salvando'); falha(err); }
     });
@@ -308,52 +313,68 @@ async function lojaAluguel(campoId) {
     try { await q(sb.from('equipamentos').update({ ativo: b.dataset.para === '1' }).eq('id', b.dataset.edAtivo)); recarregar(); } catch (err) { falha(err); }
   }));
 
+  $('#lj-pelo-site')?.addEventListener('change', async (ev) => {
+    try { await q(sb.rpc('definir_aluguel_pelo_site', { p_campo: campoId, p_ligado: ev.target.checked })); aviso(ev.target.checked ? 'Aluguel pelo site ligado.' : 'Aluguel pelo site desligado.'); }
+    catch (err) { ev.target.checked = !ev.target.checked; falha(err); }
+  });
+
   // Locações: clientes agrupados e a ficha de locação de cada um
   const devolvivel = (i) => !i.equipamento?.consumivel;
-  const fora_ = (x) => (x.itens || []).filter((i) => devolvivel(i) && !i.devolvido_em);
+  const fora_ = (x) => x.status === 'reservado' || x.status === 'cancelado' ? [] : (x.itens || []).filter((i) => devolvivel(i) && !i.devolvido_em);
+  const reservada = (x) => x.status === 'reservado';
+  const pdData = (d) => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 16); };
   const horaBR = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const grupos = () => {
     const m = new Map();
     locs.forEach((x) => { const k = x.cliente?.id || x.cliente_id || 'sem'; if (!m.has(k)) m.set(k, { id: k, cliente: x.cliente || {}, locs: [] }); m.get(k).locs.push(x); });
     return [...m.values()].map((g) => ({ ...g,
       fora: g.locs.reduce((s_, x) => s_ + fora_(x).reduce((a, i) => a + i.quantidade, 0), 0),
-      deve: g.locs.filter((x) => !x.pago && x.total_centavos > 0).reduce((s_, x) => s_ + x.total_centavos, 0),
+      deve: g.locs.filter((x) => !x.pago && x.total_centavos > 0 && x.status !== 'cancelado').reduce((s_, x) => s_ + x.total_centavos, 0),
+      reservas: g.locs.filter(reservada).length,
       ultima: g.locs[0]?.created_at }));
   };
   const desenharLista = () => {
     if (!$('#lj-lista')) return;
     $$('[data-filtro]').forEach((b) => b.classList.toggle('ativa', b.dataset.filtro === FILTRO_LJ));
     const t = ($('#lj-busca')?.value || '').trim();
-    const l = grupos().filter((g) => (FILTRO_LJ === 'todos' || (FILTRO_LJ === 'abertos' ? g.fora > 0 : FILTRO_LJ === 'receber' ? g.deve > 0 : g.fora === 0))
+    const l = grupos().filter((g) => (FILTRO_LJ === 'todos' || (FILTRO_LJ === 'reservas' ? g.reservas > 0 : FILTRO_LJ === 'abertos' ? g.fora > 0 : FILTRO_LJ === 'receber' ? g.deve > 0 : g.fora === 0 && !g.reservas))
       && (!t || casaBusca(`${g.cliente.nome || ''} ${g.cliente.usuario || ''} ${g.cliente.codigo || ''}`, t)))
-      .sort((a, b) => (b.fora - a.fora) || (new Date(b.ultima) - new Date(a.ultima)));
+      .sort((a, b) => (b.reservas - a.reservas) || (b.fora - a.fora) || (new Date(b.ultima) - new Date(a.ultima)));
     $('#lj-lista').innerHTML = l.length ? `<div class="lj-clientes">${l.map((g) => `<button type="button" class="lj-cliente" data-ficha="${g.id}">
         ${fotoPessoa(g.cliente)}<span class="pessoa-txt"><b>${nomeId(g.cliente)}</b><span>${esc(g.cliente.nome || '')} · ${g.locs.length} locaç${g.locs.length === 1 ? 'ão' : 'ões'} · última ${dataBR(g.ultima)}</span></span>
-        <span class="lj-cli-chips">${g.fora ? `<span class="chip ok">${g.fora} com ele</span>` : '<span class="chip cinza">Tudo devolvido</span>'}${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : ''}</span>
+        <span class="lj-cli-chips">${g.reservas ? `<span class="chip alerta">${g.reservas} reserva${g.reservas > 1 ? 's' : ''} p/ retirar</span>` : ''}${g.fora ? `<span class="chip ok">${g.fora} com ele</span>` : g.reservas ? '' : '<span class="chip cinza">Tudo devolvido</span>'}${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : ''}</span>
         <span class="lj-cli-abrir">Abrir ficha</span></button>`).join('')}</div>`
-      : `<p class="vazio">${t ? 'Nenhum cliente encontrado.' : FILTRO_LJ === 'abertos' ? 'Nenhum equipamento com operadores agora.' : FILTRO_LJ === 'receber' ? 'Nada a receber. Tudo pago.' : FILTRO_LJ === 'devolvidos' ? 'Nenhuma devolução ainda.' : 'Nenhum aluguel ainda.'}</p>`;
+      : `<p class="vazio">${t ? 'Nenhum cliente encontrado.' : FILTRO_LJ === 'reservas' ? 'Nenhuma reserva feita pelo site esperando retirada.' : FILTRO_LJ === 'abertos' ? 'Nenhum equipamento com operadores agora.' : FILTRO_LJ === 'receber' ? 'Nada a receber. Tudo pago.' : FILTRO_LJ === 'devolvidos' ? 'Nenhuma devolução ainda.' : 'Nenhum aluguel ainda.'}</p>`;
     $$('[data-ficha]', $('#lj-lista')).forEach((b) => b.addEventListener('click', () => abrirFicha(b.dataset.ficha)));
   };
   const abrirFicha = (id) => {
     const g = grupos().find((x) => x.id === id); if (!g) { FICHA_LJ = null; return; }
     FICHA_LJ = id;
-    const ordem = [...g.locs].sort((a, b) => (fora_(b).length ? 1 : 0) - (fora_(a).length ? 1 : 0) || new Date(b.created_at) - new Date(a.created_at));
+    const peso = (x) => reservada(x) ? 2 : fora_(x).length ? 1 : 0;
+    const ordem = [...g.locs].sort((a, b) => peso(b) - peso(a) || new Date(b.created_at) - new Date(a.created_at));
     const m = abrirModal(`<div class="lj-ficha"><div class="lj-ficha-topo">${fotoPessoa(g.cliente, 'grande')}<div><p class="rotulo">// Ficha de locação</p><h2>${nomeId(g.cliente)}</h2><span class="vazio">${esc(g.cliente.nome || '')}</span></div>
         <button type="button" class="btn sec mini lj-ficha-x" data-ficha-x aria-label="Fechar">✕</button></div>
-      <div class="lj-ficha-resumo"><span class="chip ${g.fora ? 'ok' : 'cinza'}">${g.fora ? `${g.fora} ${g.fora === 1 ? 'item' : 'itens'} com ele` : 'Tudo devolvido'}</span>${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : '<span class="chip cinza">Nada a pagar</span>'}</div>
+      <div class="lj-ficha-resumo">${g.reservas ? `<span class="chip alerta">${g.reservas} reserva${g.reservas > 1 ? 's' : ''} p/ retirar</span>` : ''}<span class="chip ${g.fora ? 'ok' : 'cinza'}">${g.fora ? `${g.fora} ${g.fora === 1 ? 'item' : 'itens'} com ele` : 'Tudo devolvido'}</span>${g.deve ? `<span class="chip alerta">Deve ${brl(g.deve)}</span>` : '<span class="chip cinza">Nada a pagar</span>'}</div>
       ${g.fora ? `<button type="button" class="btn lj-dev-tudo" data-dev-cliente>Devolver tudo (${g.fora})</button>` : ''}
       ${ordem.map((x) => {
-        const abertos = fora_(x);
-        return `<article class="lj-loc${abertos.length ? '' : ' fechada'}"><div class="lj-loc-cab"><b>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'}</b><span>${horaBR(x.created_at)}</span><b class="lj-loc-valor">${brl(x.total_centavos)}</b></div>
+        const abertos = fora_(x), res = reservada(x), canc = x.status === 'cancelado';
+        const atrasado = !res && !canc && abertos.length && x.devolucao_prevista && new Date(x.devolucao_prevista) < new Date();
+        return `<article class="lj-loc${abertos.length || res ? '' : ' fechada'}${res ? ' reserva' : ''}"><div class="lj-loc-cab"><b>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'}</b><span>${horaBR(x.created_at)}</span><b class="lj-loc-valor">${brl(x.total_centavos)}</b></div>
+          ${x.origem === 'operador' || res || canc || x.devolucao_prevista ? `<p class="lj-loc-status">${x.origem === 'operador' ? '<span class="chip">Pedido pelo site</span>' : ''}${res ? '<span class="chip alerta">Reservado · aguardando retirada</span>' : ''}${canc ? '<span class="chip cinza">Reserva cancelada</span>' : ''}${x.devolucao_prevista && !canc ? `<span class="chip ${atrasado ? 'alerta' : 'cinza'}">${atrasado ? 'Atrasado · devolver até ' : 'Devolver até '}${horaBR(x.devolucao_prevista)}</span>` : ''}${res && !x.pago && x.expira_em ? `<span class="chip cinza">Aguardando pagamento online até ${horaBR(x.expira_em)}</span>` : ''}</p>` : ''}
           ${(x.combos || []).length ? `<p class="lj-loc-combos">${x.combos.map((c) => `${c.quantidade}× ${nomeCombo(c.nome)}`).join(' · ')}</p>` : ''}
           <ul class="lj-loc-itens">${(x.itens || []).map((i) => {
             const foto = eqPor(i.equipamento_id)?.foto_path;
             return `<li class="${i.devolvido_em || !devolvivel(i) ? 'ok' : ''}">${foto ? `<img src="${esc(urlMidia(foto))}" alt="" loading="lazy">` : '<span class="lj-loc-sem"></span>'}
-              <span class="lj-loc-nome"><b>${i.quantidade}× ${esc(i.equipamento?.nome || '')}</b><small>${!devolvivel(i) ? 'Consumível · não volta' : i.devolvido_em ? 'Devolvido · ' + horaBR(i.devolvido_em) : 'Com o operador'}</small></span>
-              ${devolvivel(i) && !i.devolvido_em ? `<button type="button" class="btn sec mini" data-dev-item="${i.id}">Devolver</button>` : `<span class="lj-loc-ok">✓</span>`}</li>`; }).join('')}</ul>
+              <span class="lj-loc-nome"><b>${i.quantidade}× ${esc(i.equipamento?.nome || '')}</b><small>${canc ? 'Reserva cancelada' : res ? (devolvivel(i) ? 'Separado para retirada' : 'Consumível · separado') : !devolvivel(i) ? 'Consumível · não volta' : i.devolvido_em ? 'Devolvido · ' + horaBR(i.devolvido_em) : 'Com o operador'}</small></span>
+              ${res ? '' : !canc && devolvivel(i) && !i.devolvido_em ? `<button type="button" class="btn sec mini" data-dev-item="${i.id}">Devolver</button>` : `<span class="lj-loc-ok">✓</span>`}</li>`; }).join('')}</ul>
           ${x.desconto_centavos ? `<p class="vazio">Subtotal ${brl(x.subtotal_centavos)} · desconto ${brl(x.desconto_centavos)}</p>` : ''}${x.observacao ? `<p class="vazio">${esc(x.observacao)}</p>` : ''}
+          ${res ? `<div class="lj-liberar" data-lib-box="${x.id}" hidden><label>Devolução prevista<input type="datetime-local" data-lib-data="${x.id}" value="${pdData(x.evento?.data_inicio && new Date(x.evento.data_inicio) > new Date() ? new Date(new Date(x.evento.data_inicio).setHours(18, 0, 0, 0)) : new Date(new Date(Date.now() + 3 * 3600e3).setMinutes(0, 0, 0)))}"></label>
+            ${x.pago ? '' : `<label>Pagamento<select data-lib-forma="${x.id}"><option value="">Ainda não pago</option>${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">Recebido agora · ${r}</option>`).join('')}</select></label>`}
+            <div class="acoes"><button type="button" class="btn sec mini" data-lib-volta="${x.id}">Voltar</button><button type="button" class="btn mini" data-lib-ok="${x.id}">Confirmar liberação</button></div></div>
+          <div class="lj-loc-pe lj-loc-res" data-lib-pe="${x.id}">${x.pago ? `<span class="chip ok">Pago · ${nomeForma(x.forma_pagamento)}</span>` : '<span class="chip alerta">A pagar</span>'}
+            <button type="button" class="btn sec mini" data-cancelar-res="${x.id}">Cancelar reserva</button><button type="button" class="btn mini" data-liberar="${x.id}">Equipamento liberado</button></div>` : canc ? '' : `
           <div class="lj-loc-pe">${x.pago ? `<span class="chip ok">Pago · ${nomeForma(x.forma_pagamento)}</span>` : x.total_centavos ? `<select data-rec-forma="${x.id}" aria-label="Forma de pagamento">${FORMAS_ALUGUEL.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select><button class="btn mini" type="button" data-receber="${x.id}">Marcar como pago</button>` : '<span class="chip cinza">Sem cobrança</span>'}
-            ${abertos.length > 1 ? `<button class="btn sec mini" type="button" data-devolver="${x.id}">Devolver esta locação</button>` : ''}</div></article>`;
+            ${abertos.length > 1 ? `<button class="btn sec mini" type="button" data-devolver="${x.id}">Devolver esta locação</button>` : ''}</div>`}</article>`;
       }).join('')}</div>`);
     m.classList.add('lj-ficha-modal');
     m.addEventListener('click', (ev) => { if (ev.target === m) { FICHA_LJ = null; fecharModal(); } });
@@ -363,6 +384,18 @@ async function lojaAluguel(campoId) {
     $$('[data-devolver]', m).forEach((b) => b.addEventListener('click', () => depois(() => q(sb.rpc('devolver_locacao', { p_locacao: b.dataset.devolver })), 'Locação devolvida.', b)));
     $('[data-dev-cliente]', m)?.addEventListener('click', (ev) => depois(async () => { for (const x of g.locs.filter((y) => fora_(y).length)) await q(sb.rpc('devolver_locacao', { p_locacao: x.id })); }, 'Tudo devolvido.', ev.currentTarget));
     $$('[data-receber]', m).forEach((b) => b.addEventListener('click', () => depois(() => q(sb.rpc('receber_locacao', { p_locacao: b.dataset.receber, p_forma: $(`[data-rec-forma="${b.dataset.receber}"]`, m).value })), 'Pagamento registrado.', b)));
+    const caixaLib = (id, abrir) => { $(`[data-lib-box="${id}"]`, m).hidden = !abrir; $(`[data-lib-pe="${id}"]`, m).hidden = abrir; };
+    $$('[data-liberar]', m).forEach((b) => b.addEventListener('click', () => caixaLib(b.dataset.liberar, true)));
+    $$('[data-lib-volta]', m).forEach((b) => b.addEventListener('click', () => caixaLib(b.dataset.libVolta, false)));
+    $$('[data-lib-ok]', m).forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.libOk, v = $(`[data-lib-data="${id}"]`, m).value;
+      if (!v) return aviso('Marque a data da devolução.', true);
+      depois(() => q(sb.rpc('liberar_locacao', { p_locacao: id, p_devolucao: new Date(v).toISOString(), p_forma: $(`[data-lib-forma="${id}"]`, m)?.value || null })), 'Equipamento liberado. O operador foi avisado da data de devolução.', b);
+    }));
+    $$('[data-cancelar-res]', m).forEach((b) => b.addEventListener('click', (ev) => {
+      if (!doisToques(ev.currentTarget, 'Toque de novo para cancelar')) return;
+      depois(() => q(sb.rpc('cancelar_reserva', { p_locacao: b.dataset.cancelarRes })), 'Reserva cancelada. O estoque voltou.', b);
+    }));
   };
   $$('[data-filtro]').forEach((b) => b.addEventListener('click', () => { FILTRO_LJ = b.dataset.filtro; desenharLista(); }));
   $('#lj-busca').addEventListener('input', desenharLista);
@@ -373,17 +406,186 @@ async function lojaAluguel(campoId) {
 // Operador: o que está no nome dele
 async function meusAlugueis() {
   if (!exigirLogin()) return;
-  const locs = await q(sb.from('locacoes').select('*, campo:campos(nome), evento:eventos(titulo), itens:emprestimos(quantidade, devolvido_em, equipamento:equipamentos(nome))')
+  const locs = await q(sb.from('locacoes').select('*, campo:campos(nome, pix_automatico), evento:eventos(titulo), itens:emprestimos(quantidade, devolvido_em, equipamento:equipamentos(nome, consumivel))')
     .eq('cliente_id', user.id).order('created_at', { ascending: false }).limit(100));
-  const abertos = locs.filter((l) => !l.devolvido_em), deve = locs.filter((l) => !l.pago && l.total_centavos > 0);
+  const ativos = locs.filter((l) => l.status !== 'cancelado');
+  const reservas = ativos.filter((l) => l.status === 'reservado');
+  const comVoce = ativos.filter((l) => l.status === 'liberado' && !l.devolvido_em);
+  const deve = ativos.filter((l) => !l.pago && l.total_centavos > 0);
+  const situacao = (x) => x.status === 'cancelado' ? ['cinza', 'Cancelado'] : x.status === 'reservado' && !x.pago && x.origem === 'operador' ? ['alerta', 'Aguardando pagamento'] : x.status === 'reservado' ? ['alerta', 'Reservado · retirar na loja'] : x.devolvido_em ? ['cinza', 'Devolvido'] : ['ok', 'Com você'];
+  const quando = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   app.innerHTML = `${capaPagina('ingressos', 'Sua responsabilidade', 'Meus aluguéis', 'Equipamentos alugados no seu nome nos campos.')}
-    <div class="stats"><div class="stat"><b>${abertos.length}</b><span>com você agora</span></div><div class="stat"><b>${brl(deve.reduce((s, l) => s + l.total_centavos, 0))}</b><span>a pagar</span></div></div>
-    ${locs.length ? `<div class="lj-alugueis">${locs.map((x) => `<article class="lj-aluguel caixa">
+    <div class="stats"><div class="stat"><b>${reservas.length}</b><span>reservas p/ retirar</span></div><div class="stat"><b>${comVoce.length}</b><span>com você agora</span></div><div class="stat"><b>${brl(deve.reduce((s, l) => s + l.total_centavos, 0))}</b><span>a pagar</span></div></div>
+    ${locs.length ? `<div class="lj-alugueis">${locs.map((x) => { const [cor, txt] = situacao(x);
+      const atrasado = x.status === 'liberado' && !x.devolvido_em && x.devolucao_prevista && new Date(x.devolucao_prevista) < new Date();
+      const aguarda = x.status === 'reservado' && !x.pago && x.origem === 'operador';
+      const pagarOnline = aguarda && x.total_centavos >= 500 && x.campo?.pix_automatico && !(x.expira_em && new Date(x.expira_em) < new Date());
+      return `<article class="lj-aluguel caixa">
       <div class="lj-al-info"><b>${esc(x.campo?.nome || '')}</b><span>${x.evento ? esc(x.evento.titulo) : 'Sem jogo'} · ${dataBR(x.created_at)}</span>
-        <span>${(x.itens || []).map((i) => `${i.quantidade}× ${esc(i.equipamento?.nome || '')}`).join(', ')}</span></div>
-      <div class="lj-al-valor"><b>${brl(x.total_centavos)}</b><span class="chip ${x.pago || !x.total_centavos ? 'ok' : 'alerta'}">${x.pago ? 'Pago' : x.total_centavos ? 'A pagar' : 'Sem cobrança'}</span>
-        <span class="chip ${x.devolvido_em ? 'cinza' : 'ok'}">${x.devolvido_em ? 'Devolvido' : 'Com você'}</span></div></article>`).join('')}</div>`
-      : '<p class="vazio">Nenhum equipamento alugado no seu nome.</p>'}`;
+        <span>${(x.itens || []).map((i) => `${i.quantidade}× ${esc(i.equipamento?.nome || '')}`).join(', ')}</span>
+        ${x.devolucao_prevista && x.status === 'liberado' && !x.devolvido_em ? `<span class="${atrasado ? 'lj-al-atraso' : ''}">${atrasado ? 'Atrasado: devolver até ' : 'Devolver até '}${quando(x.devolucao_prevista)}</span>` : ''}
+        ${x.status === 'reservado' ? `<span>${x.pago ? 'Pago. Retire na loja do campo.' : aguarda ? `Pague até ${x.expira_em ? quando(x.expira_em) : 'logo'} para garantir a reserva.` : 'Reservado pela loja do campo. Retire lá.'}</span>` : ''}</div>
+      <div class="lj-al-valor"><b>${brl(x.total_centavos)}</b><span class="chip ${x.status === 'cancelado' ? 'cinza' : x.pago || !x.total_centavos ? 'ok' : 'alerta'}">${x.status === 'cancelado' ? 'Sem cobrança' : x.pago ? 'Pago' : x.total_centavos ? 'A pagar' : 'Sem cobrança'}</span>
+        <span class="chip ${cor}">${txt}</span>
+        ${pagarOnline ? `<button type="button" class="btn mini" data-al-pagar="${x.id}" data-centavos="${x.total_centavos}">Pagar online</button>` : ''}
+        ${aguarda ? `<button type="button" class="btn sec mini" data-al-cancelar="${x.id}">Cancelar reserva</button>` : ''}</div></article>`; }).join('')}</div>`
+      : '<p class="vazio">Nenhum equipamento alugado no seu nome. Na página de cada campo que aluga pelo site, você reserva o que precisa.</p>'}`;
+  $$('[data-al-pagar]').forEach((b) => b.addEventListener('click', () => pagarAluguelOnline(b.dataset.alPagar, Number(b.dataset.centavos))));
+  $$('[data-al-cancelar]').forEach((b) => b.addEventListener('click', async (ev) => {
+    if (!doisToques(ev.currentTarget, 'Toque de novo para cancelar')) return;
+    b.disabled = true;
+    try { await q(sb.rpc('cancelar_reserva', { p_locacao: b.dataset.alCancelar })); aviso('Reserva cancelada.'); meusAlugueis(); } catch (err) { b.disabled = false; falha(err); }
+  }));
+}
+
+/* ---------------- Menu Aluguéis > Alugar equipamento ----------------
+   1) lista os campos que alugam pelo site; 2) o operador escolhe o campo e cai na página de aluguel dele. */
+async function alugarEscolherCampo() {
+  tituloPagina('Alugar equipamento de airsoft');
+  const lista = await q(sb.rpc('campos_aluguel_site'));
+  app.innerHTML = `${capaPagina('campos', 'Aluguéis', 'Alugar equipamento', 'Escolha o campo onde você vai jogar para ver o que ele aluga.')}
+    ${lista.length > 6 ? `<div class="caixa busca busca-compacta"><label class="al-busca">Buscar campo ou cidade<input id="al-busca" type="search" placeholder="Nome do campo ou cidade" autocomplete="off"></label></div>` : ''}
+    <div id="al-campos"></div>
+    <div class="acoes"><a class="btn sec mini" href="#/alugueis">Ver meus aluguéis</a></div>`;
+  const desenhar = (t = '') => {
+    const r = lista.filter((c) => !t || casaBusca(`${c.nome} ${c.cidade || ''} ${c.uf || ''}`, t));
+    $('#al-campos').innerHTML = r.length ? `<div class="campos-grade">${r.map((c) => `<a class="campo-cartao" href="#/alugar/${c.id}">
+      <img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt="" loading="lazy"${c.banner_path ? '' : ' class="foto-banco"'}>
+      <span class="campo-cartao-texto"><b>${esc(c.nome)}</b><span>${esc(localTxt(c.cidade, c.uf))} · ${c.itens} ${c.itens === 1 ? 'equipamento' : 'equipamentos'}${c.online ? '' : ' · só na loja'}</span></span></a>`).join('')}</div>`
+      : `<p class="vazio">${lista.length ? 'Nenhum campo encontrado com esse nome.' : 'Nenhum campo aluga equipamento pelo site ainda.'}</p>`;
+  };
+  $('#al-busca')?.addEventListener('input', (e) => desenhar(e.target.value.trim()));
+  desenhar();
+}
+
+async function alugarNoCampo(id) {
+  const c = await q(sb.from('campos').select('id, nome, cidade, uf, banner_path, slug').eq('id', id).maybeSingle());
+  if (!c) return negado('Campo não encontrado.');
+  tituloPagina(`Alugar equipamento · ${c.nome}`);
+  const futuros = (await q(sb.from('vitrine_eventos').select('id, titulo, data_inicio').eq('campo_id', id).eq('status', 'publicado').gt('data_inicio', new Date().toISOString()).order('data_inicio').limit(30)));
+  app.innerHTML = `<div class="al-cab"><a class="al-voltar" href="#/alugar">‹ Escolher outro campo</a>
+      <div class="al-cab-campo"><img src="${esc(c.banner_path ? urlMidia(c.banner_path) : fotoPadraoCampo(c.id))}" alt=""><span><b>${esc(c.nome)}</b><em>${esc(localTxt(c.cidade, c.uf))}</em></span>
+      <a class="btn sec mini" href="${urlCampo(c)}">Ver o campo</a></div></div>
+    <div class="caixa al-op" id="aluguel-campo"><p class="vazio">Carregando os equipamentos…</p></div>`;
+  await aluguelNoCampo(c, futuros, true);
+  if ($('#aluguel-campo')?.hidden) { $('#aluguel-campo').hidden = false; $('#aluguel-campo').innerHTML = '<p class="vazio">Este campo não está alugando pelo site agora. Fale com a loja do campo.</p><div class="acoes"><a class="btn sec mini" href="#/alugar">Escolher outro campo</a></div>'; }
+}
+
+// Na página do campo: só um atalho para a página de aluguel
+async function chamadaAluguelCampo(c) {
+  const box = $('#aluguel-campo');
+  if (!box) return;
+  const lista = await q(sb.rpc('campos_aluguel_site'));
+  const meu = lista.find((x) => x.id === c.id);
+  if (!meu) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="al-chamada"><span><b>Alugar equipamento neste campo</b><small>${meu.itens} ${meu.itens === 1 ? 'equipamento disponível' : 'equipamentos disponíveis'}${meu.online ? ' · reserve pagando online' : ' · aluguel na loja'}</small></span><a class="btn mini" href="#/alugar/${c.id}">Alugar</a></div>`;
+}
+
+/* ---------------- Operador aluga pelo site, na página do campo ----------------
+   Reserva separa o estoque na hora. A equipe toca em "Equipamento liberado" na retirada e marca a devolução.
+   Pagamento online (Asaas do campo: Pix, débito, crédito) ou na loja (Pix, débito, crédito, dinheiro). */
+let CARR_OP = {};
+async function aluguelNoCampo(c, futuros = [], pagina = false) {
+  const box = $('#aluguel-campo');
+  if (!box) return;
+  let v = null;
+  try { v = await q(sb.rpc('vitrine_aluguel', { p_campo: c.id })); } catch { return; }
+  if (!v || (!(v.itens || []).length && !(v.combos || []).length)) { box.hidden = true; return; }
+  if (CARR_OP._campo !== c.id) CARR_OP = { _campo: c.id };
+  const itens = v.itens || [], combos = v.combos || [];
+  const chave = (t, id) => `${t}:${id}`;
+  const maxDe = (t, x) => Math.max(x.disponivel || 0, 0);
+  const preco = (t, x) => t === 'c' ? x.preco_centavos : x.aluguel_centavos;
+  const total = () => [...combos.map((x) => ['c', x]), ...itens.map((x) => ['e', x])].reduce((s, [t, x]) => s + preco(t, x) * (CARR_OP[chave(t, x.id)] || 0), 0);
+  const qtdTotal = () => Object.entries(CARR_OP).filter(([k]) => k !== '_campo').reduce((s, [, n]) => s + n, 0);
+  const cartao = (t, x) => { const k = chave(t, x.id), n = CARR_OP[k] || 0, max = maxDe(t, x);
+    return `<article class="al-op-item${max ? '' : ' esgotado'}${n ? ' sel' : ''}">
+      ${x.foto_path ? `<img src="${esc(urlMidia(x.foto_path))}" alt="" loading="lazy">` : '<span class="al-op-sem" aria-hidden="true"></span>'}
+      <div class="al-op-txt"><b>${t === 'c' && !/^combo\b/i.test(x.nome) ? 'Combo ' : ''}${esc(x.nome)}</b>
+        <small>${t === 'c' ? (x.itens || []).map((i) => `${i.quantidade}× ${esc(i.nome)}`).join(' · ') : x.consumivel ? 'Consumível' : esc(x.descricao || '')}</small>
+        <span class="al-op-preco">${brl(preco(t, x))}<em>${max ? `${max} disponíve${max === 1 ? 'l' : 'is'}` : 'Esgotado'}</em></span></div>
+      ${v.online ? `<div class="al-op-qtd"><button type="button" data-op-menos="${k}" aria-label="Menos"${n ? '' : ' disabled'}>−</button><b>${n}</b><button type="button" data-op-mais="${k}" data-max="${max}" aria-label="Mais"${n < max ? '' : ' disabled'}>+</button></div>` : ''}</article>`; };
+  const desenhar = () => {
+    const tot = total(), n = qtdTotal();
+    box.hidden = false;
+    box.innerHTML = `${pagina ? `<p class="vazio al-op-sub">${v.online ? 'Escolha o que vai alugar. Você reserva pagando online e retira na loja do campo.' : ''}</p>` : `<div class="linha"><h2>Alugar equipamentos</h2><span class="vazio">${v.online ? 'Reserve pagando online e retire na loja do campo' : 'Aluguel na loja do campo'}</span></div>`}
+      ${v.online ? '' : '<p class="vazio">Este campo ainda não recebe pagamento online. Para alugar ou reservar, fale com a loja do campo.</p>'}
+      ${combos.length ? `<p class="rotulo">// Combos</p><div class="al-op-grade">${combos.map((x) => cartao('c', x)).join('')}</div>` : ''}
+      ${itens.length ? `<p class="rotulo">// Equipamentos</p><div class="al-op-grade">${itens.map((x) => cartao('e', x)).join('')}</div>` : ''}
+      <div class="al-op-fecha"${n ? '' : ' hidden'}>
+        <label>Para qual jogo?<select id="al-op-jogo"><option value="">Sem jogo (uso livre)</option>${futuros.map((e) => `<option value="${e.id}"${CARR_OP._jogo === e.id ? ' selected' : ''}>${esc(e.titulo)} · ${dataBR(e.data_inicio)}</option>`).join('')}</select></label>
+        <p class="al-op-pag"><b>Pagamento antecipado online</b> · Pix, débito ou crédito. A taxa do Asaas entra no total.</p>
+        <div class="al-op-total"><span>${n} ${n === 1 ? 'item' : 'itens'}</span><b>${brl(tot)}</b></div>
+        ${user ? `<button type="button" class="btn" id="al-op-reservar">Reservar e pagar</button>` : `<a class="btn" href="#/entrar">Entrar para alugar</a>`}
+        <p class="vazio">O equipamento fica separado por 30 minutos enquanto você paga. Pago, a reserva está garantida: a equipe libera na retirada e marca a data de devolução. Você responde por ele até devolver.</p></div>`;
+    $$('[data-op-mais]', box).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.opMais; CARR_OP[k] = Math.min((CARR_OP[k] || 0) + 1, +b.dataset.max); desenhar(); }));
+    $$('[data-op-menos]', box).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.opMenos; CARR_OP[k] = Math.max((CARR_OP[k] || 0) - 1, 0); if (!CARR_OP[k]) delete CARR_OP[k]; desenhar(); }));
+    $('#al-op-jogo', box)?.addEventListener('change', (e) => { CARR_OP._jogo = e.target.value; });
+    $('#al-op-reservar', box)?.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget;
+      const pega = (t) => Object.entries(CARR_OP).filter(([k, n]) => k.startsWith(t + ':') && n > 0).map(([k, n]) => ({ [t === 'c' ? 'combo' : 'equipamento']: k.slice(2), quantidade: n }));
+      b.disabled = true; b.textContent = 'Reservando…';
+      try {
+        const loc = await q(sb.rpc('reservar_aluguel', { p_campo: c.id, p_itens: pega('e'), p_combos: pega('c'), p_evento: $('#al-op-jogo', box).value || null, p_pagamento: 'online' }));
+        CARR_OP = { _campo: c.id };
+        aluguelNoCampo(c, futuros, pagina); pagarAluguelOnline(loc.id, loc.total_centavos, true);
+      } catch (err) { b.disabled = false; b.textContent = 'Reservar e pagar'; falha(err); aluguelNoCampo(c, futuros, pagina); }
+    });
+  };
+  desenhar();
+}
+
+// Pagamento online do aluguel: escolhe a forma, paga no Asaas do campo e a tela confirma sozinha
+let alPagTimer = null;
+function pagarAluguelOnline(locId, centavos, recemCriado = false) {
+  clearTimeout(alPagTimer);
+  const m = abrirModal(`<h2>Pagar aluguel · ${brl(centavos)}</h2><p class="vazio">Escolha a forma. O valor vai direto para a conta do campo, com a Taxa Administrativa do Site.</p>
+    <div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => { const c = comTaxa(centavos, k);
+      return `<button type="button" class="pag-opcao" data-al-metodo="${k}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`; }).join('')}</div>
+    <p class="vazio">A reserva só vale com o pagamento. Sem pagar em 30 minutos, ela cai e o equipamento volta para o estoque.</p>
+    <div id="alp-corpo"></div><div class="acoes"><button type="button" class="btn sec" data-alp-fechar>${recemCriado ? 'Pagar depois' : 'Fechar'}</button></div>`);
+  const corpo = $('#alp-corpo', m);
+  $('[data-alp-fechar]', m).addEventListener('click', () => { clearTimeout(alPagTimer); fecharModal(); if (recemCriado) location.hash = '#/alugueis'; });
+  const esperar = () => {
+    const conferir = async () => {
+      if (!document.body.contains(corpo)) return;
+      try { const r = await chamarAsaasCampo({ acao: 'consultar_locacao', locacao_id: locId }); if (r.status === 'pago') { pronto(); return; } } catch { /* tenta de novo */ }
+      alPagTimer = setTimeout(conferir, 5000);
+    };
+    alPagTimer = setTimeout(conferir, 5000);
+  };
+  const pronto = () => { clearTimeout(alPagTimer); fecharModal(); aviso('Pagamento confirmado! Retire o equipamento na loja do campo.'); if (location.hash === '#/alugueis') meusAlugueis(); else location.hash = '#/alugueis'; };
+  const mostrar = (r, metodo) => {
+    if (r.status === 'pago') return pronto();
+    const t = TAXAS_ONLINE[metodo], teste = r.teste ? '<p class="ck-alerta">Ambiente de teste do Asaas: nenhum valor real é cobrado.</p>' : '';
+    if (metodo !== 'pix') {
+      corpo.innerHTML = r.pagina ? `${teste}<p class="ck-passo">Pague com <b>${t.nome.toLowerCase()}</b> na página segura do Asaas.${metodo === 'debito' ? ' Lá, escolha <b>Cartão de débito</b>.' : ''}</p>
+        <a class="btn" href="${esc(r.pagina)}" target="_blank" rel="noopener">Pagar ${brl(r.valor_centavos)} no cartão</a>
+        <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Depois de pagar, volte aqui: esta tela confirma sozinha.</p>` : '<p>O pagamento com cartão não pôde ser aberto agora. Tente de novo.</p>';
+      if (r.pagina) esperar(); return;
+    }
+    if (!r.pix) { corpo.innerHTML = '<p>O Pix não pôde ser gerado agora. Tente de novo.</p>'; return; }
+    corpo.innerHTML = `${teste}<p class="ck-passo">Abra o app do banco, escolha <b>Pix</b> e leia o QR Code.</p>
+      <div class="ck-qr"><img src="data:image/png;base64,${r.pix.imagem}" alt="QR Code Pix de ${brl(r.valor_centavos)}" width="200" height="200"></div>
+      <label class="ck-copia">Pix copia e cola<span><input readonly value="${esc(r.pix.copiaecola)}" id="alp-copia"><button class="btn" type="button" id="alp-copiar">Copiar</button></span></label>
+      <p class="ck-espera"><span class="ck-pulso" aria-hidden="true"></span>Aguardando o pagamento… esta tela confirma sozinha.</p>`;
+    $('#alp-copiar', m).addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(r.pix.copiaecola); e.currentTarget.textContent = 'Copiado!'; } catch { $('#alp-copia', m).select(); } });
+    esperar();
+  };
+  const gerar = async (metodo, cpf) => {
+    clearTimeout(alPagTimer);
+    $$('[data-al-metodo]', m).forEach((b) => b.classList.toggle('sel', b.dataset.alMetodo === metodo));
+    corpo.innerHTML = '<p class="vazio">Preparando o pagamento…</p>';
+    try { const r = await chamarAsaasCampo({ acao: 'pagar_locacao', locacao_id: locId, metodo, cpf: cpf || CPF_PAGANTE || undefined }); if (cpf) CPF_PAGANTE = cpf; mostrar(r, metodo); }
+    catch (e) {
+      if (!/CPF/i.test(e.message)) { corpo.innerHTML = `<p>${esc(e.message)}</p>`; return; }
+      corpo.innerHTML = `<form id="alp-cpf"><label>CPF de quem paga (o Asaas pede)<input id="alp-doc" required inputmode="numeric" maxlength="18" placeholder="Só números" autocomplete="off"></label>
+        <div class="acoes"><button class="btn" type="submit">Continuar</button></div></form>`;
+      $('#alp-cpf', m).addEventListener('submit', (ev) => { ev.preventDefault(); gerar(metodo, $('#alp-doc', m).value); });
+    }
+  };
+  $$('[data-al-metodo]', m).forEach((b) => b.addEventListener('click', () => gerar(b.dataset.alMetodo)));
 }
 
 /* Campos de "email da pessoa" (equipe, colaboradores, Comando, sanções, financeiro) viram busca com foto:

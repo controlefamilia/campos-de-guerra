@@ -33,7 +33,7 @@ const urlC = (c) => (c.slug ? `/${c.slug}` : `/campo/${c.id}`);
 const urlJ = (e) => (e.slug && e.campo_slug ? `/${e.campo_slug}/${e.slug}` : `/evento/${e.id}`);
 const SLUG = /^[a-z0-9-]{1,80}$/;
 // Palavras que são páginas do site (não são nome de campo)
-const RESERVADAS = new Set(['aar','airsoft','alugueis','app','assinar','ativar','avisos','beneficios','cadastro','calculadora','campo','campos','cancelamento','carteira',
+const RESERVADAS = new Set(['aar','airsoft','alugar','alugueis','app','assinar','ativar','avisos','beneficios','cadastro','calculadora','campo','campos','cancelamento','carteira',
   'comparar','convite','dependentes','em-jogo','entrar','evento','eventos','guia','hall','ingressos','lojas','loja','meus-times','minha-loja','minha-unidade',
   'operador','operadores','pagar','painel','planos','privacidade','recuperar','resultado','seguranca','senha','termos','unidade','unidades','uso',
   'equipe','admin','assets','vendor','functions','jogo','jogos','s','api','transmissao','tv','missao','vitrine','teste','index.html']);
