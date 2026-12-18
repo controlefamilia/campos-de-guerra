@@ -2059,3 +2059,16 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .lj-prazo select[hidden] { display: none; }
 .lj-lib-prazo { margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
 .lj-lib-prazo small { font-size: 11px; color: var(--texto-2); }
+/* Relógio do duelo (Rei da Colina e confrontos) */
+.fm-relogio { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "tempo bts" "txt cfg"; align-items: center; gap: 4px 12px; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 10px 12px; margin: 10px 0; }
+.fm-tempo { grid-area: tempo; font-family: var(--fonte-num, inherit); font-size: 34px; font-weight: 700; letter-spacing: .02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.fm-tempo.alerta { color: var(--alerta); }
+.fm-tempo.esgotado { color: var(--perigo, #e5484d); animation: fmPisca 1s steps(2) infinite; }
+@keyframes fmPisca { 50% { opacity: .35; } }
+#fm-tempo-txt { grid-area: txt; font-size: 11.5px; color: var(--texto-2); }
+.fm-rel-bts { grid-area: bts; display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.fm-rel-bts .btn { min-width: 92px; }
+.fm-tempo-cfg { grid-area: cfg; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; color: var(--texto-2); margin: 0; }
+.fm-tempo-cfg select { width: auto; font-size: 16px; padding: 4px 8px; }
+@media (max-width: 560px) { .fm-relogio { grid-template-columns: 1fr; grid-template-areas: "tempo" "txt" "bts" "cfg"; text-align: center; } .fm-rel-bts, .fm-tempo-cfg { justify-content: center; } .fm-tempo { font-size: 40px; } }
+.fm-relogio .fm-tempo-cfg { flex-direction: row; justify-self: end; } @media (max-width: 560px) { .fm-relogio .fm-tempo-cfg { justify-self: center; } }
