@@ -15,6 +15,17 @@ const TELAS_FORMATO = {
   liga: ['Classificação', 'Partida atual', 'Rodada atual', 'Próxima rodada', 'Mapa ao vivo', 'Ranking de operadores', 'Estatísticas por equipe', 'Cronômetro', 'Campeão', 'Visão geral'],
 };
 const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', rodada: 'Rodada', duelo: 'Duelo' };
+// Relógio do confronto (duelo): tempo definido pelo Comando em formato_config.tempo_min
+const segConf = (c) => (c?.relogio_em ? Math.max(0, Math.floor(((c.pausado_em ? new Date(c.pausado_em) : new Date()) - new Date(c.relogio_em)) / 1000) - (c.segundos_pausados || 0)) : 0);
+const tempoConf = (f) => Number(f?.config?.tempo_min) || 0;
+const restaConf = (f, c) => tempoConf(f) * 60 - segConf(c);
+let FM_TICK = null, FM_APITOU = {}, FM_AUDIO = null;
+// O celular só libera som depois de um toque: o primeiro botão do relógio já deixa o apito pronto
+function liberarSom() { try { FM_AUDIO = FM_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); FM_AUDIO.resume?.(); } catch { /* sem som */ } }
+function apito() {
+  try { navigator.vibrate?.([400, 150, 400, 150, 600]); } catch { /* sem vibração */ }
+  try { const ctx = FM_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); [0, 0.45, 0.9].forEach((t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.18; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3); }); } catch { /* sem som */ }
+}
 const cfgLiga = (c = {}) => ({ v: Number(c.v ?? 3), e: Number(c.e ?? 1), d: Number(c.d ?? 0), obj: Number(c.obj ?? 1) });
 
 /* ---------------- Cálculos ---------------- */
@@ -37,7 +48,8 @@ function calcFormato(f) {
   const tabela = Object.values(tab).sort((a, b) => b.pts - a.pts || b.v - a.v || b.saldo - a.saldo || b.obj - a.obj || nome(a.id).localeCompare(nome(b.id)));
   // Rei da Colina: sequência
   let rei = null, seq = 0; const recorde = {}, vitorias = {};
-  cs.filter((c) => c.fase === 'duelo' && c.status === 'encerrado' && c.vencedor).forEach((c) => {
+  cs.filter((c) => c.fase === 'duelo' && c.status === 'encerrado').sort((a, b) => a.rodada - b.rodada).forEach((c) => {
+    if (!c.vencedor) { rei = null; seq = 0; return; } // empate: as duas saem e fica sem rei até alguém vencer
     seq = c.vencedor === rei ? seq + 1 : 1; rei = c.vencedor;
     recorde[rei] = Math.max(recorde[rei] || 0, seq); vitorias[rei] = (vitorias[rei] || 0) + 1;
   });
@@ -160,9 +172,10 @@ function desenharTelas(primeira, soRelogio) {
   const { d, f } = TF, formato = f?.formato || 'forfun', k = calcFormato(f || {});
   CORES_DO_JOGO = Object.fromEntries((d.times || []).map((t) => [t.nome, t.cor]));
   const p = partidaDaVez(d.partidas);
-  const tempo = () => { if (!p) return '--:--'; const s = segundosDaPartida(p), resta = p.duracao_min * 60 - s;
+  const cAtual = formato !== 'forfun' && tempoConf(f) ? k.atual : null;
+  const tempo = () => { if (cAtual) return relogio(Math.max(restaConf(f, cAtual), 0)); if (!p) return '--:--'; const s = segundosDaPartida(p), resta = p.duracao_min * 60 - s;
     return relogio(p.status === 'em_andamento' || p.status === 'pausada' ? Math.max(resta, 0) : p.status === 'encerrada' ? 0 : p.duracao_min * 60); };
-  const relogioHtml = `<div class="tf-relogio"><div class="tv-tempo">${tempo()}</div><p class="vazio">${p ? esc(p.nome) + ' · ' + ({ preparada: 'Aguardando início', em_andamento: 'Em andamento', pausada: 'Pausado', encerrada: 'Encerrado' }[p.status] || '') : 'Nenhuma partida criada ainda'}</p></div>`;
+  const relogioHtml = `<div class="tf-relogio"><div class="tv-tempo">${tempo()}</div><p class="vazio">${cAtual ? `${NOME_FASE[cAtual.fase] || ''} ${cAtual.rodada} · ${esc(k.nome(cAtual.equipe_a))} × ${esc(k.nome(cAtual.equipe_b))} · ${!cAtual.relogio_em ? 'Aguardando início' : cAtual.pausado_em ? 'Pausado' : restaConf(f, cAtual) <= 0 ? 'Tempo esgotado' : 'Em andamento'}` : p ? esc(p.nome) + ' · ' + ({ preparada: 'Aguardando início', em_andamento: 'Em andamento', pausada: 'Pausado', encerrada: 'Encerrado' }[p.status] || '') : 'Nenhuma partida criada ainda'}</p></div>`;
   $$('.tf-relogio-vivo').forEach((el) => { el.innerHTML = relogioHtml; });
   if (soRelogio) return;
   const regs = d.registros.filter((r) => !p || r.partida_id === p.id);
@@ -321,6 +334,9 @@ async function formatoAoVivo(id) {
     ${!k.cs.length ? `<p class="vazio">A disputa ainda não foi sorteada. ${(f.equipes || []).length >= 2 ? `${(f.equipes || []).length} equipes cadastradas.` : 'Cadastre pelo menos 2 equipes em "Formato do jogo".'}</p>${(f.equipes || []).length >= 2 ? `<button class="btn" type="button" id="fm-sortear-vivo">${f.formato === 'torneio' ? 'Sortear a chave' : f.formato === 'liga' ? 'Montar as rodadas' : 'Sortear o rei e a fila'}</button>` : ''}`
       : c ? `<p class="rotulo">// ${NOME_FASE[c.fase] || ''} ${c.fase === 'rodada' || c.fase === 'duelo' ? c.rodada : ''} · ${c.status === 'ao_vivo' ? 'ao vivo' : 'próximo'}</p>
         <div class="fm-placar">${ctrl('a')}<i>×</i>${ctrl('b')}</div>
+        <div class="fm-relogio"><span class="fm-tempo" id="fm-tempo">--:--</span><small id="fm-tempo-txt"></small>
+          <div class="fm-rel-bts">${!c.relogio_em ? `<button type="button" class="btn mini" data-rel="iniciar">Iniciar tempo</button>` : c.pausado_em ? `<button type="button" class="btn mini" data-rel="retomar">Retomar</button>` : `<button type="button" class="btn sec mini" data-rel="pausar">Pausar</button>`}${c.relogio_em ? `<button type="button" class="btn sec mini" data-rel="zerar">Zerar</button>` : ''}</div>
+          <label class="fm-tempo-cfg">Tempo de cada ${f.formato === 'rei' ? 'duelo' : 'confronto'}<select id="fm-tempo-min">${[['', 'Sem limite'], ...[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30].map((m) => [String(m), m + ' min'])].map(([v, r]) => `<option value="${v}"${String(f.config?.tempo_min ?? '') === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label></div>
         <div class="acoes"><button class="btn" type="button" id="fm-encerrar">Encerrar e definir vencedor</button>${ultimo ? `<button class="btn sec mini" type="button" id="fm-reabrir">Reabrir o último encerrado</button>` : ''}</div>`
       : espera ? '' : `<p class="vazio">Todos os confrontos foram encerrados.</p>${ultimo ? '<button class="btn sec mini" type="button" id="fm-reabrir">Reabrir o último encerrado</button>' : ''}`}
     ${abertos.length > 1 ? `<details><summary>Próximos (${abertos.length - 1})</summary>${tvLista(k, abertos.filter((x) => x.id !== c?.id), '')}</details>` : ''}</div>`;
@@ -334,10 +350,36 @@ async function formatoAoVivo(id) {
     try { const r = await q(sb.rpc('formato_desafiante', { p_conf: espera.id, p_equipe: b.dataset.fmEntra || null })); aviso(`${k.nome(r.equipe_b)} entra no campo.`); recarregar(); } catch (e) { falha(e); }
   }));
   $('#fm-sortear-vivo')?.addEventListener('click', async () => { try { await q(sb.rpc('formato_gerar', { p_evento: id })); aviso('Disputa sorteada.'); recarregar(); } catch (e) { falha(e); } });
+  const empatado = c && c.placar_a === c.placar_b && c.objetivos_a === c.objetivos_b;
   $('#fm-encerrar')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
-    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = `Confirmar: ${c.placar_a} × ${c.placar_b}`; return; }
-    try { const r = await q(sb.rpc('formato_encerrar', { p_conf: c.id })); aviso(r.vencedor ? `Vitória de ${k.nome(r.vencedor)}.` : 'Empate registrado.'); recarregar(); } catch (e) { falha(e); }
+    if (b.dataset.confirma !== '1') { b.dataset.confirma = '1'; b.textContent = empatado && f.formato === 'rei' ? `Confirmar empate ${c.placar_a} × ${c.placar_b}: as duas saem` : `Confirmar: ${c.placar_a} × ${c.placar_b}`; return; }
+    try { const r = await q(sb.rpc('formato_encerrar', { p_conf: c.id })); aviso(r.vencedor ? `Vitória de ${k.nome(r.vencedor)}.` : f.formato === 'rei' ? 'Empate: ninguém pontua. As duas equipes saem e entram as próximas da fila.' : 'Empate registrado.'); recarregar(); } catch (e) { falha(e); }
+  });
+  // Relógio do duelo
+  clearInterval(FM_TICK);
+  if (c && $('#fm-tempo', alvo)) {
+    const lim = tempoConf(f);
+    const tic = () => {
+      const el = $('#fm-tempo', alvo); if (!el) { clearInterval(FM_TICK); return; }
+      const resta = restaConf(f, c), corre = c.relogio_em && !c.pausado_em;
+      el.textContent = lim ? relogio(Math.max(resta, 0)) : relogio(segConf(c));
+      el.classList.toggle('esgotado', !!(lim && c.relogio_em && resta <= 0));
+      el.classList.toggle('alerta', !!(lim && corre && resta > 0 && resta <= 30));
+      $('#fm-tempo-txt', alvo).textContent = !c.relogio_em ? (lim ? 'Toque em Iniciar quando o duelo começar' : 'Sem limite de tempo: o relógio só conta') : c.pausado_em ? 'Pausado' : lim && resta <= 0 ? 'Tempo esgotado' : lim ? 'Tempo restante' : 'Tempo de jogo';
+      if (lim && corre && resta <= 0 && !FM_APITOU[c.id + c.relogio_em]) { FM_APITOU[c.id + c.relogio_em] = true; apito(); }
+    };
+    tic(); FM_TICK = setInterval(tic, 500);
+  }
+  $$('[data-rel]', alvo).forEach((b) => b.addEventListener('click', async () => {
+    liberarSom(); b.disabled = true;
+    try { await q(sb.rpc('formato_relogio', { p_conf: c.id, p_acao: b.dataset.rel })); recarregar(); } catch (e) { b.disabled = false; falha(e); }
+  }));
+  $('#fm-tempo-min', alvo)?.addEventListener('change', async (ev) => {
+    liberarSom();
+    const v = ev.target.value === '' ? null : Number(ev.target.value), cfg = { ...(f.config || {}) };
+    if (v) cfg.tempo_min = v; else delete cfg.tempo_min;
+    try { await q(sb.rpc('formato_salvar', { p_evento: id, p_formato: f.formato, p_config: cfg })); aviso(v ? `Tempo de cada ${f.formato === 'rei' ? 'duelo' : 'confronto'}: ${v} min.` : 'Sem limite de tempo.'); recarregar(); } catch (e) { falha(e); }
   });
   $('#fm-reabrir')?.addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
