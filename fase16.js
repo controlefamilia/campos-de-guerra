@@ -96,7 +96,7 @@ async function planosPagina(consulta) {
       <p class="pl3-preco"><b>${brlInteiro(v)}</b><span>${cicloPlanos === 'anual' ? '/ano' : '/mês'}</span></p>
       <p class="pl3-nota">${cicloPlanos === 'anual' ? `Equivale a ${brl(Math.round(v / 12))} por mês · economia de ${brlInteiro(eco)}` : `Ou ${brlInteiro(precoCiclo(p, 'anual'))} por ano, com ${p.meses_gratis_anual} meses grátis`}</p>
       <p class="pl3-usu"><b>${p.usuarios_inclusos} usuários</b> · usuário extra ${extra ? brl(extra.preco_mensal_centavos) : 'R$ 29,90'}/mês</p>
-      <div class="pl3-botoes"><a class="btn" href="#/teste-gratis?plano=${p.codigo}">Testar 7 dias grátis</a><button class="btn sec" type="button" data-assinar="${p.codigo}">Assinar ${cicloPlanos === 'anual' ? 'anual' : 'mensal'}</button></div>
+      <div class="pl3-botoes"><a class="btn" href="#/teste-gratis?plano=${p.codigo}">Testar grátis</a><button class="btn sec" type="button" data-assinar="${p.codigo}">Assinar</button></div>
       <p class="pl3-titulo">${anterior[p.codigo] ? `Tudo do ${anterior[p.codigo]}, mais:` : 'O que vem no plano:'} <small>toque para ver a explicação</small></p>
       <div class="pl3-lista">${meus.map((r) => itemPlano(r, p.usuarios_inclusos)).join('')}</div></article>`;
   };
