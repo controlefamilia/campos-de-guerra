@@ -79,3 +79,57 @@ async function acessosAdmin(qs) {
         <p class="vazio">Estimada pela rede de internet de quem visita: pode mostrar a cidade da operadora.</p></div>
     </div>`;
 }
+
+/* ---------------- Interessados em ser dono de campo ---------------- */
+const SIT_INT = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', cliente: 'Virou cliente', perdido: 'Não quis' };
+let abaInt = 'formulario';
+const linkWhats = (fone, nome) => {
+  let d = String(fone || '').replace(/\D/g, ''); if (!d) return '';
+  if (d.length <= 11) d = '55' + d;
+  const txt = `Olá${nome ? ', ' + String(nome).split(' ')[0] : ''}! Aqui é da Airsoft Base Brasil. Vi que você se interessou em ter o seu campo na plataforma. Posso te mostrar como funciona?`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`;
+};
+const quandoCurto = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function interessadosAdmin() {
+  if (!ehAdmin()) return negado('Apenas o Admin Master vê os interessados.');
+  const m = await q(sb.rpc('admin_interessados', { p_dias: 180 }));
+  const listas = { formulario: m.formulario || [], assinaturas: m.assinaturas || [], visitas: m.visitas || [] };
+  const fone = (f) => { const d = String(f || '').replace(/\D/g, ''); return d.length >= 10 ? `(${d.slice(-11, -9) || d.slice(0, 2)}) ${d.slice(-9, -4)}-${d.slice(-4)}` : esc(f || ''); };
+  const cartaoInt = (x, chave) => {
+    const wa = linkWhats(x.whatsapp, x.nome);
+    const det = chave === 'formulario' ? [x.campo_nome && `Campo: ${esc(x.campo_nome)}`, x.jogos_mes && esc(x.jogos_mes), [x.cidade, x.uf].filter(Boolean).map(esc).join(' - '), x.origem && `Veio de: ${esc(NOME_ORIGEM[x.origem] || x.origem)}`]
+      : chave === 'assinaturas' ? [`Plano ${esc(x.plano)} · ${x.ciclo === 'anual' ? 'anual' : x.ciclo === 'unico' ? 'pagamento único' : 'mensal'} · ${brl(x.valor_centavos)}`, x.forma && `Escolheu ${esc(ROT_FORMA?.[x.forma] || x.forma)}`]
+      : [`Abriu Planos ${x.vezes} ${x.vezes > 1 ? 'vezes' : 'vez'}`, [x.cidade, x.uf].filter(Boolean).map(esc).join(' - ')];
+    return `<article class="int-cartao sit-${x.status}" data-int='${esc(JSON.stringify({ id: x.id || null, a: x.assinatura_id || null, u: chave === 'visitas' ? x.user_id : null }))}'>
+      <div class="int-topo"><b>${esc(x.nome || 'Sem nome')}</b><span class="chip">${SIT_INT[x.status] || 'Novo'}</span></div>
+      <p class="int-quando">${quandoCurto(chave === 'visitas' ? x.ultima : x.criado_em)}${x.contatado_em ? ` · contato em ${quandoCurto(x.contatado_em)}` : ''}</p>
+      <p class="int-det">${det.filter(Boolean).join('<br>')}</p>
+      ${x.mensagem ? `<p class="int-msg">“${esc(x.mensagem)}”</p>` : ''}
+      <p class="int-contato">${x.whatsapp ? fone(x.whatsapp) : 'Sem telefone'}${x.email ? ` · ${esc(x.email)}` : ''}</p>
+      <div class="int-acoes">${wa ? `<a class="btn mini" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${x.email ? `<a class="btn sec mini" href="mailto:${esc(x.email)}">E-mail</a>` : ''}
+        <select class="int-sit" aria-label="Situação">${Object.entries(SIT_INT).map(([k, v]) => `<option value="${k}"${k === x.status ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="int-nota"><input class="int-anot" maxlength="1000" placeholder="Anotação (ex.: ligar sexta)" value="${esc(x.anotacao || '')}"><button class="btn sec mini int-salvar" type="button">Salvar</button></div>
+    </article>`;
+  };
+  const abas = [['formulario', 'Pediram contato'], ['assinaturas', 'Começaram a assinar'], ['visitas', 'Visitaram Planos logados']];
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Interessados</h1>
+    <p class="sub">Quem quer levar o campo para a plataforma: pediu contato em Planos, começou a assinar e não pagou, ou abriu Planos logado. Últimos 180 dias.</p>
+    <div class="stats ac-stats"><div class="stat"><b>${m.resumo?.novos || 0}</b><span>Pedidos sem contato</span></div><div class="stat"><b>${listas.assinaturas.length}</b><span>Assinaturas não pagas</span></div>
+      <div class="stat"><b>${listas.visitas.length}</b><span>Visitaram Planos logados</span></div><div class="stat"><b>${m.resumo?.clientes || 0}</b><span>Viraram clientes</span></div></div>
+    <div class="acoes ac-periodo int-abas">${abas.map(([k, r]) => `<button type="button" class="btn mini${k === abaInt ? '' : ' sec'}" data-aba-int="${k}">${r} (${listas[k].length})</button>`).join('')}</div>
+    <div class="int-grade">${listas[abaInt].length ? listas[abaInt].map((x) => cartaoInt(x, abaInt)).join('') : `<p class="vazio">${{ formulario: 'Ninguém pediu contato ainda. O formulário fica no fim da página Planos.', assinaturas: 'Nenhuma assinatura parada no pagamento.', visitas: 'Nenhum jogador logado abriu Planos sem assinar.' }[abaInt]}</p>`}</div>`;
+  $$('[data-aba-int]').forEach((b) => b.addEventListener('click', () => { abaInt = b.dataset.abaInt; interessadosAdmin(); }));
+  $$('.int-cartao').forEach((c) => {
+    const salvar = async () => {
+      const k = JSON.parse(c.dataset.int);
+      try {
+        const id = await q(sb.rpc('admin_interessado_salvar', { p_id: k.id, p_assinatura: k.a, p_user: k.u, p_status: $('.int-sit', c).value, p_anotacao: $('.int-anot', c).value }));
+        k.id = id; c.dataset.int = JSON.stringify(k);
+        c.className = 'int-cartao sit-' + $('.int-sit', c).value; $('.chip', c).textContent = SIT_INT[$('.int-sit', c).value];
+        aviso('Salvo.');
+      } catch (e) { falha(e); }
+    };
+    $('.int-sit', c).addEventListener('change', salvar);
+    $('.int-salvar', c).addEventListener('click', salvar);
+  });
+}

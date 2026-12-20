@@ -55,6 +55,7 @@ async function planosPagina(consulta) {
       <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   };
   app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', `Escolha o plano, pague com ${listaFormas(formas)} e receba o acesso por e-mail.`)}
+    <p class="planos-conversar"><a href="#falar" id="ir-falar">Prefere conversar antes de assinar? Fale com a nossa equipe</a></p>
     <div class="planos-chave" role="group" aria-label="Forma de cobrança">
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
@@ -65,6 +66,19 @@ async function planosPagina(consulta) {
       <div class="planos-grade um">${eventos.map(cartaoEvento).join('')}</div></section>` : ''}
     <section class="planos-bloco" id="lojistas"><p class="rotulo">// Para lojistas</p><h2>Planos para lojas</h2>
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
+    <section class="caixa planos-falar" id="falar"><p class="rotulo">// Prefere conversar antes?</p><h2>Fale com a nossa equipe</h2>
+      <p class="vazio">Deixe seu contato e a gente chama você no WhatsApp para mostrar o sistema funcionando no seu campo.</p>
+      <form id="int-form" class="campos-form" novalidate>
+        <label>Seu nome<input id="int-nome" required maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
+        <label>WhatsApp com DDD<input id="int-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000" value="${esc(perfil?.telefone || '')}"></label>
+        <label>Cidade<input id="int-cidade" maxlength="80" value="${esc(perfil?.cidade || '')}"></label>
+        <label>Estado (UF)<input id="int-uf" maxlength="2" placeholder="MG" autocapitalize="characters" value="${esc(perfil?.uf || '')}"></label>
+        <label>Nome do campo ou evento<input id="int-campo" maxlength="120"></label>
+        <label>Jogos por mês<select id="int-jogos"><option value="">Escolha</option><option>Ainda não tenho campo</option><option>1 a 2 por mês</option><option>3 a 4 por mês</option><option>5 ou mais por mês</option><option>Só eventos e campeonatos</option></select></label>
+        <label class="int-largo">Quer contar algo? (opcional)<textarea id="int-msg" maxlength="600" rows="2"></textarea></label>
+        <button class="btn" type="submit">Quero falar com a equipe</button>
+      </form>
+      <p class="vazio int-lgpd">Usamos esses dados só para entrar em contato sobre os planos. <a href="#/privacidade">Privacidade</a></p></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
       <li><b>Escolha o plano</b> e a forma de cobrança: mensal, ou anual com ${gratis} meses grátis.</li>
       <li><b>Escolha como pagar:</b> ${listaFormas(formas)}. A cobrança se repete sozinha, sem você precisar lembrar.</li>
@@ -72,7 +86,23 @@ async function planosPagina(consulta) {
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
   $$('[data-ciclo]').forEach((b) => b.addEventListener('click', () => { cicloPlanos = b.dataset.ciclo; const y = window.scrollY; planosPagina(consulta).then(() => window.scrollTo(0, y)); }));
+  $('#int-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.currentTarget, bt = $('[type=submit]', f);
+    if ($('#int-nome', f).value.trim().length < 2) { $('#int-nome', f).focus(); return aviso('Informe o seu nome.', true); }
+    if ($('#int-fone', f).value.replace(/\D/g, '').length < 10) { $('#int-fone', f).focus(); return aviso('Informe um WhatsApp com DDD.', true); }
+    bt.disabled = true; bt.textContent = 'Enviando…';
+    try {
+      const o = typeof origemDaVisita === 'function' ? origemDaVisita() : {};
+      await q(sb.rpc('registrar_interesse', { p: { nome: $('#int-nome', f).value, whatsapp: $('#int-fone', f).value, cidade: $('#int-cidade', f).value, uf: $('#int-uf', f).value,
+        campo_nome: $('#int-campo', f).value, jogos_mes: $('#int-jogos', f).value, mensagem: $('#int-msg', f).value, email: user?.email || '',
+        sessao: (() => { try { return sessionStorage.getItem('cb_sessao') || ''; } catch { return ''; } })(), origem: o.origem || '', utm_campaign: o.utm_campaign || '' } }));
+      $('#falar').innerHTML = '<p class="rotulo">// Contato recebido</p><h2>Obrigado! Em breve falamos com você</h2><p class="vazio">Nossa equipe vai chamar você no WhatsApp informado. Se preferir, já pode assinar o plano acima.</p>';
+      if (typeof rastrear === 'function') rastrear('interessado');
+    } catch (e) { bt.disabled = false; bt.textContent = 'Quero falar com a equipe'; aviso(e.message, true); }
+  });
   $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/assinar/${b.dataset.assinar}${b.dataset.assinar === 'evento' ? '' : `?ciclo=${cicloPlanos}`}`; }));
+  $('#ir-falar').addEventListener('click', (e) => { e.preventDefault(); $('#falar').scrollIntoView({ behavior: 'smooth' }); });
   const alvo = new URLSearchParams(consulta || '').get('para');
   if (alvo === 'lojistas' || alvo === 'eventos') setTimeout(() => $('#' + alvo)?.scrollIntoView({ behavior: 'smooth' }), 60);
 }

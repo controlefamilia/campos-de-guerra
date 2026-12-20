@@ -87,6 +87,7 @@ function ligarFerramentas() {
 
 // nome: pagina | ver_evento | iniciar_compra | reservar | cadastro | ver_produto | clique_loja
 const MKT_NOMES = {
+  interessado: { ga: 'generate_lead', meta: 'Lead', tt: 'SubmitForm' },
   ver_evento: { ga: 'view_item', meta: 'ViewContent', tt: 'ViewContent' },
   iniciar_compra: { ga: 'begin_checkout', meta: 'InitiateCheckout', tt: 'InitiateCheckout' },
   reservar: { ga: 'purchase', meta: 'Purchase', tt: 'CompletePayment' },

@@ -2086,3 +2086,26 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .ac-tab th, .ac-tab td { padding: 7px 9px; font-size: 12.5px; }
 .ac-tab td.num, .ac-tab th.num { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) { .ac-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Planos: contato de interessados */
+.planos-conversar { text-align: center; margin: -.2rem 0 1rem; font-size: 13px; }
+.planos-conversar a { color: var(--caqui-claro); }
+.planos-falar .campos-form { margin-top: .6rem; }
+.planos-falar .int-largo { grid-column: 1 / -1; }
+.planos-falar textarea { min-height: 60px; resize: vertical; }
+.planos-falar .int-lgpd { margin-top: .5rem; font-size: 11.5px; }
+/* Admin: interessados */
+.int-abas { margin-top: .9rem; }
+.int-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.int-cartao { background: var(--painel-2); border: 1px solid var(--borda); border-left: 3px solid var(--caqui); border-radius: var(--r-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.int-cartao.sit-contatado, .int-cartao.sit-negociando { border-left-color: #CC9038; }
+.int-cartao.sit-cliente { border-left-color: #33874B; }
+.int-cartao.sit-perdido { border-left-color: var(--borda-forte); opacity: .75; }
+.int-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.int-topo b { font-size: 14px; }
+.int-quando, .int-contato { font-size: 11px; color: var(--texto-2); margin: 0; }
+.int-det { font-size: 12px; margin: 0; line-height: 1.45; }
+.int-msg { font-size: 12px; font-style: italic; color: var(--texto-2); margin: 0; }
+.int-acoes, .int-nota { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.int-acoes select { flex: 1 1 120px; padding: 5px 8px; font-size: 12px; min-height: 0; }
+.int-nota input { flex: 1 1 140px; padding: 6px 8px; font-size: 12px; min-height: 0; }
+@media (max-width: 760px) { .int-acoes select, .int-nota input { font-size: 16px; } .int-grade { grid-template-columns: 1fr; } }
