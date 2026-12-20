@@ -44,7 +44,7 @@ const NOME_PAGINA = { '/': 'Início', '/eventos': 'Jogos', '/campos': 'Campos', 
 async function acessosAdmin(qs) {
   if (!ehAdmin()) return negado('Apenas o Admin Master vê os acessos ao site.');
   const dias = [7, 30, 90].includes(+new URLSearchParams(qs || '').get('dias')) ? +new URLSearchParams(qs || '').get('dias') : 30;
-  const m = await q(sb.rpc('admin_acessos', { p_dias: dias }));
+  const [m, fu] = await Promise.all([q(sb.rpc('admin_acessos', { p_dias: dias })), q(sb.rpc('admin_funil', { p_dias: dias })).catch(() => null)]);
   const n = (v) => Number(v || 0).toLocaleString('pt-BR');
   const cartao = (v, rot, nota = '') => `<div class="stat"><b>${v}</b><span>${rot}</span>${nota ? `<span class="vazio">${nota}</span>` : ''}</div>`;
   const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '0%');
@@ -68,6 +68,7 @@ async function acessosAdmin(qs) {
       ${cartao(n(m.agora), 'No site agora', 'últimos 5 minutos')}${cartao(n(m.hoje), 'Visitas hoje')}${cartao(n(sessoes), 'Visitas no período')}
       ${cartao(n(m.paginas_vistas), 'Páginas vistas', `${String(m.paginas_por_sessao || 0).replace('.', ',')} por visita`)}${cartao(n(m.logados), 'Pessoas logadas que visitaram')}${cartao(n(m.cadastros), 'Contas criadas')}
       ${cartao(n(m.planos?.visitas), 'Visitas em Planos', `${n(m.planos?.logados)} logadas`)}${cartao(n(m.app), 'Visitas pelo app instalado', pct(m.app, sessoes))}</div></div>
+    ${fu ? `<div class="ac-grade ac-funis">${[['jogador', 'Funil do jogador'], ['dono', 'Funil do dono de campo']].map(([k, t]) => { const l = fu[k] || [], topo = Math.max(1, ...l.map((e) => e.n)); return `<div class="caixa"><h2>${t}</h2><ol class="funil">${l.map((e, i) => `<li><div class="funil-txt"><span>${esc(e.etapa)}</span><b>${n(e.n)}</b>${i ? `<em>${pct(e.n, l[i - 1].n)} da etapa anterior</em>` : ''}</div><div class="funil-barra"><i style="width:${Math.max(e.n ? 3 : 0, Math.round(e.n / topo * 100))}%"></i></div></li>`).join('')}</ol></div>`; }).join('')}</div>` : ''}
     <div class="caixa"><h2>Visitas por dia</h2>${sessoes ? `<div class="grafico"><svg role="img" aria-label="Visitas por dia" viewBox="0 0 ${larg} ${topo + alt + 20}" width="${larg}" height="${topo + alt + 20}">${g}</svg></div>` : '<p class="vazio">Ainda não há visitas registradas no período.</p>'}</div>
     <div class="ac-grade">
       <div class="caixa"><h2>Páginas mais vistas</h2>${tabela(['Página', 'Vistas', 'Visitas'], (m.paginas || []).map((p) => [`${esc(NOME_PAGINA[p.pagina] || p.pagina)}${NOME_PAGINA[p.pagina] ? `<span class="vazio ac-end">${esc(p.pagina)}</span>` : ''}`, n(p.vistas), n(p.pessoas)]), 'Nada registrado ainda.')}</div>
@@ -98,7 +99,7 @@ async function interessadosAdmin() {
   const cartaoInt = (x, chave) => {
     const wa = linkWhatsInt(x.whatsapp, x.nome);
     const det = chave === 'formulario' ? [x.campo_nome && `Campo: ${esc(x.campo_nome)}`, x.jogos_mes && esc(x.jogos_mes), [x.cidade, x.uf].filter(Boolean).map(esc).join(' - '), x.origem && `Veio de: ${esc(NOME_ORIGEM[x.origem] || x.origem)}`]
-      : chave === 'assinaturas' ? [`Plano ${esc(x.plano)} · ${x.ciclo === 'anual' ? 'anual' : x.ciclo === 'unico' ? 'pagamento único' : 'mensal'} · ${brl(x.valor_centavos)}`, x.forma && `Escolheu ${esc(ROT_FORMA?.[x.forma] || x.forma)}`]
+      : chave === 'assinaturas' ? [`Plano ${esc(x.plano)} · ${x.ciclo === 'anual' ? 'anual' : x.ciclo === 'unico' ? 'pagamento único' : 'mensal'} · ${brl(x.valor_centavos)}`, x.forma && `Escolheu ${esc(x.ciclo === 'unico' ? ({ pix: 'Pix', cartao: 'cartão de crédito', boleto: 'boleto' }[x.forma] || x.forma) : (ROT_FORMA?.[x.forma] || x.forma))}`]
       : [`Abriu Planos ${x.vezes} ${x.vezes > 1 ? 'vezes' : 'vez'}`, [x.cidade, x.uf].filter(Boolean).map(esc).join(' - ')];
     return `<article class="int-cartao sit-${x.status}" data-int='${esc(JSON.stringify({ id: x.id || null, a: x.assinatura_id || null, u: chave === 'visitas' ? x.user_id : null }))}'>
       <div class="int-topo"><b>${esc(x.nome || 'Sem nome')}</b><span class="chip">${SIT_INT[x.status] || 'Novo'}</span></div>
