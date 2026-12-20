@@ -147,15 +147,15 @@ async function aar(id) {
     <div class="caixa"><h2>Seu desempenho</h2>${L.length ? `<div class="stats">
         <div class="stat"><b>${L.filter((l) => l.resultado === 'vitoria').length}–${L.filter((l) => l.resultado === 'derrota').length}–${L.filter((l) => l.resultado === 'empate').length}</b><span>Vitórias–derrotas–empates</span></div>
         
-        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>XP ganho neste jogo</span></div></div>
+        <div class="stat"><b>${nd(somaDe('objetivos'))}</b><span>Objetivos</span></div><div class="stat"><b>${nd(somaDe('reanimacoes'))}</b><span>Reanimações simuladas</span></div><div class="stat"><b id="aar-xp">${ND}</b><span>Pontos ganhos neste jogo</span></div></div>
       <div class="tabela-box"><table><thead><tr><th>Partida</th><th>Facção / lado</th><th>Resultado</th>${COLS_NUM.map((c) => `<th title="${c[2]}">${c[1]}</th>`).join('')}<th>Fair play</th></tr></thead><tbody>
         ${L.map((l) => `<tr><td>${esc(l.sumula_nome)}</td><td>${esc(l.faccao || '—')}</td><td>${l.resultado ? RES[l.resultado] : ND}</td>${COLS_NUM.map((c) => `<td>${nd(l[c[0]])}</td>`).join('')}<td>${l.fair_play == null ? ND : l.fair_play ? 'Sim' : 'Não'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="vazio">O XP deste jogo soma presença e resultado, conforme a regra em vigor.</p>`
+      <p class="vazio">Os pontos deste jogo somam presença, vitórias, pontos de jogo e fair play, e liberam depois do prazo de contestação.</p>`
       : '<p class="vazio">Sua presença está registrada, mas você não aparece na súmula publicada.</p>'}
       <div class="acoes">${L.length ? '<button class="btn" type="button" id="aar-compartilhar">Compartilhar meu resultado</button>' : ''}<a class="btn sec" href="#/resultado/${id}">Ver resultado completo e álbum</a><a class="btn sec" href="/campo/${r.campo_id}">Avaliar o campo</a></div></div>
     <div class="caixa"><h2>Contestação</h2>${m.contestacoes.map((c) => `<p><span class="chip ${c.status === 'aberta' ? 'alerta' : 'cinza'}">${c.status}</span> ${esc(c.texto)}${c.resposta ? `<br><span class="vazio">Resposta: ${esc(c.resposta)}</span>` : ''}</p>`).join('')}
       ${aberta ? '' : new Date() <= prazo ? `<form id="aar-ct"><label>Algo está errado? Explique o que e em qual partida (prazo até ${dataBR(prazo.toISOString())})<textarea id="aar-texto" required minlength="10" maxlength="1000"></textarea></label><button class="btn sec" type="submit">Enviar contestação</button></form>` : '<p class="vazio">O prazo de contestação deste resultado terminou.</p>'}</div>`;
-  q(sb.from('xp_ledger').select('xp').eq('evento_id', id).eq('user_id', user.id)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.xp, 0) + ' XP'; }).catch(() => {});
+  q(sb.from('pontos_extrato').select('pontos').eq('evento_id', id).eq('user_id', user.id).gt('pontos', 0)).then((l) => { if ($('#aar-xp') && l.length) $('#aar-xp').textContent = l.reduce((s, x) => s + x.pontos, 0).toLocaleString('pt-BR') + ' pontos'; }).catch(() => {});
   $('#aar-compartilhar')?.addEventListener('click', async () => {
     const link = AREA === 'site' ? location.origin + '/resultado/' + id : new URL(RAIZ || '.', document.baseURI).href + '#/resultado/' + id;
     const texto = `Missão concluída: ${r.titulo}, no campo ${r.campo}. ${L.filter((l) => l.resultado === 'vitoria').length} vitórias em ${L.length} ${L.length === 1 ? 'partida' : 'partidas'}${somaDe('objetivos') != null ? `, ${somaDe('objetivos')} objetivos` : ''}.`;

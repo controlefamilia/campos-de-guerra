@@ -314,7 +314,7 @@ async function inicio() {
         ${recurso('operador', 'Central do Operador', 'Nickname, skin, patente e histórico. O perfil nasce privado.')}
         ${recurso('unidade', 'Unidades e squads', 'Monte a equipe, organize os squads e convide por nickname ou link.')}
         ${recurso('evento', 'Resultados oficiais', 'Súmula publicada pelo campo e relatório pós-operação.')}
-        ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
+        ${recurso('hall', 'Pontos, patentes e Hall', 'Presença e resultado viram pontos, patente e conquistas.')}
         ${recurso('beneficio', 'Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
       </div>
     </section>

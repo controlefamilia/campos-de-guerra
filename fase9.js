@@ -281,17 +281,18 @@ async function anuncios() {
 const milhar = (n) => Number(n || 0).toLocaleString('pt-BR');
 const STATUS_RESGATE = { solicitado: ['Solicitada', 'alerta'], separado: ['Separada para entrega', ''], entregue: ['Entregue', 'ok'] };
 const rotStatusResgate = (s) => STATUS_RESGATE[s] || ['Registrada', 'cinza'];
-const MOTIVO_PONTOS = { jogo: 'Jogo', destaque: 'Destaque da partida', bonus: 'Bônus', resgate: 'Troca', devolucao: 'Devolução de troca', ajuste: 'Ajuste' };
+const MOTIVO_PONTOS = { jogo: 'Jogo', destaque: 'Destaque da partida', bonus: 'Bônus', resgate: 'Troca', devolucao: 'Devolução de troca', ajuste: 'Ajuste', xp_antigo: 'XP de antes (só patente)', competicao: 'Competição', compra: 'Compra pelo site' };
 
 async function lojaDePontos() {
   const alvo = $('#loja-pontos'); if (!alvo || !user) return;
-  const [saldo, premios, resgates, extrato, regras] = await Promise.all([
-    q(sb.rpc('meu_saldo_pontos')), q(sb.from('premios').select('*, parceiro:parceiros(nome)').eq('ativo', true).order('destaque', { ascending: false }).order('pontos')),
+  const [res, premios, resgates, extrato, regras] = await Promise.all([
+    q(sb.rpc('meus_pontos_resumo')), q(sb.from('premios').select('*, parceiro:parceiros(nome)').eq('ativo', true).order('destaque', { ascending: false }).order('pontos')),
     q(sb.from('resgates_pontos').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(30)),
     q(sb.from('pontos_extrato').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(40)),
     q(sb.from('pontos_regras').select('*').eq('id', 1).maybeSingle()),
   ]);
   if (!$('#loja-pontos')) return;
+  const saldo = res?.saldo || 0;
   const proximo = premios.filter((p) => p.estoque > 0 && p.pontos > saldo).sort((a, b) => a.pontos - b.pontos)[0];
   const cats = [...new Set(premios.map((p) => p.categoria).filter(Boolean))].sort();
   const cartao = (p) => { const falta = p.pontos - saldo, pode = falta <= 0 && p.estoque > 0, pct = Math.max(0, Math.min(100, Math.round((saldo / p.pontos) * 100)));
@@ -303,6 +304,7 @@ async function lojaDePontos() {
       ${pode ? `<button class="btn" type="button" data-trocar="${p.id}" data-nome="${esc(p.nome)}" data-pontos="${p.pontos}">Trocar pontos</button>` : `<p class="vazio">${p.estoque <= 0 ? 'Sem estoque no momento.' : `Faltam ${milhar(falta)} pontos.`}</p>`}</article>`; };
   alvo.innerHTML = `<section class="caixa saldo-pontos"><div><p class="rotulo">// Seu saldo</p><b class="saldo-numero">${milhar(saldo)}</b><span class="saldo-rotulo">pontos para trocar</span></div>
       <div class="saldo-lado"><p>${proximo ? `Faltam <b>${milhar(proximo.pontos - saldo)}</b> pontos para <b>${esc(proximo.nome)}</b>.` : premios.length ? 'Você já pode trocar por qualquer produto disponível.' : ''}</p>
+        <p class="vazio">Acumulado na carreira: <b>${milhar(res?.acumulado || 0)}</b> pontos (define a patente; trocar não diminui).${res?.a_liberar ? ` A liberar: <b>${milhar(res.a_liberar)}</b> pontos a partir de ${dataBR(res.proxima_liberacao)} (prazo de contestação do jogo).` : ''}</p>
         </div></section>
     <div class="linha"><div><p class="rotulo">// Catálogo</p><h2>Troque seus pontos</h2></div>${cats.length > 1 ? `<label class="inline">Categoria <select id="lp-cat"><option value="">Todas</option>${cats.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}</div>
     ${premios.length ? `<div class="premios-grade">${premios.map(cartao).join('')}</div>` : '<div class="caixa"><p class="vazio">Nenhum produto no catálogo ainda. Continue jogando: os pontos ficam guardados.</p></div>'}
@@ -336,7 +338,9 @@ async function pontosAdmin() {
   const reaisCurto = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 3 });
   const emCirculacao = circ.reduce((t, x) => t + x.pontos, 0), ppr = porJogo > 0 ? pmj / porJogo : 0; // pontos que valem R$ 1 no orçamento (0 = orçamento zerado)
   const estoqueValor = premios.filter((p) => p.ativo).reduce((t, p) => t + p.valor_centavos * p.estoque, 0), pendentes = resgates.filter((r) => r.status === 'solicitado' || r.status === 'separado').length;
-  const REGRAS = [['presenca', 'Presença no jogo'], ['vitoria', 'Cada vitória'], ['objetivo', 'Cada objetivo'], ['objetivos_max', 'Máximo de objetivos por jogo'], ['fair_play', 'Fair play'], ['destaque', 'Destaque da partida']];
+  const REGRAS = [['presenca', 'Presença no jogo'], ['vitoria', 'Cada partida vencida'], ['vitorias_max', 'Máximo de vitórias que contam por jogo'], ['ponto_jogo', 'Cada ponto de jogo positivo'], ['pontos_jogo_max', 'Máximo de pontos de jogo que contam'],
+    ['fair_play', 'Fair play (sem infração)'], ['destaque', 'Destaque da partida'], ['campeao', 'Campeão (Rei, Liga ou Torneio)'], ['vice', 'Vice-campeão'], ['terceiro', '3º lugar'], ['pontos_por_real', 'Por real pago no site (ingresso ou aluguel)'],
+    ['min_jogadores', 'Mínimo de jogadores para valer além da presença'], ['dias_carencia', 'Dias até os pontos liberarem']];
   const stat = (v, r) => `<div class="stat"><b>${v}</b><span>${r}</span></div>`;
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Pontos e loja de trocas</h1>
     <p class="sub">Os operadores juntam pontos jogando e trocam por produtos. Não há dinheiro nem sorteio: toda troca é garantida enquanto houver estoque.</p>
