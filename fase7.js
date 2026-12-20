@@ -83,7 +83,7 @@ async function acessosAdmin(qs) {
 /* ---------------- Interessados em ser dono de campo ---------------- */
 const SIT_INT = { novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', cliente: 'Virou cliente', perdido: 'Não quis' };
 let abaInt = 'formulario';
-const linkWhats = (fone, nome) => {
+const linkWhatsInt = (fone, nome) => {
   let d = String(fone || '').replace(/\D/g, ''); if (!d) return '';
   if (d.length <= 11) d = '55' + d;
   const txt = `Olá${nome ? ', ' + String(nome).split(' ')[0] : ''}! Aqui é da Airsoft Base Brasil. Vi que você se interessou em ter o seu campo na plataforma. Posso te mostrar como funciona?`;
@@ -96,7 +96,7 @@ async function interessadosAdmin() {
   const listas = { formulario: m.formulario || [], assinaturas: m.assinaturas || [], visitas: m.visitas || [] };
   const fone = (f) => { const d = String(f || '').replace(/\D/g, ''); return d.length >= 10 ? `(${d.slice(-11, -9) || d.slice(0, 2)}) ${d.slice(-9, -4)}-${d.slice(-4)}` : esc(f || ''); };
   const cartaoInt = (x, chave) => {
-    const wa = linkWhats(x.whatsapp, x.nome);
+    const wa = linkWhatsInt(x.whatsapp, x.nome);
     const det = chave === 'formulario' ? [x.campo_nome && `Campo: ${esc(x.campo_nome)}`, x.jogos_mes && esc(x.jogos_mes), [x.cidade, x.uf].filter(Boolean).map(esc).join(' - '), x.origem && `Veio de: ${esc(NOME_ORIGEM[x.origem] || x.origem)}`]
       : chave === 'assinaturas' ? [`Plano ${esc(x.plano)} · ${x.ciclo === 'anual' ? 'anual' : x.ciclo === 'unico' ? 'pagamento único' : 'mensal'} · ${brl(x.valor_centavos)}`, x.forma && `Escolheu ${esc(ROT_FORMA?.[x.forma] || x.forma)}`]
       : [`Abriu Planos ${x.vezes} ${x.vezes > 1 ? 'vezes' : 'vez'}`, [x.cidade, x.uf].filter(Boolean).map(esc).join(' - ')];
