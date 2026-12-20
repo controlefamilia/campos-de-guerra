@@ -129,9 +129,11 @@ begin
                  when q.id in (select unnest(array[c.equipe_a, c.equipe_b]) from (select * from public.formato_confrontos c where c.evento_id = p_evento and c.status = 'encerrado' order by c.rodada desc, c.ordem limit 1) c) then 2 end
           else dense_rank() over (order by (select count(*) * 3 from public.formato_confrontos c where c.evento_id = p_evento and c.status = 'encerrado' and c.vencedor = q.id)
                 + (select count(*) from public.formato_confrontos c where c.evento_id = p_evento and c.status = 'encerrado' and c.vencedor is null and q.id in (c.equipe_a, c.equipe_b)) desc) end as pos
-        from public.formato_equipes q where q.evento_id = p_evento)
-      select distinct i.cliente_id as user_id, eq.pos from eq join public.ingressos i on i.evento_id = p_evento and i.checkin_em is not null and i.jogo_faccao = eq.nome
-      where eq.pos between 1 and 3 and i.cliente_id is not null and not coalesce(i.avulso, false)
+        from public.formato_equipes q where q.evento_id = p_evento),
+      eqp as (select eq.*, (select count(*) * 3 from public.formato_confrontos c where c.evento_id = p_evento and c.status = 'encerrado' and c.vencedor = eq.id)
+        + (select count(*) from public.formato_confrontos c where c.evento_id = p_evento and c.status = 'encerrado' and c.vencedor is null and eq.id in (c.equipe_a, c.equipe_b)) as pts from eq)
+      select distinct i.cliente_id as user_id, eq.pos from eqp eq join public.ingressos i on i.evento_id = p_evento and i.checkin_em is not null and i.jogo_faccao = eq.nome
+      where eq.pos between 1 and 3 and eq.pts > 0 and i.cliente_id is not null and not coalesce(i.avulso, false)
     loop
       insert into public.pontos_extrato (user_id, pontos, motivo, evento_id, referencia, descricao, libera_em)
       values (rec.user_id, case rec.pos when 1 then g.campeao when 2 then g.vice else g.terceiro end, 'competicao', p_evento,
