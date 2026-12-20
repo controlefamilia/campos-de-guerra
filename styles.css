@@ -2072,3 +2072,9 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .fm-tempo-cfg select { width: auto; font-size: 16px; padding: 4px 8px; }
 @media (max-width: 560px) { .fm-relogio { grid-template-columns: 1fr; grid-template-areas: "tempo" "txt" "bts" "cfg"; text-align: center; } .fm-rel-bts, .fm-tempo-cfg { justify-content: center; } .fm-tempo { font-size: 40px; } }
 .fm-relogio .fm-tempo-cfg { flex-direction: row; justify-self: end; } @media (max-width: 560px) { .fm-relogio .fm-tempo-cfg { justify-self: center; } }
+/* Admin: acessos ao site */
+.ac-periodo { margin: 0 0 .8rem; }
+.ac-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 1rem; align-items: start; }
+.ac-grade .caixa { margin-top: 0; }
+.ac-end { display: block; font-size: 10.5px; }
+@media (max-width: 640px) { .ac-grade { grid-template-columns: 1fr; } }

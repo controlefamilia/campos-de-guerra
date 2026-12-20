@@ -170,6 +170,8 @@ export async function onRequest(context) {
   if (context.request.method !== 'GET') return context.next();
   if (url.pathname === '/sitemap.xml') return sitemap(url.origin);
   if (url.pathname === '/api/instagram') return instagram(context, url.origin);
+  // Cidade aproximada de quem visita (pela rede, sem guardar o IP): usada só no registro de acessos do Admin
+  if (url.pathname === '/api/onde') { const cf = context.request.cf || {}; return new Response(JSON.stringify({ cidade: cf.city || null, uf: cf.country === 'BR' ? (cf.regionCode || null) : null, pais: cf.country || null }), { headers: { ...SEGURANCA, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' } }); }
   const teste = /^teste\./.test(url.hostname);
   // O site de teste nunca entra no Google (senão concorre com o oficial)
   if (url.pathname === '/robots.txt') return new Response(teste ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /equipe/\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });

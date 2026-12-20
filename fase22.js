@@ -27,7 +27,7 @@ function menuAdminMaster() {
     { titulo: 'Comunidade' },
     { ic: 'gamificacao', rot: 'Gamificação e pontos', sub: [{ rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },
     { titulo: 'Sistema' },
-    { ic: 'metricas', rot: 'Métricas e marketing', sub: [{ rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
+    { ic: 'metricas', rot: 'Métricas e marketing', sub: [{ rot: 'Acessos ao site', href: '#/painel/acessos' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
     { ic: 'historico', rot: 'Backup', href: '#/painel/backup' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
