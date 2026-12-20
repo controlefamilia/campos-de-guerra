@@ -2117,3 +2117,14 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .funil-barra i { display: block; height: 100%; background: #33874B; border-radius: 4px; }
 .fx-paginas li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .fx-paginas li { padding: 6px 10px; }
+/* Admin: orçamento dos prêmios */
+.pr-calc { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 12px; align-items: start; margin-top: .8rem; }
+.pr-saida { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pr-saida p { margin: 0; background: var(--painel-2); border: 1px solid var(--borda); border-radius: var(--r-m); padding: 8px 10px; }
+.pr-saida p b { display: block; font-size: 17px; color: var(--caqui-claro); }
+.pr-saida p span { font-size: 10.5px; color: var(--texto-2); }
+.pr-saida p.vazio { grid-column: 1 / -1; background: none; border: 0; padding: 0; }
+.pr-ajustes { margin-top: .8rem; }
+.pr-ajustes summary { cursor: pointer; font-size: 12.5px; color: var(--caqui-claro); }
+.pr-ajustes form { margin-top: .6rem; }
+@media (max-width: 640px) { .pr-calc { grid-template-columns: 1fr; } .pr-saida { grid-template-columns: 1fr; } }
