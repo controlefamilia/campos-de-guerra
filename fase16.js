@@ -465,3 +465,37 @@ async function testeGratisPagina(consulta) {
     } catch (e) { bt.disabled = false; bt.textContent = 'Começar os 7 dias grátis'; aviso(e.message, true); }
   });
 }
+
+/* ---------------- Travas por plano (Cabo, Sargento, Capitão) ---------------- */
+const RECURSO_PLANO = { financeiro: ['sargento', 'O financeiro completo'], rei: ['sargento', 'A modalidade Rei da Colina'], liga: ['sargento', 'A modalidade Liga'],
+  torneio: ['capitao', 'A modalidade Torneio'], aluguel: ['capitao', 'O aluguel de equipamento'], transmissao: ['capitao', 'A transmissão na TV ou projetor'], fidelidade: ['capitao', 'Fidelidade e campanhas'] };
+const NOME_PLANO = { cabo: 'Cabo', sargento: 'Sargento', capitao: 'Capitão' };
+const cachePlanoCampo = {};
+async function planoDoCampo(campoId) {
+  const c = cachePlanoCampo[campoId];
+  if (c && Date.now() - c.em < 60000) return c.plano;
+  const plano = await q(sb.rpc('plano_do_campo', { p_campo: campoId })).catch(() => 'capitao');
+  cachePlanoCampo[campoId] = { plano: plano || 'capitao', em: Date.now() };
+  return plano || 'capitao';
+}
+async function planoDoEvento(eventoId) {
+  const e = await q(sb.from('eventos').select('campo_id').eq('id', eventoId).maybeSingle()).catch(() => null);
+  return e?.campo_id ? planoDoCampo(e.campo_id) : 'capitao';
+}
+const temRecurso = (plano, rec) => (ORDEM_PLANO[plano] || 3) >= (ORDEM_PLANO[RECURSO_PLANO[rec]?.[0]] || 1);
+const avisoPlano = (rec, plano) => `<div class="caixa trava-plano"><span class="trava-ic" aria-hidden="true"><i class="ck-ic cadeado"></i></span>
+  <div><b>${RECURSO_PLANO[rec][1]} faz parte do plano ${NOME_PLANO[RECURSO_PLANO[rec][0]]}</b><p class="vazio">O seu campo está no plano ${NOME_PLANO[plano] || plano}. Passe para o plano ${NOME_PLANO[RECURSO_PLANO[rec][0]]} para liberar.${user && perfil?.papel === 'gerente' ? '' : ' Fale com o Comando do campo.'}</p>
+  <div class="acoes"><a class="btn mini" href="${RAIZ}#/planos" target="_blank" rel="noopener">Ver os planos</a></div></div></div>`;
+// Telas inteiras que dependem do plano: mostra o aviso no lugar da tela
+async function travaPlano(caminho) {
+  if (typeof ehAdmin === 'function' && ehAdmin()) return false;
+  const ID = '([0-9a-f-]{36})';
+  let m, plano, rec;
+  if ((m = caminho.match(new RegExp(`^/painel/campo/${ID}/financeiro$`)))) { rec = 'financeiro'; plano = await planoDoCampo(m[1]); }
+  else if ((m = caminho.match(new RegExp(`^/painel/campo/${ID}/aluguel$`)))) { rec = 'aluguel'; plano = await planoDoCampo(m[1]); }
+  else if ((m = caminho.match(new RegExp(`^/painel/evento/${ID}/(financeiro|transmissao)$`)))) { rec = m[2]; plano = await planoDoEvento(m[1]); }
+  else return false;
+  if (temRecurso(plano, rec)) return false;
+  app.innerHTML = `<a class="voltar" href="javascript:history.back()">← Voltar</a>${avisoPlano(rec, plano)}`;
+  return true;
+}

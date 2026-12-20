@@ -685,7 +685,7 @@ async function painelCampo(id) {
   if (perms.includes('sancoes.gerenciar') && typeof sancoesDoCampo === 'function') sancoesDoCampo(id, perms).catch(falha);
   if (perms.includes('campo.editar')) { imagensDoCampo(c); ligarClassesCampo().catch(() => {}); }
   app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div><div id="fidelidade-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
-  if (perms.includes('fidelidade.gerenciar')) campanhasPainel('#fidelidade-campo', id).catch(falha);
+  if (perms.includes('fidelidade.gerenciar')) planoDoCampo(id).then((pl) => (temRecurso(pl, 'fidelidade') || ehAdmin() ? campanhasPainel('#fidelidade-campo', id) : ($('#fidelidade-campo').innerHTML = avisoPlano('fidelidade', pl)))).catch(falha);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -1507,6 +1507,7 @@ async function rotear() {
   }
   if (typeof portaApp === 'function' && portaApp(caminho)) return;
   if (user && (AREA === 'equipe' || /^\/minha-loja/.test(caminho)) && typeof bloqueadoPorPagamento === 'function' && await bloqueadoPorPagamento(caminho)) return;
+  if (user && AREA === 'equipe' && typeof travaPlano === 'function' && await travaPlano(caminho)) return;
   // Endereço com parâmetros de campanha (?utm_..., ?fbclid...) abre a mesma página
   const semParametros = caminho.split('?')[0] || '/';
   for (const [re, fn] of rotas) {

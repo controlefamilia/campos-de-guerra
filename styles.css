@@ -2178,3 +2178,9 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .int-acoes .ts-dias { flex: 0 1 110px; padding: 5px 8px; font-size: 12px; min-height: 0; }
 @media (max-width: 760px) { .int-acoes .ts-dias { font-size: 16px; } }
 .pl-chave { padding: 5px 9px; } .pl-chave b { font-size: 12px; } .pl-chave small { font-size: 10.5px; }
+.trava-plano { display: flex; gap: 12px; align-items: flex-start; max-width: 620px; }
+.trava-plano b { font-size: 14px; }
+.trava-plano p { margin: 4px 0 8px; font-size: 12.5px; }
+.trava-ic { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--painel-2); border: 1px solid var(--borda-forte); }
+.fm-tipos .adm-papel.travado { opacity: .55; }
+.fm-tipos .adm-papel.travado small.trava-tag { color: var(--caqui-claro); font-weight: 700; }

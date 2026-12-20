@@ -248,8 +248,9 @@ function ligarModoRei(alvo, id, f, recarregar) {
 
 async function formatoPainel(id) {
   const alvo = $('#formato-jogo'); if (!alvo) return;
-  const f = await q(sb.rpc('formato_dados', { p_evento: id }));
+  const [f, planoFm] = await Promise.all([q(sb.rpc('formato_dados', { p_evento: id })), typeof planoDoEvento === 'function' ? planoDoEvento(id) : 'capitao']);
   const k = calcFormato(f), cfg = cfgLiga(f.config);
+  const livre = (c) => c === 'forfun' || ehAdmin() || temRecurso(planoFm, c);
   const recarregar = () => formatoPainel(id).catch(falha);
   const noSorteio = new Set(k.cs.flatMap((c) => [c.equipe_a, c.equipe_b]).filter(Boolean));
   const foraDoSorteio = f.formato === 'rei' || !k.cs.length ? [] : (f.equipes || []).filter((x) => !noSorteio.has(x.id));
@@ -257,7 +258,7 @@ async function formatoPainel(id) {
     ? `<ol class="fm-ordem">${k.rei ? `<li style="--cor:${k.cor(k.rei)}"><b>${esc(k.nome(k.rei))}</b><span>Rei da Colina</span></li>` : ''}${k.fila.map((x) => `<li style="--cor:${x.cor}"><b>${esc(x.nome)}</b><span>${x.fila_pos}º na fila</span></li>`).join('')}</ol>`
     : f.formato === 'torneio' ? `<div class="fm-ordem-lista">${tvLista(k, k.cs.filter((c) => c.equipe_a || c.equipe_b).slice(0, 16), '')}</div>`
     : `<div class="fm-ordem-lista">${tvLista(k, k.cs.filter((c) => c.rodada === 1), '')}</div>`;
-  alvo.innerHTML = `<div class="fm-tipos">${Object.entries(FORMATOS).map(([c, x]) => `<label class="adm-papel"><input type="radio" name="fm-tipo" value="${c}"${f.formato === c ? ' checked' : ''}><span><b>${x.nome}</b><small>${x.txt}</small></span></label>`).join('')}</div>
+  alvo.innerHTML = `<div class="fm-tipos">${Object.entries(FORMATOS).map(([c, x]) => `<label class="adm-papel${livre(c) ? '' : ' travado'}"><input type="radio" name="fm-tipo" value="${c}"${f.formato === c ? ' checked' : ''}${livre(c) || f.formato === c ? '' : ' disabled'}><span><b>${x.nome}</b><small>${x.txt}</small>${livre(c) ? '' : `<small class="trava-tag">Plano ${NOME_PLANO[RECURSO_PLANO[c][0]]} · <a href="${RAIZ}#/planos" target="_blank" rel="noopener">ver planos</a></small>`}</span></label>`).join('')}</div>
     ${f.formato === 'liga' ? `<div class="campos-form fm-pontos"><label>Vitória<input type="number" id="fm-v" value="${cfg.v}" min="0" max="20"></label><label>Empate<input type="number" id="fm-e" value="${cfg.e}" min="0" max="20"></label><label>Derrota<input type="number" id="fm-d" value="${cfg.d}" min="0" max="20"></label><label>Objetivo cumprido<input type="number" id="fm-o" value="${cfg.obj}" min="0" max="20"></label><button class="btn sec mini" type="button" id="fm-salvar-pts">Salvar pontos</button></div>` : ''}
     ${f.formato === 'forfun' ? `<p class="vazio">No Forfun o placar é por time, direto no Jogo ao vivo (baixas, objetivos e pontos).</p>
       <div class="acoes"><button class="btn" type="button" id="fm-sortear-times">Sortear os times</button></div>
