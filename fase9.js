@@ -328,7 +328,7 @@ async function pontosAdmin() {
     q(sb.rpc('admin_orcamento_premios')).catch(() => null),
   ]);
   // Orçamento dos prêmios: cada jogador presente gera R$ 0,15 e cada campo ativo R$ 15 por mês para o fundo
-  const o = orc || {}, presCampo = o.presencas_campo_mes || o.presencas_campo_mes_real || 150;
+  const o = orc || {}, presCampo = o.presencas_campo_mes || (o.presencas_campo_mes_real >= 30 ? o.presencas_campo_mes_real : 150); // com poucos dados reais, usa 150 por campo
   const pmj = o.pontos_medios_jogo || o.pontos_medios_jogo_real || o.pontos_estimados_jogo || 300;
   const porJogo = (o.orcamento_jogador_centavos ?? 15) / 100 + (o.orcamento_campo_centavos ?? 1500) / 100 / presCampo; // R$ que cada presença gera
   const jogosDo = (reais) => (porJogo > 0 ? reais / porJogo : 0);
@@ -351,7 +351,7 @@ async function pontosAdmin() {
         <label>Por jogador presente (R$)<input type="number" id="po-jog" min="0" step="0.01" value="${((o.orcamento_jogador_centavos ?? 15) / 100).toFixed(2)}" required></label>
         <label>Por campo ativo, por mês (R$)<input type="number" id="po-campo" min="0" step="0.01" value="${((o.orcamento_campo_centavos ?? 1500) / 100).toFixed(2)}" required></label>
         <label>Pontos médios por jogo<input type="number" id="po-pmj" min="1" step="1" value="${o.pontos_medios_jogo || ''}" placeholder="Real: ${milhar(o.pontos_medios_jogo_real || o.pontos_estimados_jogo || 0)}"></label>
-        <label>Jogadores presentes por campo, por mês<input type="number" id="po-pres" min="1" step="1" value="${o.presencas_campo_mes || ''}" placeholder="Real: ${o.presencas_campo_mes_real || 'sem dados'} · usa 150"></label>
+        <label>Jogadores presentes por campo, por mês<input type="number" id="po-pres" min="1" step="1" value="${o.presencas_campo_mes || ''}" placeholder="Real: ${o.presencas_campo_mes_real || 0}${(o.presencas_campo_mes_real || 0) < 30 ? ' · poucos dados, usa 150' : ''}"></label>
         <label>Fundo começa em<input type="date" id="po-ini" value="${o.inicio_fundo || ''}" required></label></div>
         <p class="vazio">Deixe as médias em branco para usar os números reais dos últimos 90 dias.</p>
         <button class="btn sec mini" type="submit">Salvar orçamento</button></form></details></div>
@@ -381,7 +381,7 @@ async function pontosAdmin() {
   $('#pm-valor').addEventListener('input', () => { const v = parseFloat($('#pm-valor').value || '0'); $('#pm-pontos').value = pontosDo(v); $('#pm-dica').textContent = v > 0 ? `Sugestão sem prejuízo: ${milhar(pontosDo(v))} pontos, cerca de ${milhar(Math.round(jogosDo(v)))} jogos.` : ''; });
   $('#pc-valor').addEventListener('input', () => {
     const v = parseFloat($('#pc-valor').value || '0');
-    $('#pc-saida').innerHTML = v > 0 ? `<p><b>${milhar(pontosDo(v))} pontos</b><span>Pontos para não dar prejuízo</span></p><p><b>${milhar(Math.round(jogosDo(v)))} jogos</b><span>Quantos jogos um jogador precisa jogar</span></p><p><b>${milhar(Math.ceil(v / porJogo))} presenças</b><span>Presenças no site que pagam este produto</span></p>`
+    $('#pc-saida').innerHTML = v > 0 ? `<p><b>${milhar(pontosDo(v))} pontos</b><span>Pontos para não dar prejuízo</span></p><p><b>${milhar(Math.round(jogosDo(v)))} jogos</b><span>Quantos jogos um jogador precisa jogar</span></p><p><b>${milhar(Math.floor(((o.fundo_total_centavos || 0) - (o.gasto_trocas_centavos || 0)) / 100 / v))} unidades</b><span>Quantas o fundo disponível paga hoje</span></p>`
       : '<p class="vazio">Digite o valor do produto para ver quantos jogos ele custa e os pontos sem prejuízo.</p>';
   });
   $('#po-form').addEventListener('submit', async (ev) => { ev.preventDefault();
