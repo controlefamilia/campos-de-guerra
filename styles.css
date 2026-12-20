@@ -2115,3 +2115,4 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .funil-txt em { flex-basis: 100%; font-style: normal; font-size: 10.5px; color: var(--texto-2); margin-top: -2px; }
 .funil-barra { height: 6px; background: rgba(0,0,0,.25); border-radius: 4px; overflow: hidden; margin-top: 3px; }
 .funil-barra i { display: block; height: 100%; background: #33874B; border-radius: 4px; }
+.fx-paginas li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
