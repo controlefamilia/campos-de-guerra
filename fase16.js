@@ -174,7 +174,7 @@ async function checkoutPagina(codigo, consulta) {
   const foto = p.publico === 'loja' ? FOTOS_CAPA.lojas : FOTOS_CAPA.operadores;
   const forma = (k, ic, t, d, marcado) => `<label class="co-forma"><input type="radio" name="co-forma" value="${k}"${marcado ? ' checked' : ''}>
       <span class="co-forma-ic"><i class="ck-ic ${ic}" aria-hidden="true"></i></span><span class="co-forma-txt"><b>${t}</b><small>${d}</small></span></label>`;
-  const minhaOrgCo = user && p.publico === 'comando' ? (await q(sb.from('organizacoes').select('documento').eq('titular_id', user.id).limit(1)).catch(() => []))[0] : null;
+  const minhaOrgCo = user && p.publico === 'comando' ? await q(sb.rpc('minha_org_resumo')).catch(() => null) : null;
   app.innerHTML = `<section class="co">
     <aside class="co-foto">
       <img src="${fotoBanco(foto.base, 1000)}" alt="" style="object-position:${foto.pos || '50% 40%'}" decoding="async" fetchpriority="high">
@@ -426,7 +426,7 @@ async function testeGratisPagina(consulta) {
       <div class="pl3-botoes"><a class="btn" href="#/cadastro">Criar minha conta</a><a class="btn sec" href="#/entrar">Já tenho conta</a></div></section>`;
     return;
   }
-  const minha = (await q(sb.from('organizacoes').select('id, nome, plano, gratis_ate').eq('titular_id', user.id).limit(1)).catch(() => []))[0];
+  const minha = await q(sb.rpc('minha_org_resumo')).catch(() => null);
   if (minha) {
     app.innerHTML = `${topo}<section class="caixa tg-caixa"><h2>Você já tem uma conta de Comando</h2>
       <p class="vazio">${esc(minha.nome)}${minha.plano === 'teste' && minha.gratis_ate ? ` · teste grátis até ${String(minha.gratis_ate).split('-').reverse().join('/')}` : ''}. Abra o painel da equipe para continuar.</p>
