@@ -44,3 +44,22 @@ begin
   ) into r;
   return r;
 end $$;
+
+-- Registro da taxa da plataforma em cada cobrança online (divisao_ok = false quando o Asaas do campo não tem o Split habilitado)
+alter table public.ingresso_cobrancas add column if not exists plataforma_centavos int not null default 0, add column if not exists divisao_ok boolean;
+alter table public.locacao_cobrancas add column if not exists plataforma_centavos int not null default 0, add column if not exists divisao_ok boolean;
+create or replace function public.admin_taxa_plataforma(p_dias int default 30) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Apenas o Admin Master.'; end if;
+  return coalesce((select jsonb_agg(x order by x->>'campo') from (
+    select jsonb_build_object('campo', c.nome, 'campo_id', c.id,
+      'pagas', count(*), 'recebido', coalesce(sum(t.plataforma_centavos) filter (where t.divisao_ok), 0),
+      'perdido', coalesce(sum(t.plataforma_centavos) filter (where t.divisao_ok is not true), 0),
+      'sem_split', bool_or(t.divisao_ok is false)) x
+    from (select campo_id, plataforma_centavos, divisao_ok from public.ingresso_cobrancas where status = 'pago' and criado_em > now() - make_interval(days => p_dias)
+          union all select campo_id, plataforma_centavos, divisao_ok from public.locacao_cobrancas where status = 'pago' and criado_em > now() - make_interval(days => p_dias)) t
+    join public.campos c on c.id = t.campo_id group by c.id, c.nome) s), '[]'::jsonb);
+end $$;
+revoke all on function public.admin_taxa_plataforma(int) from public;
+grant execute on function public.admin_taxa_plataforma(int) to authenticated;

@@ -86,14 +86,15 @@ async function podeConfigurar(u: any, campo: string) {
 
 /* ---------------- Configuração pelo Comando ---------------- */
 async function status(campo: string) {
-  const [{ data: c }, { data: cf }] = await Promise.all([
+  const [{ data: c }, { data: cf }, { data: ult }] = await Promise.all([
     adm.from("campo_asaas").select("ambiente, conta_nome, conta_documento, ativo, conectado_em, webhook_id").eq("campo_id", campo).maybeSingle(),
     adm.from("campos").select("pix_automatico").eq("id", campo).maybeSingle(),
+    adm.from("ingresso_cobrancas").select("divisao_ok").eq("campo_id", campo).not("divisao_ok", "is", null).order("criado_em", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!c) return { conectado: false, automatico: false };
   const doc = String(c.conta_documento ?? "");
   return { conectado: true, ambiente: c.ambiente, conta_nome: c.conta_nome, conta_documento: doc ? `${doc.length > 11 ? "CNPJ" : "CPF"} final ${doc.slice(-4)}` : null,
-    conectado_em: c.conectado_em, aviso_ligado: !!c.webhook_id, automatico: !!cf?.pix_automatico };
+    conectado_em: c.conectado_em, aviso_ligado: !!c.webhook_id, automatico: !!cf?.pix_automatico, split: ult ? ult.divisao_ok : null };
 }
 
 async function conectar(u: any, campo: string, chaveBruta: string) {
@@ -166,14 +167,16 @@ async function carteiraPlataforma(ambiente: string) {
   if (!carteiras) { const { data } = await adm.from("asaas_config").select("wallet_sandbox, wallet_producao").eq("id", 1).maybeSingle(); carteiras = { sandbox: data?.wallet_sandbox ?? "", producao: data?.wallet_producao ?? "" }; }
   return carteiras[ambiente === "producao" ? "producao" : "sandbox"] || "";
 }
-// Cria a cobrança com a divisão; se o Asaas recusar só por causa da divisão, cria sem ela para não perder a venda
+// Cria a cobrança com a divisão; se o Asaas recusar só por causa da divisão, cria sem ela para não perder a venda.
+// Devolve o pagamento e se a divisão entrou (fica registrado na cobrança para o Admin acompanhar).
 async function cobrarComDivisao(cfg: any, corpo: any, plataforma: number) {
   const carteira = await carteiraPlataforma(cfg.ambiente);
   if (carteira && plataforma > 0) {
-    try { return await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", { ...corpo, split: [{ walletId: carteira, fixedValue: plataforma / 100 }] }); }
+    try { const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", { ...corpo, split: [{ walletId: carteira, fixedValue: plataforma / 100 }] }); return { ...p, _dividiu: true }; }
     catch (e) { if (!/split|wallet|carteira|divis/i.test((e as Error).message)) throw e; console.error("divisão recusada", (e as Error).message); }
   }
-  return await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", corpo);
+  const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", corpo);
+  return { ...p, _dividiu: false };
 }
 const NOMES_METODO: Record<string, string> = { pix: "Pix", debito: "cartão de débito", credito: "cartão de crédito" };
 
@@ -217,7 +220,7 @@ async function pagar(u: any, d: any) {
       description: `${n} ${n > 1 ? "ingressos" : "ingresso"} ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${c.i.evento.titulo} · Airsoft Base Brasil`.slice(0, 500) }, conta.plataforma);
     const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
     const { data: nova, error } = await adm.from("ingresso_cobrancas").insert({ compra_id: c.chave, campo_id: campo, evento_id: c.i.evento_id, asaas_pagamento_id: p.id,
-      valor_centavos: total, ingressos_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
+      valor_centavos: total, ingressos_centavos: conta.ingressos, taxa_centavos: conta.taxa, plataforma_centavos: conta.plataforma, divisao_ok: p._dividiu, metodo,
       pix_copiaecola: q?.payload ?? null, pix_imagem: q?.encodedImage ?? null, invoice_url: p.invoiceUrl ?? null, ambiente: cfg.ambiente, criado_por: u.user.id }).select().single();
     if (error) throw new Error(error.message);
     return json(await resposta(nova));
@@ -419,7 +422,7 @@ async function pagarLocacao(u: any, d: any) {
       description: `Aluguel de equipamentos ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${l.campo?.nome ?? ""} · Airsoft Base Brasil`.slice(0, 500) }, conta.plataforma);
     const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
     const { data: nova, error } = await adm.from("locacao_cobrancas").insert({ locacao_id: l.id, campo_id: l.campo_id, asaas_pagamento_id: p.id,
-      valor_centavos: conta.total, aluguel_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
+      valor_centavos: conta.total, aluguel_centavos: conta.ingressos, taxa_centavos: conta.taxa, plataforma_centavos: conta.plataforma, divisao_ok: p._dividiu, metodo,
       pix_copiaecola: q?.payload ?? null, pix_imagem: q?.encodedImage ?? null, invoice_url: p.invoiceUrl ?? null, ambiente: cfg.ambiente, criado_por: u.user.id }).select().single();
     if (error) throw new Error(error.message);
     return json(respostaLoc(nova));

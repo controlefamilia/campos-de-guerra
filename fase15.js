@@ -23,8 +23,8 @@ async function chamarAsaas(corpo) {
 async function recebimentos() {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Esta área é só do Admin Master.');
-  const [st, lista, cart] = await Promise.all([chamarAsaas({ acao: 'status' }).catch((e) => ({ conectado: false, erro: e.message })), q(sb.from('asaas_cobrancas').select('*').order('created_at', { ascending: false }).limit(500)),
-    q(sb.rpc('admin_carteira_status')).catch(() => ({}))]);
+  const [st, lista, cart, taxas] = await Promise.all([chamarAsaas({ acao: 'status' }).catch((e) => ({ conectado: false, erro: e.message })), q(sb.from('asaas_cobrancas').select('*').order('created_at', { ascending: false }).limit(500)),
+    q(sb.rpc('admin_carteira_status')).catch(() => ({})), q(sb.rpc('admin_taxa_plataforma', { p_dias: 30 })).catch(() => [])]);
   const hoje = hojeISO(), mes = hoje.slice(0, 7);
   const pagas = lista.filter((c) => c.status === 'pago');
   const doMes = pagas.filter((c) => (c.pago_em || '').slice(0, 7) === mes);
@@ -43,7 +43,8 @@ async function recebimentos() {
     <div class="caixa"><div class="linha"><h2>Taxa da plataforma por ingresso</h2>${(st.ambiente === 'producao' ? cart?.producao : cart?.sandbox) ? '<span class="chip ok">Ligada</span>' : '<span class="chip alerta">Falta a carteira</span>'}</div>
       <p class="vazio">Em cada ingresso e aluguel pago online, R$ 0,40 vai direto para a conta Asaas da plataforma, dentro da "Taxa Administrativa do Site". O jogador vê uma taxa só, e o campo recebe o valor cheio dele. Para isso o sistema precisa do código da sua carteira no Asaas (walletId).</p>
       <p>${(st.ambiente === 'producao' ? cart?.producao : cart?.sandbox) ? `Carteira ${st.ambiente === 'producao' ? 'de produção' : 'do Sandbox'} salva: final <b>${esc(st.ambiente === 'producao' ? cart.producao : cart.sandbox)}</b>` : 'Nenhuma carteira salva ainda. Enquanto isso, as vendas funcionam normalmente, só sem a divisão dos R$ 0,40.'}</p>
-      <div class="acoes"><button class="btn mini" type="button" id="as-cart-auto"${st.conectado ? '' : ' disabled'}>Buscar carteira automaticamente</button><button class="btn sec mini" type="button" id="as-cart-manual">Colar o walletId</button></div></div>
+      <div class="acoes"><button class="btn mini" type="button" id="as-cart-auto"${st.conectado ? '' : ' disabled'}>Buscar carteira automaticamente</button><button class="btn sec mini" type="button" id="as-cart-manual">Colar o walletId</button></div>
+      ${(taxas || []).length ? `<div class="tabela-box"><table class="manter-tabela"><thead><tr><th>Campo (30 dias)</th><th>Pagas online</th><th>Recebido</th><th>Não repassado</th></tr></thead><tbody>${taxas.map((t) => `<tr><td><b>${esc(t.campo)}</b>${t.sem_split ? '<br><span class="chip alerta">Split desligado no Asaas do campo</span>' : ''}</td><td>${t.pagas}</td><td>${brl(t.recebido)}</td><td>${brl(t.perdido)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum ingresso ou aluguel pago online nos últimos 30 dias.</p>'}</div>
     <div class="stats">${stat(brl(soma(doMes)), 'Recebido neste mês')}${stat(brl(soma(doMes, 'valor_liquido_centavos')), 'Líquido do mês (após taxas do Asaas)')}
       ${stat(brl(soma(abertas)), `A receber${abertas.filter((c) => c.status === 'vencido' || c.vencimento < hoje).length ? ` · ${abertas.filter((c) => c.status === 'vencido' || c.vencimento < hoje).length} vencidas` : ''}`)}${stat(pagas.length, 'Cobranças pagas (total)')}</div>
     <div class="caixa"><div class="linha"><h2>Cobranças</h2>${st.conectado ? '<button class="btn sec mini" type="button" id="as-nova2">Nova cobrança</button>' : ''}</div>

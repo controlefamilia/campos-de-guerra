@@ -29,6 +29,7 @@ async function recebimentoAsaas(campoId) {
       <p>Receba o Pix dos ingressos <b>direto na conta Asaas do campo</b>, sem passar pela plataforma. Quando o Pix cai, o ingresso é liberado sozinho e o operador recebe o QR Code por e-mail. Ninguém precisa conferir comprovante.</p>
       <ol class="ra-passos"><li>Abra ou crie a conta do campo no <a href="https://www.asaas.com" target="_blank" rel="noopener">Asaas</a> (vale CPF ou CNPJ) e cadastre uma chave Pix lá.</li>
         <li>No site do Asaas, abra o menu do usuário → <b>Integrações</b> → <b>Chaves de API</b> → <b>Gerar chave de API</b>. Não marque a opção de saque.</li>
+        <li>Ainda em <b>Integrações</b> → <b>Segurança</b>, clique em <b>Habilitar Split de pagamento</b> e confirme com o código do SMS. É por ele que a Taxa Administrativa do Site é repassada.</li>
         <li>Copie a chave e cole abaixo.</li></ol>
       ${formChave(false)}
       <p class="vazio">Enquanto não conectar, continua valendo o Pix manual: chave Pix do campo e comprovante no WhatsApp.</p>`;
@@ -38,6 +39,7 @@ async function recebimentoAsaas(campoId) {
       <div class="ra-conta"><span class="chip ok">Conectado</span> <b>${esc(st.conta_nome || 'Conta Asaas do campo')}</b>${st.conta_documento ? ` · ${esc(st.conta_documento)}` : ''}
         ${teste ? ' <span class="chip alerta">Sandbox (teste, sem dinheiro real)</span>' : ' <span class="chip">Produção</span>'}
         <span class="vazio">${st.aviso_ligado ? 'Aviso automático de pagamento ligado.' : 'Aviso automático não ligou: a liberação acontece quando o operador abre a tela de pagamento.'}</span></div>
+      ${st.split === false ? '<p class="ra-split"><span class="chip alerta">Falta habilitar o Split</span> No Asaas do campo: <b>Integrações</b> → <b>Segurança</b> → <b>Habilitar Split de pagamento</b> (confirma por SMS). Sem isso a Taxa Administrativa do Site não é repassada à plataforma.</p>' : ''}
       <fieldset class="aa-forma"><legend>Como o campo recebe o Pix dos ingressos</legend>
         <label class="inline"><input type="radio" name="ra-modo" value="auto"${st.automatico ? ' checked' : ''}> <span><b>Automático pelo Asaas.</b> O operador paga o Pix gerado pelo site e o ingresso é liberado sozinho.</span></label>
         <label class="inline"><input type="radio" name="ra-modo" value="manual"${st.automatico ? '' : ' checked'}> <span><b>Manual.</b> O operador paga na chave Pix do campo, manda o comprovante, e a equipe confirma.</span></label></fieldset>
