@@ -23,7 +23,8 @@ async function chamarAsaas(corpo) {
 async function recebimentos() {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Esta área é só do Admin Master.');
-  const [st, lista] = await Promise.all([chamarAsaas({ acao: 'status' }).catch((e) => ({ conectado: false, erro: e.message })), q(sb.from('asaas_cobrancas').select('*').order('created_at', { ascending: false }).limit(500))]);
+  const [st, lista, cart] = await Promise.all([chamarAsaas({ acao: 'status' }).catch((e) => ({ conectado: false, erro: e.message })), q(sb.from('asaas_cobrancas').select('*').order('created_at', { ascending: false }).limit(500)),
+    q(sb.rpc('admin_carteira_status')).catch(() => ({}))]);
   const hoje = hojeISO(), mes = hoje.slice(0, 7);
   const pagas = lista.filter((c) => c.status === 'pago');
   const doMes = pagas.filter((c) => (c.pago_em || '').slice(0, 7) === mes);
@@ -39,6 +40,10 @@ async function recebimentos() {
         <p class="vazio">O aviso automático faz o Asaas contar para o sistema, na hora, quando alguém paga. Ligue uma vez depois de conectar a conta.</p>`
       : `<p><span class="chip vermelho">Não conectada</span> ${st.erro ? esc(st.erro) : 'Falta a chave da API do Asaas no servidor.'}</p>
         <p class="vazio">No Asaas: Menu do usuário → Integrações → Chaves de API → Gerar chave. A chave é colada direto no cofre seguro do servidor, nunca aqui na tela.</p>`}</div>
+    <div class="caixa"><div class="linha"><h2>Taxa da plataforma por ingresso</h2>${(st.ambiente === 'producao' ? cart?.producao : cart?.sandbox) ? '<span class="chip ok">Ligada</span>' : '<span class="chip alerta">Falta a carteira</span>'}</div>
+      <p class="vazio">Em cada ingresso e aluguel pago online, R$ 0,40 vai direto para a conta Asaas da plataforma, dentro da "Taxa Administrativa do Site". O jogador vê uma taxa só, e o campo recebe o valor cheio dele. Para isso o sistema precisa do código da sua carteira no Asaas (walletId).</p>
+      <p>${(st.ambiente === 'producao' ? cart?.producao : cart?.sandbox) ? `Carteira ${st.ambiente === 'producao' ? 'de produção' : 'do Sandbox'} salva: final <b>${esc(st.ambiente === 'producao' ? cart.producao : cart.sandbox)}</b>` : 'Nenhuma carteira salva ainda. Enquanto isso, as vendas funcionam normalmente, só sem a divisão dos R$ 0,40.'}</p>
+      <div class="acoes"><button class="btn mini" type="button" id="as-cart-auto"${st.conectado ? '' : ' disabled'}>Buscar carteira automaticamente</button><button class="btn sec mini" type="button" id="as-cart-manual">Colar o walletId</button></div></div>
     <div class="stats">${stat(brl(soma(doMes)), 'Recebido neste mês')}${stat(brl(soma(doMes, 'valor_liquido_centavos')), 'Líquido do mês (após taxas do Asaas)')}
       ${stat(brl(soma(abertas)), `A receber${abertas.filter((c) => c.status === 'vencido' || c.vencimento < hoje).length ? ` · ${abertas.filter((c) => c.status === 'vencido' || c.vencimento < hoje).length} vencidas` : ''}`)}${stat(pagas.length, 'Cobranças pagas (total)')}</div>
     <div class="caixa"><div class="linha"><h2>Cobranças</h2>${st.conectado ? '<button class="btn sec mini" type="button" id="as-nova2">Nova cobrança</button>' : ''}</div>
@@ -55,6 +60,18 @@ async function recebimentos() {
             ${c.ambiente === 'sandbox' && ['pendente', 'vencido'].includes(c.status) ? `<button class="btn sec mini" type="button" data-as-simular="${c.id}" data-forma="PIX">Simular Pix pago</button><button class="btn sec mini" type="button" data-as-simular="${c.id}" data-forma="BOLETO">Simular boleto pago</button>` : ''}
             ${c.comprovante_url ? `<a class="btn sec mini" href="${esc(c.comprovante_url)}" target="_blank" rel="noopener">Comprovante</a>` : ''}</div></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="vazio">Nenhuma cobrança ainda. Crie a primeira em "Nova cobrança", ou use o botão "Cobrar pelo Asaas" em Receita da plataforma e em Financeiro das lojas.</p>'}</div>`;
+  $('#as-cart-auto')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await chamarAsaasCampo({ acao: 'carteira_plataforma' }); aviso('Carteira da plataforma salva. A taxa de R$ 0,40 já vai para a sua conta.'); recebimentos(); } catch (err) { falha(err); e.currentTarget.disabled = false; }
+  });
+  $('#as-cart-manual')?.addEventListener('click', () => {
+    const m = abrirModal(`<h2>Colar o walletId</h2><p class="vazio">No Asaas: Minha conta → Integrações → a "Carteira" (walletId) aparece junto das chaves de API. É um código no formato 00000000-0000-0000-0000-000000000000.</p>
+      <form id="cart-f" class="campos-form"><label>walletId<input id="cart-id" required maxlength="36" autocomplete="off" spellcheck="false"></label>
+      <div class="acoes"><button class="btn sec" type="button" data-f>Voltar</button><button class="btn" type="submit">Salvar</button></div></form>`);
+    m.querySelector('[data-f]').addEventListener('click', fecharModal);
+    m.querySelector('#cart-f').addEventListener('submit', async (ev) => { ev.preventDefault();
+      try { await chamarAsaasCampo({ acao: 'carteira_plataforma', carteira: m.querySelector('#cart-id').value.trim() }); fecharModal(); aviso('Carteira salva.'); recebimentos(); } catch (err) { falha(err); } });
+  });
   const nova = () => formCobrancaAsaas({ origem: 'avulsa', aoCriar: recebimentos });
   $('#as-nova')?.addEventListener('click', nova); $('#as-nova2')?.addEventListener('click', nova);
   $('#as-avisos')?.addEventListener('click', async (e) => {

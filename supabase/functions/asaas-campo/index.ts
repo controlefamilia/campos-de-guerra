@@ -151,10 +151,29 @@ const STATUS_PAGO = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 // Taxa Administrativa do Site: o que o Asaas desconta de cada forma de pagamento.
 // O operador paga ingresso + taxa; depois do desconto do Asaas, o campo fica com o valor do ingresso.
 const TAXAS: Record<string, { fixo: number; pct: number }> = { pix: { fixo: 215, pct: 0 }, debito: { fixo: 35, pct: 0.0189 }, credito: { fixo: 49, pct: 0.0299 } };
-function comTaxa(centavos: number, metodo: string) {
+// A taxa também inclui R$ 0,40 por ingresso (ou por aluguel) da plataforma, que vai para a carteira Asaas da Airsoft Base Brasil por divisão automática.
+// Para o jogador aparece uma taxa só: "Taxa Administrativa do Site".
+const TAXA_PLATAFORMA = 40;
+function comTaxa(centavos: number, metodo: string, qtd = 1) {
   const t = TAXAS[metodo] ?? TAXAS.pix;
-  const total = Math.ceil((centavos + t.fixo) / (1 - t.pct));
-  return { ingressos: centavos, taxa: total - centavos, total };
+  const plataforma = TAXA_PLATAFORMA * Math.max(1, qtd);
+  const total = Math.ceil((centavos + t.fixo + plataforma) / (1 - t.pct));
+  return { ingressos: centavos, taxa: total - centavos, total, plataforma };
+}
+// Carteira da plataforma no mesmo ambiente do campo (sandbox ou produção). Sem carteira, a cobrança sai sem divisão.
+let carteiras: Record<string, string> | null = null;
+async function carteiraPlataforma(ambiente: string) {
+  if (!carteiras) { const { data } = await adm.from("asaas_config").select("wallet_sandbox, wallet_producao").eq("id", 1).maybeSingle(); carteiras = { sandbox: data?.wallet_sandbox ?? "", producao: data?.wallet_producao ?? "" }; }
+  return carteiras[ambiente === "producao" ? "producao" : "sandbox"] || "";
+}
+// Cria a cobrança com a divisão; se o Asaas recusar só por causa da divisão, cria sem ela para não perder a venda
+async function cobrarComDivisao(cfg: any, corpo: any, plataforma: number) {
+  const carteira = await carteiraPlataforma(cfg.ambiente);
+  if (carteira && plataforma > 0) {
+    try { return await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", { ...corpo, split: [{ walletId: carteira, fixedValue: plataforma / 100 }] }); }
+    catch (e) { if (!/split|wallet|carteira|divis/i.test((e as Error).message)) throw e; console.error("divisão recusada", (e as Error).message); }
+  }
+  return await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", corpo);
 }
 const NOMES_METODO: Record<string, string> = { pix: "Pix", debito: "cartão de débito", credito: "cartão de crédito" };
 
@@ -176,14 +195,14 @@ async function pagar(u: any, d: any) {
     const r = await conferir(ja, cfg);
     if (r.status !== "pendente") return json(await resposta(r));
     const soma = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
-    if (comTaxa(soma, metodo).total === ja.valor_centavos && (ja.metodo || "pix") === metodo) return json(await resposta(r));
+    if (comTaxa(soma, metodo, c.pendentes.length).total === ja.valor_centavos && (ja.metodo || "pix") === metodo) return json(await resposta(r));
     try { await asaas(cfg.ambiente, cfg.chave_api, `/payments/${ja.asaas_pagamento_id}`, "DELETE"); } catch { /* segue */ }
     await adm.from("ingresso_cobrancas").update({ status: "cancelado" }).eq("id", ja.id);
   }
   if (!c.pendentes.length) return erro("Não há ingresso aguardando pagamento nesta compra.");
   const soma = c.pendentes.reduce((s: number, x: any) => s + x.valor_centavos, 0);
   if (soma < 500) return erro("O valor mínimo para pagamento online é R$ 5,00. Pague pela chave Pix do campo.");
-  const conta = comTaxa(soma, metodo), total = conta.total;
+  const conta = comTaxa(soma, metodo, c.pendentes.length), total = conta.total;
   const cpf = soDigitos(d?.cpf);
   if (cpf.length !== 11 && cpf.length !== 14) return erro(`Informe o CPF de quem está pagando (o Asaas exige para gerar o pagamento por ${NOMES_METODO[metodo]}).`, 422);
   const { data: perfil } = await adm.from("profiles").select("nome, email, telefone").eq("id", u.user.id).maybeSingle();
@@ -193,9 +212,9 @@ async function pagar(u: any, d: any) {
       name: perfil?.nome || u.user.email, cpfCnpj: cpf, email: perfil?.email || u.user.email, mobilePhone: soDigitos(perfil?.telefone) || undefined, notificationDisabled: true });
     const n = c.pendentes.length;
     const reais = (x: number) => "R$ " + (x / 100).toFixed(2).replace(".", ",");
-    const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", {
+    const p = await cobrarComDivisao(cfg, {
       customer: cliente.id, billingType: metodo === "pix" ? "PIX" : "CREDIT_CARD", value: total / 100, dueDate: hoje(), externalReference: c.chave,
-      description: `${n} ${n > 1 ? "ingressos" : "ingresso"} ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${c.i.evento.titulo} · Airsoft Base Brasil`.slice(0, 500) });
+      description: `${n} ${n > 1 ? "ingressos" : "ingresso"} ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${c.i.evento.titulo} · Airsoft Base Brasil`.slice(0, 500) }, conta.plataforma);
     const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
     const { data: nova, error } = await adm.from("ingresso_cobrancas").insert({ compra_id: c.chave, campo_id: campo, evento_id: c.i.evento_id, asaas_pagamento_id: p.id,
       valor_centavos: total, ingressos_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
@@ -395,9 +414,9 @@ async function pagarLocacao(u: any, d: any) {
     const busca = await asaas(cfg.ambiente, cfg.chave_api, `/customers?cpfCnpj=${cpf}&limit=1`);
     const cliente = busca?.data?.[0] ?? await asaas(cfg.ambiente, cfg.chave_api, "/customers", "POST", {
       name: perfil?.nome || u.user.email, cpfCnpj: cpf, email: perfil?.email || u.user.email, mobilePhone: soDigitos(perfil?.telefone) || undefined, notificationDisabled: true });
-    const p = await asaas(cfg.ambiente, cfg.chave_api, "/payments", "POST", {
+    const p = await cobrarComDivisao(cfg, {
       customer: cliente.id, billingType: metodo === "pix" ? "PIX" : "CREDIT_CARD", value: conta.total / 100, dueDate: hoje(), externalReference: "aluguel:" + l.id,
-      description: `Aluguel de equipamentos ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${l.campo?.nome ?? ""} · Airsoft Base Brasil`.slice(0, 500) });
+      description: `Aluguel de equipamentos ${reais(conta.ingressos)} + Taxa Administrativa do Site ${reais(conta.taxa)} · ${l.campo?.nome ?? ""} · Airsoft Base Brasil`.slice(0, 500) }, conta.plataforma);
     const q = metodo === "pix" ? await asaas(cfg.ambiente, cfg.chave_api, `/payments/${p.id}/pixQrCode`) : null;
     const { data: nova, error } = await adm.from("locacao_cobrancas").insert({ locacao_id: l.id, campo_id: l.campo_id, asaas_pagamento_id: p.id,
       valor_centavos: conta.total, aluguel_centavos: conta.ingressos, taxa_centavos: conta.taxa, metodo,
@@ -454,6 +473,24 @@ Deno.serve(async (req) => {
     if (d?.acao === "consultar") return await consultar(u, d);
     if (d?.acao === "pagar_locacao") return await pagarLocacao(u, d);
     if (d?.acao === "consultar_locacao") return await consultarLocacao(u, d);
+    if (d?.acao === "carteira_plataforma") {
+      // Admin Master: busca a carteira (walletId) da conta Asaas da plataforma e guarda para a divisão de R$ 0,40 por ingresso
+      const { data: pf } = await adm.from("profiles").select("papel").eq("id", u.user.id).maybeSingle();
+      if (pf?.papel !== "admin") return erro("Só o Admin Master pode fazer isso.", 403);
+      const ambiente = (Deno.env.get("ASAAS_AMBIENTE") ?? "sandbox") === "producao" ? "producao" : "sandbox";
+      let carteira = String(d?.carteira ?? "").trim();
+      if (!carteira) {
+        const chave = Deno.env.get("ASAAS_API_KEY") ?? "";
+        if (!chave) return erro("A conta Asaas da plataforma ainda não está conectada.");
+        const w = await asaas(ambiente, chave, "/wallets");
+        carteira = w?.data?.[0]?.id ?? "";
+        if (!carteira) return erro("O Asaas não devolveu a carteira da plataforma.");
+      }
+      if (!UUID.test(carteira)) return erro("Carteira inválida: confira o walletId.");
+      await adm.from("asaas_config").update({ [ambiente === "producao" ? "wallet_producao" : "wallet_sandbox"]: carteira }).eq("id", 1);
+      carteiras = null;
+      return json({ ok: true, ambiente, carteira });
+    }
     const campo = String(d?.campo_id ?? "");
     if (!UUID.test(campo)) return erro("Campo inválido.");
     if (!(await podeConfigurar(u, campo))) return erro("Só o Comando do campo pode mexer no recebimento.", 403);

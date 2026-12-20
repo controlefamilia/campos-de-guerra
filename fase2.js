@@ -140,7 +140,7 @@ async function evento(id) {
       + livresDeps.map((d) => `<button class="btn sec mini" type="button" data-op-dep="${d.id}">+ ${esc(d.nome)} (dependente)</button>`).join('');
     const metodo = $('input[name=metodo]:checked')?.value;
     if (online && metodo && metodo !== 'dinheiro') {
-      const c = comTaxa(precoAtual() * ops.length, metodo);
+      const c = comTaxa(precoAtual() * ops.length, metodo, ops.length);
       $('#conta-compra').innerHTML = contaTaxa(precoAtual() * ops.length, metodo, ops.length);
       $('#total').textContent = brl(c.total); $('#total').closest('.total-compra').hidden = true;
     } else { if ($('#total').closest('.total-compra')) $('#total').closest('.total-compra').hidden = false; if ($('#conta-compra')) $('#conta-compra').innerHTML = ''; $('#total').textContent = brl(precoAtual() * ops.length); }
@@ -273,7 +273,7 @@ async function ingressos() {
         else if (c.pix_automatico) {
           pagamento = `<div class="pix"><b>Pague online: ${compra.length > 1 ? compra.length + ' ingressos' : 'ingresso'} de ${brl(total)} + Taxa Administrativa do Site</b>
              <span>Escolha a forma de pagamento. Confirmação automática: assim que o pagamento cair, o QR de entrada aparece aqui e chega no seu e-mail.</span>
-             ${opcoesPagamentoOnline(i.id, total, i.evento_id || i.evento?.id || '')}</div>`;
+             ${opcoesPagamentoOnline(i.id, total, i.evento_id || i.evento?.id || '', compra.length)}</div>`;
         } else if (c.pix_chave) {
           const copia = pixBrCode({ chave: c.pix_chave, nome: c.pix_favorecido || c.nome, cidade: c.cidade, centavos: total, txid: codigoCompra });
           pagamento = `<div class="pix"><b>Pague ${brl(total)} via Pix</b>${compra.length > 1 ? `<span>Um Pix só para os ${compra.length} ingressos desta reserva.</span>` : ''}

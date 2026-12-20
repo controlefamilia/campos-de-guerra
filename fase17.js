@@ -83,29 +83,31 @@ async function recebimentoAsaas(campoId) {
    O operador paga ingresso + "Taxa Administrativa do Site" (o que o Asaas desconta daquela forma de pagamento).
    O total cai na conta do campo; depois do desconto do Asaas, o campo fica com o valor do ingresso. */
 const TAXAS_ONLINE = { pix: { fixo: 215, pct: 0, nome: 'Pix' }, debito: { fixo: 35, pct: 0.0189, nome: 'Cartão de débito' }, credito: { fixo: 49, pct: 0.0299, nome: 'Cartão de crédito' } };
-function comTaxa(centavos, metodo) {
+// Inclui R$ 0,40 por ingresso (ou por aluguel) da plataforma; para o jogador é uma taxa só
+const TAXA_PLATAFORMA = 40;
+function comTaxa(centavos, metodo, qtd = 1) {
   const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix;
-  const total = Math.ceil((centavos + t.fixo) / (1 - t.pct));
+  const total = Math.ceil((centavos + t.fixo + TAXA_PLATAFORMA * Math.max(1, qtd)) / (1 - t.pct));
   return { ingressos: centavos, taxa: total - centavos, total };
 }
-const contaTaxa = (centavos, metodo, qtd = 1) => { const c = comTaxa(centavos, metodo);
+const contaTaxa = (centavos, metodo, qtd = 1) => { const c = comTaxa(centavos, metodo, qtd);
   return `<div class="conta-taxa"><span>${qtd > 1 ? qtd + ' ingressos' : 'Ingresso'}</span><b>${brl(c.ingressos)}</b><span>Taxa Administrativa do Site</span><b>${brl(c.taxa)}</b>
     <span class="conta-total">Total a pagar</span><b class="conta-total">${brl(c.total)}</b></div>`; };
 // Botões das três formas, com o total de cada uma
-const opcoesPagamentoOnline = (ingressoId, centavos, evento = '') => `<div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => {
-  const c = comTaxa(centavos, k);
-  return `<button type="button" class="pag-opcao" data-pagar-online="${ingressoId}" data-metodo="${k}" data-centavos="${centavos}" data-evento="${evento}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`;
+const opcoesPagamentoOnline = (ingressoId, centavos, evento = '', qtd = 1) => `<div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => {
+  const c = comTaxa(centavos, k, qtd);
+  return `<button type="button" class="pag-opcao" data-pagar-online="${ingressoId}" data-metodo="${k}" data-centavos="${centavos}" data-qtd="${qtd}" data-evento="${evento}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`;
 }).join('')}</div>`;
 function ligarPagamentoOnline(raiz = document) {
-  $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo)));
+  $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo, Number(b.dataset.qtd || 1))));
 }
 
 let pixAutoTimer = null, CPF_PAGANTE = ''; // CPF só na memória desta aba (não fica gravado no aparelho)
 const pixAutomatico = (ingressoId, centavos) => pagarOnline(ingressoId, centavos, 'pix');
-async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
+async function pagarOnline(ingressoId, centavos, metodo = 'pix', qtd = 1) {
   clearTimeout(pixAutoTimer);
-  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix, conta = comTaxa(centavos, metodo);
-  const m = abrirModal(`<h2>${t.nome} · ${brl(conta.total)}</h2>${contaTaxa(centavos, metodo)}<div id="pa-corpo"><p class="vazio">Preparando o pagamento…</p></div>`);
+  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix, conta = comTaxa(centavos, metodo, qtd);
+  const m = abrirModal(`<h2>${t.nome} · ${brl(conta.total)}</h2>${contaTaxa(centavos, metodo, qtd)}<div id="pa-corpo"><p class="vazio">Preparando o pagamento…</p></div>`);
   const corpo = $('#pa-corpo', m);
   const esperar = () => {
     const conferir = async () => {
