@@ -84,6 +84,7 @@ async function aplicar(cob: any, p: any, apagado = false) {
       r.forma = as?.forma_pagamento ?? null;
     }
     if (r?.primeira && r.publico !== "adicional") await boasVindas(r).catch((e) => console.error("e-mail de boas-vindas", e));
+    if (r?.publico === "comando") await encerrarPlanoAnterior(cob.assinatura_id).catch((e) => console.error("troca de plano", e));
   }
   if (cob.assinatura_id && status === "vencido" && cob.status !== "vencido") await adm.rpc("assinatura_atrasada", { p_cobranca: cob.id });
   // Estorno: desfaz a baixa que o próprio Asaas tinha dado
@@ -92,6 +93,20 @@ async function aplicar(cob: any, p: any, apagado = false) {
     if (cob.loja_fatura_id) await adm.from("loja_faturas").update({ pago_em: null, forma: null }).eq("id", cob.loja_fatura_id);
   }
   return { ...cob, ...mud };
+}
+
+// Troca de pacote: quando o novo pacote do Comando é pago, a assinatura antiga da mesma organização para de cobrar
+async function encerrarPlanoAnterior(novaId: string) {
+  const { data: nova } = await adm.from("assinaturas").select("id, organizacao_id").eq("id", novaId).maybeSingle();
+  if (!nova?.organizacao_id) return;
+  const { data: codigos } = await adm.from("planos_venda").select("codigo").eq("publico", "comando");
+  const { data: antigas } = await adm.from("assinaturas").select("id, asaas_assinatura_id").eq("organizacao_id", nova.organizacao_id).neq("id", nova.id)
+    .in("plano_codigo", (codigos ?? []).map((c: any) => c.codigo)).in("status", ["ativa", "atrasada", "aguardando"]);
+  for (const a of antigas ?? []) {
+    if (a.asaas_assinatura_id) await asaas(`/subscriptions/${a.asaas_assinatura_id}`, "DELETE").catch((e) => console.error("cancelar assinatura antiga", e));
+    await adm.from("asaas_cobrancas").update({ status: "cancelado", atualizado_em: new Date().toISOString() }).eq("assinatura_id", a.id).in("status", ["pendente", "vencido"]);
+    await adm.from("assinaturas").update({ status: "cancelada", atualizado_em: new Date().toISOString() }).eq("id", a.id);
+  }
 }
 
 async function ehAdmin(req: Request) {

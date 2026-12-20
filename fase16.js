@@ -389,7 +389,10 @@ async function planoUsuariosPainel(alvo) {
         <label>Pagamento<select name="forma">${formas.map((f) => `<option value="${f}">${{ pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' }[f]}</option>`).join('')}</select></label>
         <button class="btn" type="submit">Contratar · <span data-total>${brl(preco)}</span></button></form>
       <p class="vazio">${brl(preco)} por usuário. "Fixo todo mês" entra na cobrança mensal até você cancelar; "Só por 1 mês" é um pagamento único para cobrir um evento.</p>`
-      : '<p class="vazio">Para contratar usuários extras, fale com o suporte.</p>'}</div>`;
+      : '<p class="vazio">Para contratar usuários extras, fale com o suporte.</p>'}
+      ${o.titular && o.pago_ate && !o.vitalicio ? `<details class="pu-troca"><summary>Trocar de pacote</summary>
+        <p class="vazio">O novo pacote vale assim que o primeiro pagamento dele cair. Na mesma hora a assinatura atual é cancelada no Asaas, para não cobrar duas vezes. O valor já pago do pacote atual não vira crédito.</p>
+        <div class="acoes">${['cabo', 'sargento', 'capitao'].filter((c) => c !== o.plano).map((c) => `<a class="btn sec mini" href="${RAIZ}#/assinar/${c}?ciclo=mensal">${(ORDEM_PLANO[c] || 0) > (ORDEM_PLANO[o.plano] || 0) ? 'Subir para' : 'Mudar para'} ${esc(NOME_PLANO[c] || c)}</a>`).join('')}</div></details>` : ''}</div>`;
   }).join('');
   $$('.pu-form', alvo).forEach((f) => {
     const total = () => { $('[data-total]', f).textContent = brl(preco * +f.qtd.value); };

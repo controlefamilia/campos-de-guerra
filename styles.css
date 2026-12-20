@@ -1928,6 +1928,8 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .pu-uso i.cheio { background: linear-gradient(90deg, var(--perigo) var(--pct), var(--borda) var(--pct)); }
 .pu-extras { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
 .pu-extras li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; font-size: 13px; }
+.pu-troca { margin-top: 10px; border-top: 1px solid var(--borda); padding-top: 8px; }
+.pu-troca summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 .pu-extras li .vazio { flex: 1; font-size: 12px; }
 .pu-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
 .pu-form label { font-size: 12px; margin: 0; }
