@@ -2116,3 +2116,4 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .funil-barra { height: 6px; background: rgba(0,0,0,.25); border-radius: 4px; overflow: hidden; margin-top: 3px; }
 .funil-barra i { display: block; height: 100%; background: #33874B; border-radius: 4px; }
 .fx-paginas li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.fx-paginas li { padding: 6px 10px; }
