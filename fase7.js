@@ -48,7 +48,7 @@ async function acessosAdmin(qs) {
   const n = (v) => Number(v || 0).toLocaleString('pt-BR');
   const cartao = (v, rot, nota = '') => `<div class="stat"><b>${v}</b><span>${rot}</span>${nota ? `<span class="vazio">${nota}</span>` : ''}</div>`;
   const pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '0%');
-  const tabela = (cab, linhas, vazio) => linhas.length ? `<div class="tabela-box"><table><thead><tr>${cab.map((c, i) => `<th${i ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="vazio">${vazio}</p>`;
+  const tabela = (cab, linhas, vazio) => linhas.length ? `<div class="tabela-box"><table class="manter-tabela ac-tab"><thead><tr>${cab.map((c, i) => `<th${i ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="vazio">${vazio}</p>`;
   // Gráfico de visitas por dia
   const pd = m.por_dia || [], teto = tetoBonito(Math.max(1, ...pd.map((d) => d.sessoes))), esq = 34, passo = dias > 30 ? 8 : dias > 7 ? 18 : 44, bw = Math.max(4, passo - 4), alt = 110, topo = 10;
   const larg = esq + pd.length * passo + 8, y = (v) => topo + alt - (v / teto) * alt, txt = 'font-family="Montserrat, sans-serif" font-size="10" fill="#A09D90"';
@@ -64,10 +64,10 @@ async function acessosAdmin(qs) {
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Acessos ao site</h1>
     <p class="sub">Registro próprio do site e do app, anônimo: sem IP e sem nome. Quem está logado aparece só na contagem de "pessoas logadas". As visitas do Admin não entram.</p>
     <div class="acoes ac-periodo">${[7, 30, 90].map((d) => `<a class="btn mini${d === dias ? '' : ' sec'}" href="#/painel/acessos?dias=${d}">${d} dias</a>`).join('')}</div>
-    <div class="caixa"><h2>Resumo dos últimos ${dias} dias</h2><div class="stats">
-      ${cartao(n(m.agora), 'No site agora', 'últimos 5 minutos')}${cartao(n(m.hoje), 'Visitas hoje')}${cartao(n(sessoes), 'Visitas', 'cada aba aberta conta uma')}
-      ${cartao(n(m.paginas_vistas), 'Páginas vistas', `${String(m.paginas_por_sessao || 0).replace('.', ',')} por visita`)}${cartao(n(m.logados), 'Pessoas logadas que visitaram')}${cartao(n(m.cadastros), 'Contas criadas', `${pct(m.cadastros, sessoes)} das visitas`)}
-      ${cartao(n(m.planos?.visitas), 'Visitas em Planos', `${n(m.planos?.logados)} logadas: possíveis donos de campo`)}${cartao(n(m.app), 'Visitas pelo app instalado', pct(m.app, sessoes))}</div></div>
+    <div class="caixa"><h2>Resumo dos últimos ${dias} dias</h2><div class="stats ac-stats">
+      ${cartao(n(m.agora), 'No site agora', 'últimos 5 minutos')}${cartao(n(m.hoje), 'Visitas hoje')}${cartao(n(sessoes), 'Visitas no período')}
+      ${cartao(n(m.paginas_vistas), 'Páginas vistas', `${String(m.paginas_por_sessao || 0).replace('.', ',')} por visita`)}${cartao(n(m.logados), 'Pessoas logadas que visitaram')}${cartao(n(m.cadastros), 'Contas criadas')}
+      ${cartao(n(m.planos?.visitas), 'Visitas em Planos', `${n(m.planos?.logados)} logadas`)}${cartao(n(m.app), 'Visitas pelo app instalado', pct(m.app, sessoes))}</div></div>
     <div class="caixa"><h2>Visitas por dia</h2>${sessoes ? `<div class="grafico"><svg role="img" aria-label="Visitas por dia" viewBox="0 0 ${larg} ${topo + alt + 20}" width="${larg}" height="${topo + alt + 20}">${g}</svg></div>` : '<p class="vazio">Ainda não há visitas registradas no período.</p>'}</div>
     <div class="ac-grade">
       <div class="caixa"><h2>Páginas mais vistas</h2>${tabela(['Página', 'Vistas', 'Visitas'], (m.paginas || []).map((p) => [`${esc(NOME_PAGINA[p.pagina] || p.pagina)}${NOME_PAGINA[p.pagina] ? `<span class="vazio ac-end">${esc(p.pagina)}</span>` : ''}`, n(p.vistas), n(p.pessoas)]), 'Nada registrado ainda.')}</div>

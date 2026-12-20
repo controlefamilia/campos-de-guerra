@@ -2078,3 +2078,11 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .ac-grade .caixa { margin-top: 0; }
 .ac-end { display: block; font-size: 10.5px; }
 @media (max-width: 640px) { .ac-grade { grid-template-columns: 1fr; } }
+.ac-stats { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.ac-stats .stat { padding: 10px 12px; }
+.ac-stats .stat b { font-size: 24px; }
+.ac-stats .stat span { display: block; font-size: 10px; line-height: 1.35; margin-top: 3px; }
+.ac-stats .stat span.vazio { text-transform: none; letter-spacing: 0; font-weight: 400; margin-top: 2px; }
+.ac-tab th, .ac-tab td { padding: 7px 9px; font-size: 12.5px; }
+.ac-tab td.num, .ac-tab th.num { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) { .ac-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
