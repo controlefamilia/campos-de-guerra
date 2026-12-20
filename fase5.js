@@ -108,10 +108,45 @@ async function gamificacao() {
   const r = regras.find((x) => x.ativa) || regras[0];
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Gamificação</h1>
     <div class="caixa"><h2>Pontos do site</h2><p class="vazio">Desde a conta única, XP e pontos da loja são a mesma conta: o acumulado define a patente e o saldo vale para trocas. As regras de quanto cada coisa vale ficam em <a href="#/painel/pontos">Pontos e loja de trocas</a>.</p></div>
-    <details class="caixa"><summary><h2>Regras antigas de XP</h2><span class="vazio">só histórico</span></summary><h3>Regras de XP <span class="vazio">versão ${r.versao} em vigor</span></h3>
+    <details class="caixa"><summary><h2>Regras antigas de XP</h2><span class="vazio">só histórico</span></summary><h3>Regras de XP <span class="vazio">versão ${r.versao}</span></h3>
       <p class="sub">Os valores do documento são propostas: ajuste como quiser. Salvar cria uma nova versão; a anterior fica guardada. XP nunca vem de compra ou de dinheiro.</p>
       <form id="gm-xp"><div class="campos-form">${PESOS_XP.map(([k, rot]) => `<label>${rot} (XP)<input type="number" min="0" max="9999" step="1" data-peso="${k}" value="${r.pesos[k] ?? 0}" required></label>`).join('')}
         ${LIMITES_XP.map(([k, rot]) => `<label>${rot}<input type="number" min="0" max="999" step="1" data-lim="${k}" value="${r.limites[k] ?? 0}" required></label>`).join('')}
         <label>Teto de XP por jogo<input type="number" min="1" max="100000" step="1" id="gm-teto" value="${r.limite_por_evento}" required></label></div>
         <p class="vazio">Objetivo e ação de especialista são colunas separadas na súmula: oriente quem lança a não anotar o mesmo feito nas duas. Fair play não pontua para quem teve penalidade.</p>
         <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os jogos com a regra em vigor</button></div></form></details>
+    <div class="caixa"><h2>Patentes</h2><div class="tabela-box"><table><thead><tr><th>Ordem</th><th>Nome</th><th>Pontos mínimos</th><th></th></tr></thead><tbody>
+      ${patentes.map((p) => `<tr><td>${p.ordem}</td><td><input data-pt-nome="${p.ordem}" value="${esc(p.nome)}" maxlength="40" aria-label="Nome da patente ${p.ordem}"></td><td><input type="number" min="0" step="1" data-pt-xp="${p.ordem}" value="${p.xp_minimo}" aria-label="XP mínimo da patente ${p.ordem}"></td><td><button class="btn sec mini" type="button" data-pt-salvar="${p.ordem}">Salvar</button></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="caixa"><h2>Temporadas</h2>${temporadas.length ? temporadas.map((t) => `<div class="item-linha"><div><b>${esc(t.nome)}</b> <span class="chip ${t.status === 'ativa' ? 'ok' : t.status === 'encerrada' ? 'cinza' : 'alerta'}">${t.status}</span>
+        <p class="vazio">${diaBR(t.inicio)} a ${diaBR(t.fim)} · mínimo ${t.min_partidas} partidas · vitória ${t.pontos.vitoria}, empate ${t.pontos.empate}, objetivo ${t.pontos.objetivo} (até ${t.pontos.limite_objetivos} por partida), fair play ${t.pontos.fair_play}</p></div>
+        <div class="acoes">${t.status === 'planejada' ? `<button class="btn mini" type="button" data-tp-ativar="${t.id}">Abrir temporada</button>` : ''}${t.status !== 'encerrada' ? `<button class="btn sec mini" type="button" data-tp-encerrar="${t.id}">Encerrar e arquivar ranking</button>` : ''}
+          <label class="btn sec mini">${t.banner_path ? 'Trocar banner' : 'Enviar banner'}<input type="file" hidden data-tp-banner="${t.id}" data-atual="${esc(t.banner_path || '')}" accept="image/jpeg,image/png,image/webp"></label></div></div>`).join('') : '<p class="vazio">Nenhuma temporada.</p>'}
+      <form id="gm-tp"><h3>Nova temporada</h3><div class="campos-form">
+        <label>Nome<input id="tp-nome" required minlength="3" maxlength="60"></label><label>Início<input type="date" id="tp-ini" required></label><label>Fim<input type="date" id="tp-fim" required></label>
+        <label>Mínimo de partidas válidas<input type="number" id="tp-min" min="1" max="100" value="5" required></label>
+        <label>Pontos por vitória<input type="number" id="tp-v" min="0" max="100" value="3" required></label><label>Por empate<input type="number" id="tp-e" min="0" max="100" value="1" required></label>
+        <label>Por objetivo<input type="number" id="tp-o" min="0" max="100" value="1" required></label><label>Objetivos que contam por partida<input type="number" id="tp-lo" min="0" max="100" value="5" required></label>
+        <label>Por fair play<input type="number" id="tp-f" min="0" max="100" value="1" required></label></div>
+        <label>Modalidades que valem (vazio = todas)<select id="tp-mods" multiple size="4">${opcoes(MODALIDADES)}</select></label>
+        <label>Regulamento público (critérios, desempates, premiação)<textarea id="tp-reg" maxlength="4000"></textarea></label>
+        <button class="btn" type="submit">Criar temporada</button></form>
+      <p class="vazio">Pontos de temporada usam só vitória, empate, objetivos e fair play de jogos com apuração. Eliminações ficam fora de propósito, para não premiar agressividade acima de objetivo e segurança. A pontuação reinicia a cada temporada; XP e patente não.</p></div>
+    <div class="caixa"><h2>Resultados para revisar</h2><p class="sub">Sinais automáticos. Não são acusação: só apontam o que merece uma conferida.</p>
+      ${anomalias.length ? anomalias.map((a) => `<div class="item-linha"><div><b>${esc(a.tipo)}</b><p class="vazio">${esc(a.evento)} · ${esc(a.detalhe || '')} · ${a.quando ? dataBR(a.quando) : ''}</p></div><div class="acoes"><a class="btn sec mini" href="#/painel/evento/${a.evento_id}/resultados">Abrir súmulas</a></div></div>`).join('') : '<p class="vazio">Nada para revisar.</p>'}</div>
+    <div class="caixa"><h2>Revogar conquista</h2><form id="gm-rev" class="campos-form"><label>Nickname<input id="rv-nick" required maxlength="20"></label>
+      <label>Conquista<select id="rv-chave">${(await q(sb.from('conquistas').select('chave, nome').order('ordem'))).map((c) => `<option value="${c.chave}">${esc(c.nome)}</option>`).join('')}</select></label>
+      <label>Motivo (fraude comprovada, erro de lançamento)<input id="rv-motivo" required maxlength="200"></label><button class="btn sec" type="submit">Revogar</button></form></div>`;
+  const acao = (fn, msg) => async (ev) => { ev?.preventDefault?.(); try { const x = await fn(ev); aviso(typeof msg === 'function' ? msg(x) : msg); rotear(); } catch (err) { falha(err); } };
+  $('#gm-xp').addEventListener('submit', acao(() => q(sb.rpc('nova_regra_xp', { p_pesos: Object.fromEntries($$('[data-peso]').map((i) => [i.dataset.peso, parseInt(i.value, 10)])), p_limites: Object.fromEntries($$('[data-lim]').map((i) => [i.dataset.lim, parseInt(i.value, 10)])), p_limite_evento: parseInt($('#gm-teto').value, 10) })), (v) => `Regra de XP versão ${v} em vigor. Ela vale para os próximos lançamentos; use o recálculo para aplicar ao que já foi lançado.`));
+  $('#gm-recalc').addEventListener('click', (ev) => { if (doisToques(ev.target, 'Confirmar recálculo geral')) acao(() => q(sb.rpc('recalcular_xp_tudo')), (n) => `Recálculo feito: ${n} ajustes lançados.`)(); });
+  $$('[data-pt-salvar]').forEach((b) => b.addEventListener('click', acao(() => q(sb.rpc('salvar_patente', { p_ordem: +b.dataset.ptSalvar, p_nome: $(`[data-pt-nome="${b.dataset.ptSalvar}"]`).value, p_xp: parseInt($(`[data-pt-xp="${b.dataset.ptSalvar}"]`).value, 10) })), 'Patente salva.')));
+  $('#gm-tp').addEventListener('submit', acao(() => q(sb.rpc('salvar_temporada', { p: { nome: $('#tp-nome').value, inicio: $('#tp-ini').value, fim: $('#tp-fim').value, min_partidas: parseInt($('#tp-min').value, 10), regulamento: $('#tp-reg').value,
+    modalidades: [...$('#tp-mods').selectedOptions].map((o) => o.value), pontos: { vitoria: +$('#tp-v').value, empate: +$('#tp-e').value, objetivo: +$('#tp-o').value, fair_play: +$('#tp-f').value, limite_objetivos: +$('#tp-lo').value } } })), 'Temporada criada como planejada.'));
+  $$('[data-tp-ativar]').forEach((b) => b.addEventListener('click', acao(async () => { const t = temporadas.find((x) => x.id === b.dataset.tpAtivar); return q(sb.rpc('salvar_temporada', { p: { ...t, status: 'ativa' } })); }, 'Temporada aberta.')));
+  $$('[data-tp-encerrar]').forEach((b) => b.addEventListener('click', () => { if (doisToques(b, 'Confirmar: encerrar de vez')) acao(() => q(sb.rpc('encerrar_temporada', { p_temporada: b.dataset.tpEncerrar })), (n) => `Temporada encerrada. ${n} posições arquivadas.`)(); }));
+  $$('[data-tp-banner]').forEach((inp) => inp.addEventListener('change', async () => {
+    const arq = inp.files[0]; if (!arq) return; aviso('Enviando banner…');
+    try { const p = await enviarMidia('temporadas/' + inp.dataset.tpBanner, arq, 1800); await q(sb.rpc('definir_banner_temporada', { p_temporada: inp.dataset.tpBanner, p_path: p })); apagarMidia(inp.dataset.atual); aviso('Banner salvo.'); rotear(); } catch (err) { falha(err); }
+  }));
+  $('#gm-rev').addEventListener('submit', acao(() => q(sb.rpc('revogar_conquista', { p_nickname: $('#rv-nick').value, p_chave: $('#rv-chave').value, p_motivo: $('#rv-motivo').value, p_revogar: true })), 'Conquista revogada.'));
+}
