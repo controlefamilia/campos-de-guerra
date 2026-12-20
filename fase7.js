@@ -51,9 +51,9 @@ async function acessosAdmin(qs) {
   const tabela = (cab, linhas, vazio) => linhas.length ? `<div class="tabela-box"><table class="manter-tabela ac-tab"><thead><tr>${cab.map((c, i) => `<th${i ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="vazio">${vazio}</p>`;
   // Gráfico de visitas por dia
   const pd = m.por_dia || [], teto = tetoBonito(Math.max(1, ...pd.map((d) => d.sessoes))), esq = 34, passo = dias > 30 ? 8 : dias > 7 ? 18 : 44, bw = Math.max(4, passo - 4), alt = 110, topo = 10;
-  const larg = esq + pd.length * passo + 8, y = (v) => topo + alt - (v / teto) * alt, txt = 'font-family="Montserrat, sans-serif" font-size="10" fill="#A09D90"';
+  const larg = esq + pd.length * passo + 18, y = (v) => topo + alt - (v / teto) * alt, txt = 'font-family="Montserrat, sans-serif" font-size="10" fill="#A09D90"';
   let g = '';
-  [0, 0.5, 1].forEach((f) => { const yy = y(teto * f); g += `<line x1="${esq}" x2="${larg - 4}" y1="${yy}" y2="${yy}" stroke="#2D3127"/><text x="${esq - 6}" y="${yy + 3}" text-anchor="end" ${txt}>${n(teto * f)}</text>`; });
+  (Number.isInteger(teto / 2) ? [0, 0.5, 1] : [0, 1]).forEach((f) => { const yy = y(teto * f); g += `<line x1="${esq}" x2="${larg - 4}" y1="${yy}" y2="${yy}" stroke="#2D3127"/><text x="${esq - 6}" y="${yy + 3}" text-anchor="end" ${txt}>${n(teto * f)}</text>`; });
   pd.forEach((d, i) => {
     const x = esq + i * passo + (passo - bw) / 2, dt = d.dia.slice(8, 10) + '/' + d.dia.slice(5, 7);
     if (d.sessoes > 0) g += `<path class="marca" d="${barraCima(x, y(d.sessoes), bw, topo + alt - y(d.sessoes), 3)}" fill="${COR_REC}"><title>${dt}: ${n(d.sessoes)} visitas, ${n(d.paginas)} páginas vistas</title></path>`;
