@@ -24,12 +24,16 @@ async function recebimentoAsaas(campoId) {
       <label>Chave de API do Asaas do campo<input type="password" id="ra-chave" required minlength="30" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui a chave (começa com $aact_)"></label>
       <div class="acoes"><button class="btn" type="submit">${trocar ? 'Trocar a chave' : 'Conectar o Asaas do campo'}</button>${trocar ? '<button class="btn sec" type="button" id="ra-cancelar">Cancelar</button>' : ''}</div>
       <p class="ra-seguro"><i class="ck-ic cadeado" aria-hidden="true"></i>A chave é guardada criptografada. Ninguém da plataforma consegue ver, e ela nunca aparece de novo na tela.</p></form>`;
+  if (st.liberado === false && !(typeof ehAdmin === 'function' && ehAdmin())) {
+    box.innerHTML = `<h2>Recebimento automático (Asaas)</h2>${avisoPlano('pagamento_online', await planoDoCampo(campoId))}
+      <p class="vazio">No plano atual, o jogador paga pela chave Pix do campo e envia o comprovante, ou paga na portaria. A equipe confirma o pagamento no painel.</p>`;
+    return;
+  }
   if (!st.conectado) {
     box.innerHTML = `<h2>Recebimento automático (Asaas)</h2>
       <p>Receba o Pix dos ingressos <b>direto na conta Asaas do campo</b>, sem passar pela plataforma. Quando o Pix cai, o ingresso é liberado sozinho e o operador recebe o QR Code por e-mail. Ninguém precisa conferir comprovante.</p>
       <ol class="ra-passos"><li>Abra ou crie a conta do campo no <a href="https://www.asaas.com" target="_blank" rel="noopener">Asaas</a> (vale CPF ou CNPJ) e cadastre uma chave Pix lá.</li>
         <li>No site do Asaas, abra o menu do usuário → <b>Integrações</b> → <b>Chaves de API</b> → <b>Gerar chave de API</b>. Não marque a opção de saque.</li>
-        <li>Ainda em <b>Integrações</b> → <b>Segurança</b>, clique em <b>Habilitar Split de pagamento</b> e confirme com o código do SMS. É por ele que a Taxa Administrativa do Site é repassada.</li>
         <li>Copie a chave e cole abaixo.</li></ol>
       ${formChave(false)}
       <p class="vazio">Enquanto não conectar, continua valendo o Pix manual: chave Pix do campo e comprovante no WhatsApp.</p>`;
@@ -39,7 +43,7 @@ async function recebimentoAsaas(campoId) {
       <div class="ra-conta"><span class="chip ok">Conectado</span> <b>${esc(st.conta_nome || 'Conta Asaas do campo')}</b>${st.conta_documento ? ` · ${esc(st.conta_documento)}` : ''}
         ${teste ? ' <span class="chip alerta">Sandbox (teste, sem dinheiro real)</span>' : ' <span class="chip">Produção</span>'}
         <span class="vazio">${st.aviso_ligado ? 'Aviso automático de pagamento ligado.' : 'Aviso automático não ligou: a liberação acontece quando o operador abre a tela de pagamento.'}</span></div>
-      ${st.split === false ? '<p class="ra-split"><span class="chip alerta">Falta habilitar o Split</span> No Asaas do campo: <b>Integrações</b> → <b>Segurança</b> → <b>Habilitar Split de pagamento</b> (confirma por SMS). Sem isso a Taxa Administrativa do Site não é repassada à plataforma.</p>' : ''}
+
       <fieldset class="aa-forma"><legend>Como o campo recebe o Pix dos ingressos</legend>
         <label class="inline"><input type="radio" name="ra-modo" value="auto"${st.automatico ? ' checked' : ''}> <span><b>Automático pelo Asaas.</b> O operador paga o Pix gerado pelo site e o ingresso é liberado sozinho.</span></label>
         <label class="inline"><input type="radio" name="ra-modo" value="manual"${st.automatico ? '' : ' checked'}> <span><b>Manual.</b> O operador paga na chave Pix do campo, manda o comprovante, e a equipe confirma.</span></label></fieldset>
@@ -85,8 +89,8 @@ async function recebimentoAsaas(campoId) {
    O operador paga ingresso + "Taxa Administrativa do Site" (o que o Asaas desconta daquela forma de pagamento).
    O total cai na conta do campo; depois do desconto do Asaas, o campo fica com o valor do ingresso. */
 const TAXAS_ONLINE = { pix: { fixo: 215, pct: 0, nome: 'Pix' }, debito: { fixo: 35, pct: 0.0189, nome: 'Cartão de débito' }, credito: { fixo: 49, pct: 0.0299, nome: 'Cartão de crédito' } };
-// Inclui R$ 0,40 por ingresso (ou por aluguel) da plataforma; para o jogador é uma taxa só
-const TAXA_PLATAFORMA = 40;
+// Taxa da plataforma por ingresso, dentro da Taxa Administrativa do Site. Desligada por enquanto.
+const TAXA_PLATAFORMA = 0;
 function comTaxa(centavos, metodo, qtd = 1) {
   const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix;
   const total = Math.ceil((centavos + t.fixo + TAXA_PLATAFORMA * Math.max(1, qtd)) / (1 - t.pct));

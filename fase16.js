@@ -12,7 +12,7 @@ const ORDEM_PLANO = { cabo: 1, sargento: 2, capitao: 3 };
 const RECURSOS_CAMPO = [
   { de: 'cabo', t: 'Página do campo no site e no app', x: 'O seu campo ganha uma página própria com fotos, endereço com mapa, regras, contato e as avaliações dos jogadores. Ela aparece nas buscas do site e do Google e tem um link curto para mandar no WhatsApp e no Instagram.' },
   { de: 'cabo', t: 'Agenda de jogos publicada', x: 'Você cria cada jogo com data, horário, modalidade, vagas, valor e regras. O jogo aparece na agenda do site e do app, e quem segue o seu campo recebe aviso de jogo novo.' },
-  { de: 'cabo', t: 'Venda de ingressos online', x: 'O jogador compra pelo site ou pelo app com Pix, débito ou crédito, e o dinheiro cai direto na conta de pagamento do campo. Você também pode aceitar reserva com pagamento no dia, em dinheiro ou Pix na portaria. Dá para criar lotes com preços diferentes e lista de espera quando lota. O jogador paga a Taxa Administrativa do Site junto com o ingresso, e o campo recebe o valor cheio do ingresso.' },
+  { de: 'cabo', t: 'Venda de ingressos online', x: 'O jogador reserva pelo site ou pelo app e paga pela chave Pix do campo, enviando o comprovante, ou paga na portaria. A equipe confirma o pagamento no painel e o ingresso com QR Code chega para o jogador.' },
   { de: 'cabo', t: 'Portaria automática com QR Code', x: 'Cada ingresso tem um QR Code. Na entrada, a equipe lê o código pelo celular e o sistema confere na hora se está pago, se o termo foi aceito e se o menor de idade tem responsável. Funciona até sem internet e sincroniza quando o sinal volta.' },
   { de: 'cabo', t: 'Termo de responsabilidade digital', x: 'O jogador aceita o termo do seu campo pelo celular antes do jogo. Fica registrado com data e hora, sem papel e sem fila na entrada.' },
   { de: 'cabo', t: 'Cronagem de réplicas', x: 'A equipe registra a medição de cada réplica antes do jogo, ligada ao jogador. Fica o histórico de quem cronou e com qual resultado.' },
@@ -21,6 +21,7 @@ const RECURSOS_CAMPO = [
   { de: 'cabo', t: 'Resultados e pontos no site', x: 'No fim, o resultado fica publicado com os pontos de cada jogador e de cada lado. Os jogadores ganham pontos no site, sobem de patente e trocam por prêmios, o que traz eles de volta ao seu campo.' },
   { de: 'cabo', t: 'Advertências, expulsões e ocorrências', x: 'Registre advertências e expulsões por jogador, com motivo. O bloqueio vale para novas compras no seu campo. As ocorrências durante o jogo podem ter foto.' },
   { de: 'cabo', t: 'Usuários para a equipe', x: 'Logins para você e para a sua equipe (portaria, árbitros, financeiro), cada um só com as permissões que você escolher. Se precisar de mais, cada usuário extra custa R$ 29,90 por mês.', usuarios: true },
+  { de: 'sargento', t: 'Pagamento online automático', x: 'O jogador paga o ingresso por Pix, débito ou crédito dentro do site ou do app. O dinheiro cai direto na conta Asaas do campo e o ingresso é liberado sozinho, sem conferir comprovante. Para ligar, é só colar a chave de API do Asaas do campo.' },
   { de: 'sargento', t: 'Financeiro completo', x: 'Lance receitas e despesas, cadastre as despesas fixas (aluguel, luz, funcionários) e veja o lucro e a margem de cada mês em gráficos. As vendas de ingresso entram sozinhas, sem digitar.' },
   { de: 'sargento', t: 'Modalidade Rei da Colina', x: 'Uma equipe fica na arena e enfrenta a fila de desafiantes. O sistema sorteia a fila, marca o tempo de cada duelo com aviso no fim, conta as coroas e trata o empate: as duas saem e entram as próximas.' },
   { de: 'sargento', t: 'Modalidade Liga (pontos corridos)', x: 'Todos contra todos. O sistema monta as rodadas e a tabela: vitória 3, empate 1, derrota 0, com desempate pelo saldo de pontos de jogo.' },
@@ -34,7 +35,7 @@ const RECURSOS_CAMPO = [
 const VALE_TODOS = [
   { t: '7 dias grátis com tudo liberado', x: 'Cadastre-se como Comando com CPF ou CNPJ e use o sistema completo por 7 dias, sem cartão. No fim, você escolhe o plano e continua de onde parou: nada se perde.' },
   { t: 'Plano anual com 2 meses grátis', x: 'No anual você paga 10 meses e usa 12. A cobrança vem uma vez por ano.' },
-  { t: 'Troque de plano quando quiser', x: 'Subiu o movimento? Passe para um plano maior a qualquer momento. O novo valor vale a partir da próxima cobrança.' },
+  { t: 'Troque de plano quando quiser', x: 'Subiu o movimento? Troque de pacote pelo painel a qualquer momento. O novo pacote vale assim que o primeiro pagamento dele cair, e a assinatura anterior para de ser cobrada na mesma hora.' },
   { t: 'Nada trava no meio do jogo', x: 'Se você trocar para um plano menor, os ingressos já vendidos e os aluguéis em andamento continuam valendo. Só as vendas novas seguem o plano novo.' },
 ];
 const itemPlano = (r, usuarios) => `<details class="pl3-item"><summary><span>${esc(r.usuarios && usuarios ? `${usuarios} usuários para a equipe` : r.t)}</span></summary><p>${esc(r.x)}</p></details>`;
@@ -110,7 +111,7 @@ async function planosPagina(consulta) {
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
     <section class="planos-bloco" id="comando"><p class="rotulo">// Para donos de campo</p><h2>Escolha o pacote do seu campo</h2>
-      <p class="vazio planos-intro">Os três pacotes vendem ingressos online e têm portaria automática. Toque em cada item para ver o que ele faz.</p>
+      <p class="vazio planos-intro">Os três pacotes vendem ingressos online e têm portaria automática; o pagamento online automático começa no Sargento. Toque em cada item para ver o que ele faz.</p>
       <div class="pl3-grade">${comando.map(cartaoCampo).join('')}</div>
       <div class="caixa pl3-todos"><h3>Vale para todos os pacotes</h3><div class="pl3-lista">${VALE_TODOS.map((r) => itemPlano(r)).join('')}</div></div>
       <details class="caixa pl3-cmp"><summary>Comparar os pacotes lado a lado</summary>${tabelaComparar()}</details></section>
@@ -470,7 +471,7 @@ async function testeGratisPagina(consulta) {
 }
 
 /* ---------------- Travas por plano (Cabo, Sargento, Capitão) ---------------- */
-const RECURSO_PLANO = { financeiro: ['sargento', 'O financeiro completo'], rei: ['sargento', 'A modalidade Rei da Colina'], liga: ['sargento', 'A modalidade Liga'],
+const RECURSO_PLANO = { financeiro: ['sargento', 'O financeiro completo'], pagamento_online: ['sargento', 'O pagamento online automático'], rei: ['sargento', 'A modalidade Rei da Colina'], liga: ['sargento', 'A modalidade Liga'],
   torneio: ['capitao', 'A modalidade Torneio'], aluguel: ['capitao', 'O aluguel de equipamento'], transmissao: ['capitao', 'A transmissão na TV ou projetor'], fidelidade: ['capitao', 'Fidelidade e campanhas'] };
 const NOME_PLANO = { cabo: 'Cabo', sargento: 'Sargento', capitao: 'Capitão' };
 const cachePlanoCampo = {};

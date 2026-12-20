@@ -152,9 +152,9 @@ const STATUS_PAGO = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 // Taxa Administrativa do Site: o que o Asaas desconta de cada forma de pagamento.
 // O operador paga ingresso + taxa; depois do desconto do Asaas, o campo fica com o valor do ingresso.
 const TAXAS: Record<string, { fixo: number; pct: number }> = { pix: { fixo: 215, pct: 0 }, debito: { fixo: 35, pct: 0.0189 }, credito: { fixo: 49, pct: 0.0299 } };
-// A taxa também inclui R$ 0,40 por ingresso (ou por aluguel) da plataforma, que vai para a carteira Asaas da Airsoft Base Brasil por divisão automática.
-// Para o jogador aparece uma taxa só: "Taxa Administrativa do Site".
-const TAXA_PLATAFORMA = 40;
+// Taxa da plataforma por ingresso (ou por aluguel), dentro da "Taxa Administrativa do Site". Desligada por enquanto (decisão de 20/12/2026);
+// quando voltar, entra pela divisão automática do Asaas para a carteira da plataforma.
+const TAXA_PLATAFORMA = 0;
 function comTaxa(centavos: number, metodo: string, qtd = 1) {
   const t = TAXAS[metodo] ?? TAXAS.pix;
   const plataforma = TAXA_PLATAFORMA * Math.max(1, qtd);
@@ -497,7 +497,11 @@ Deno.serve(async (req) => {
     const campo = String(d?.campo_id ?? "");
     if (!UUID.test(campo)) return erro("Campo inválido.");
     if (!(await podeConfigurar(u, campo))) return erro("Só o Comando do campo pode mexer no recebimento.", 403);
-    if (d.acao === "status") return json(await status(campo));
+    if (d.acao === "status") { const { data: lib } = await adm.rpc("campo_tem_recurso", { p_campo: campo, p_recurso: "pagamento_online" }); return json({ ...(await status(campo)), liberado: lib !== false }); }
+    if (d.acao === "conectar" || (d.acao === "modo" && d.automatico)) {
+      const { data: lib } = await adm.rpc("campo_tem_recurso", { p_campo: campo, p_recurso: "pagamento_online" });
+      if (lib === false) return erro("O pagamento online automático faz parte do plano Sargento. Passe para o Sargento para liberar.", 403);
+    }
     if (d.acao === "conectar") return await conectar(u, campo, d.chave);
     if (d.acao === "desconectar") return await desconectar(campo);
     if (d.acao === "modo") {
