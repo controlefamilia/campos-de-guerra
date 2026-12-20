@@ -170,6 +170,7 @@ async function bloqueadoPorPagamento(caminho) {
 }
 
 function telaBloqueio(p) {
+  if (p.teste) return telaFimTeste(p);
   const loja = p.tipo === 'loja';
   const link = p.token ? `/#/pagar/${p.token}` : '/#/planos';
   const venc = p.vencimento ? String(p.vencimento).split('-').reverse().join('/') : '';
@@ -186,4 +187,20 @@ function telaBloqueio(p) {
       <p class="bloqueio-ajuda">${p.cancelada ? '' : 'Já pagou? Pode levar alguns minutos para o banco confirmar. '}Dúvidas: <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p>
     </div></section>`;
   tituloPagina?.(p.cancelada ? 'Assinatura cancelada' : 'Pagamento pendente');
+}
+
+
+// Fim do teste grátis: o painel trava e mostra os pacotes. Pagou, libera na hora com tudo o que já foi feito.
+async function telaFimTeste(p) {
+  app.innerHTML = `<section class="bloqueio"><div class="bloqueio-cartao fim-teste"><span class="bloqueio-ic" aria-hidden="true"><i class="ck-ic cadeado"></i></span>
+    <p class="bloqueio-olho">Comando · ${esc(p.nome)}</p><h1>Seu teste grátis terminou</h1>
+    <p>Gostou? Escolha o pacote do seu campo para continuar. Tudo o que você cadastrou continua aqui: o painel libera assim que o pagamento for confirmado.</p>
+    <div id="ft-planos" class="ft-planos"><p class="vazio">Carregando os pacotes…</p></div>
+    <p class="bloqueio-ajuda">Quer conversar antes? <a href="${RAIZ}#/planos" target="_blank" rel="noopener">Veja os detalhes de cada pacote</a> ou escreva para <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p></div></section>`;
+  tituloPagina?.('Escolha o seu plano');
+  try {
+    const planos = await q(sb.from('planos_venda').select('codigo, nome, subtitulo, preco_mensal_centavos, usuarios_inclusos, destaque').eq('publico', 'comando').eq('ativo', true).order('ordem'));
+    $('#ft-planos').innerHTML = planos.map((x) => `<div class="ft-plano${x.destaque ? ' destaque' : ''}"><b>${esc(x.nome)}</b><span>${brl(x.preco_mensal_centavos)}/mês · ${x.usuarios_inclusos} usuários</span>
+      <small>${esc(x.subtitulo || '')}</small><a class="btn mini${x.destaque ? '' : ' sec'}" href="${RAIZ}#/assinar/${x.codigo}?ciclo=mensal">Escolher ${esc(x.nome)}</a></div>`).join('');
+  } catch { $('#ft-planos').innerHTML = `<a class="btn" href="${RAIZ}#/planos">Ver os planos</a>`; }
 }

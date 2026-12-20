@@ -134,3 +134,43 @@ async function interessadosAdmin() {
     $('.int-salvar', c).addEventListener('click', salvar);
   });
 }
+
+/* ---------------- Testes grátis (contas de Comando nos 7 dias) ---------------- */
+let abaTeste = 'em_teste';
+async function testesAdmin() {
+  if (!ehAdmin()) return negado('Apenas o Admin Master vê os testes grátis.');
+  const lista = await q(sb.rpc('admin_testes_gratis'));
+  const grupos = { em_teste: lista.filter((x) => x.situacao === 'em_teste'), terminou: lista.filter((x) => x.situacao === 'terminou'), cliente: lista.filter((x) => x.situacao === 'cliente') };
+  const fone = (f) => { const d = String(f || '').replace(/\D/g, ''); return d.length >= 10 ? `(${d.slice(-11, -9)}) ${d.slice(-9, -4)}-${d.slice(-4)}` : esc(f || ''); };
+  const wa = (x) => { let d = String(x.whatsapp || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d;
+    const txt = x.situacao === 'terminou' ? `Olá, ${String(x.titular || '').split(' ')[0]}! Aqui é da Airsoft Base Brasil. Vi que o teste grátis do ${x.nome} terminou. Posso te ajudar a escolher o plano?`
+      : `Olá, ${String(x.titular || '').split(' ')[0]}! Aqui é da Airsoft Base Brasil. Vi que você começou o teste grátis do ${x.nome}. Posso te ajudar a configurar o campo?`;
+    return `https://wa.me/${d}?text=${encodeURIComponent(txt)}`; };
+  const passo = (ok, t) => `<span class="ts-passo${ok ? ' ok' : ''}">${ok ? '✓' : '·'} ${t}</span>`;
+  const cartao = (x) => `<article class="int-cartao sit-${x.crm_status}" data-teste="${x.id}">
+    <div class="int-topo"><b>${esc(x.nome)}</b><span class="chip${x.situacao === 'terminou' ? ' alerta' : x.situacao === 'cliente' ? ' ok' : ''}">${x.situacao === 'em_teste' ? (x.dias === 0 ? 'Último dia' : `Faltam ${x.dias + 1} dias`) : x.situacao === 'terminou' ? 'Teste terminou' : 'Plano ' + esc(({ cabo: 'Cabo', sargento: 'Sargento', capitao: 'Capitão' })[x.plano] || x.plano)}</span></div>
+    <p class="int-quando">Começou ${quandoCurto(x.inicio)} · até ${String(x.ate || '').split('-').reverse().join('/')}${x.ultimo_acesso ? ` · último acesso ${quandoCurto(x.ultimo_acesso)}` : ''}</p>
+    <p class="int-det">${esc(x.titular || '')}${x.cidade ? ` · ${esc([x.cidade, x.uf].filter(Boolean).join(' - '))}` : ''}</p>
+    <div class="ts-passos">${passo(x.campos > 0, 'Campo cadastrado')}${passo(x.jogos > 0, `${x.jogos} jogo${x.jogos === 1 ? '' : 's'}`)}${passo(x.equipe > 1, `${x.equipe} na equipe`)}${passo(x.ingressos > 0, `${x.ingressos} ingresso${x.ingressos === 1 ? '' : 's'} pago${x.ingressos === 1 ? '' : 's'}`)}</div>
+    <p class="int-contato">${fone(x.whatsapp)}${x.email ? ` · ${esc(x.email)}` : ''}</p>
+    <div class="int-acoes">${wa(x) ? `<a class="btn mini" href="${wa(x)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      <select class="int-sit" aria-label="Situação">${Object.entries(SIT_INT).map(([k, v]) => `<option value="${k}"${k === x.crm_status ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      ${x.situacao !== 'cliente' ? '<select class="ts-dias" aria-label="Dar mais dias"><option value="0">Mais dias…</option><option value="3">+3 dias</option><option value="7">+7 dias</option></select>' : ''}</div>
+    <div class="int-nota"><input class="int-anot" maxlength="1000" placeholder="Anotação (ex.: ligar sexta)" value="${esc(x.crm_anotacao || '')}"><button class="btn sec mini int-salvar" type="button">Salvar</button></div></article>`;
+  const abas = [['em_teste', 'Em teste'], ['terminou', 'Terminaram sem pagar'], ['cliente', 'Viraram clientes']];
+  app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Testes grátis</h1>
+    <p class="sub">Contas de Comando nos 7 dias grátis. Veja o que cada dono já fez e chame no WhatsApp para ajudar e fechar o plano.</p>
+    <div class="stats ac-stats"><div class="stat"><b>${grupos.em_teste.length}</b><span>Em teste agora</span></div><div class="stat"><b>${grupos.terminou.length}</b><span>Terminaram sem pagar</span></div>
+      <div class="stat"><b>${grupos.cliente.length}</b><span>Viraram clientes</span></div><div class="stat"><b>${lista.length ? Math.round(grupos.cliente.length / lista.length * 100) : 0}%</b><span>Conversão</span></div></div>
+    <div class="acoes ac-periodo int-abas">${abas.map(([k, r]) => `<button type="button" class="btn mini${k === abaTeste ? '' : ' sec'}" data-aba-teste="${k}">${r} (${grupos[k].length})</button>`).join('')}</div>
+    <div class="int-grade">${grupos[abaTeste].length ? grupos[abaTeste].map(cartao).join('') : '<p class="vazio">Nenhuma conta aqui por enquanto.</p>'}</div>`;
+  $$('[data-aba-teste]').forEach((b) => b.addEventListener('click', () => { abaTeste = b.dataset.abaTeste; testesAdmin(); }));
+  $$('[data-teste]').forEach((c) => {
+    const salvar = async () => {
+      const dias = +($('.ts-dias', c)?.value || 0);
+      try { await q(sb.rpc('admin_teste_salvar', { p_org: c.dataset.teste, p_status: $('.int-sit', c).value, p_anotacao: $('.int-anot', c).value, p_mais_dias: dias }));
+        aviso(dias ? `Teste estendido em ${dias} dias.` : 'Salvo.'); if (dias) testesAdmin(); } catch (e) { falha(e); }
+    };
+    $('.int-sit', c).addEventListener('change', salvar); $('.int-salvar', c).addEventListener('click', salvar); $('.ts-dias', c)?.addEventListener('change', salvar);
+  });
+}

@@ -12,7 +12,7 @@ function menuAdminMaster() {
     { ic: 'painel', rot: 'Dashboard', href: '#/' },
     { titulo: 'Pessoas e acessos' },
     { ic: 'usuarios', rot: 'Cadastro e acessos', href: '#/painel/usuarios', sub: [{ rot: 'Comandos', href: '#/painel/usuarios?tipo=gerente' }, { rot: 'Suporte do site', href: '#/painel/usuarios?tipo=suporte' }, { rot: 'Lojistas', href: '#/painel/usuarios?tipo=lojista' }, { rot: 'Operadores', href: '#/painel/usuarios?tipo=cliente' }, { rot: 'Admins', href: '#/painel/usuarios?tipo=admin' }] },
-    { ic: 'metricas', rot: 'Interessados e acessos', sub: [{ rot: 'Interessados (donos de campo)', href: '#/painel/interessados' }, { rot: 'Acessos ao site', href: '#/painel/acessos' }] },
+    { ic: 'metricas', rot: 'Interessados e acessos', sub: [{ rot: 'Testes grátis', href: '#/painel/testes' }, { rot: 'Interessados (donos de campo)', href: '#/painel/interessados' }, { rot: 'Acessos ao site', href: '#/painel/acessos' }] },
     { ic: 'org', rot: 'Comandos e campos', href: '#/painel/comandos' },
     { ic: 'usuarios', rot: 'Equipes dos campos', href: '#/painel/equipes-campos' },
     { titulo: 'Campos e jogos' },

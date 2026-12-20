@@ -205,6 +205,19 @@ async function boasVindas(r: any) {
   if (!chave || !r?.email) return;
   const link = `${SITE}/#/ativar/${r.token}`;
   const cmd = r.publico === "comando" || r.publico === "evento";
+  if (r.ja_cadastrado && cmd) {
+    const html1 = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:32px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:28px">
+      <h1 style="font-size:24px;margin:0 0 6px;color:#E0D6C4">Pagamento confirmado!</h1>
+      <p style="margin:0 0 18px;color:#A09D90">Airsoft Base Brasil · Plano ${escH(r.plano)} (${r.ciclo === "anual" ? "anual" : "mensal"})</p>
+      <p>Olá, ${escH(String(r.nome).split(" ")[0])}! O plano ${escH(r.plano)} já está liberado na sua conta. É só continuar usando o painel normalmente.</p>
+      <p style="text-align:center;margin:26px 0"><a href="${SITE}/equipe/" style="background:#B5A181;color:#10120F;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px;display:inline-block">Abrir o painel</a></p>
+      <p style="font-size:13px;color:#A09D90">O plano está pago até ${String(r.pago_ate).split("-").reverse().join("/")}. A próxima cobrança chega sozinha no vencimento. Para trocar a forma de pagamento ou cancelar, é só responder este e-mail.</p></div></div>`;
+    const de1 = ((Deno.env.get("EMAIL_REMETENTE") ?? "").includes("@airsoftbasebrasil.com.br") ? Deno.env.get("EMAIL_REMETENTE")! : "Airsoft Base Brasil <comando@airsoftbasebrasil.com.br>");
+    const r1 = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: de1, to: [r.email], subject: `Pagamento confirmado: plano ${r.plano} liberado`, html: html1 }) });
+    if (!r1.ok) throw new Error(`Resend ${r1.status}: ${await r1.text()}`);
+    return;
+  }
   const oque = cmd ? "criar o seu login de Comando e cadastrar o seu campo" : "criar o seu login e a sua loja na vitrine";
   const html = `<div style="font-family:Arial,sans-serif;background:#10120F;color:#E8E1D2;padding:32px"><div style="max-width:560px;margin:auto;background:#191C17;border:1px solid #3A4234;border-radius:14px;padding:28px">
     <h1 style="font-size:24px;margin:0 0 6px;color:#E0D6C4">Pagamento confirmado!</h1>
@@ -247,9 +260,18 @@ async function emailAcesso(publico: string, nome: string, email: string, senha: 
     body: JSON.stringify({ from: de, to: [email], subject: "Seu acesso ao Airsoft Base Brasil", html }) });
 }
 
-async function assinar(d: any) {
+async function assinar(d: any, req?: Request) {
   const { data: plano } = await adm.from("planos_venda").select("*").eq("codigo", String(d?.plano ?? "")).eq("ativo", true).in("publico", ["comando", "loja", "evento"]).maybeSingle();
   if (!plano) return erro("Plano não encontrado.");
+  // Comando logado (teste grátis ou troca de plano): a assinatura já nasce ligada à organização dele, sem e-mail de cadastro
+  let orgLogado: any = null, uidLogado: string | null = null;
+  const jwtA = (req?.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (jwtA && (plano.publico === "comando")) {
+    const { data: u } = await adm.auth.getUser(jwtA);
+    uidLogado = u?.user?.id ?? null;
+    if (uidLogado) { const { data: o } = await adm.from("organizacoes").select("id, nome, plano, vitalicio").eq("titular_id", uidLogado).order("created_at").limit(1).maybeSingle(); orgLogado = o; }
+    if (orgLogado?.vitalicio) return erro("A sua conta tem cortesia vitalícia: não precisa assinar.");
+  }
   // Plano de pagamento único (Campeonato ou Evento): uma cobrança só, sem renovação
   const ciclo = plano.cobranca === "unica" ? "unico" : d?.ciclo === "anual" ? "anual" : "mensal";
   const valor = ciclo === "anual" ? plano.preco_mensal_centavos * (12 - plano.meses_gratis_anual) : plano.preco_mensal_centavos;
@@ -266,7 +288,8 @@ async function assinar(d: any) {
   let cliente = busca?.data?.[0];
   if (!cliente) cliente = await asaas("/customers", "POST", { name: nome, cpfCnpj: doc, email, mobilePhone: telefone, notificationDisabled: false });
   const { data: a, error } = await adm.from("assinaturas").insert({ plano_codigo: plano.codigo, ciclo, valor_centavos: valor, cliente_nome: nome, cliente_documento: doc, cliente_email: email,
-    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE, forma_pagamento: forma, cartao_automatico: forma === "cartao" && ciclo !== "unico" }).select().single();
+    cliente_telefone: telefone, asaas_cliente_id: cliente.id, ambiente: AMBIENTE, forma_pagamento: forma, cartao_automatico: forma === "cartao" && ciclo !== "unico",
+    ...(orgLogado ? { organizacao_id: orgLogado.id, user_id: uidLogado, convite_usado_em: new Date().toISOString() } : {}) }).select().single();
   if (error) return erro("Não foi possível registrar a compra: " + error.message, 500);
   if (ciclo === "unico") return await cobrancaUnica(a, cliente.id, forma, valor, `Airsoft Base Brasil · ${plano.nome} (${plano.meses_validade ?? 1} meses de uso)`);
   try {
@@ -441,7 +464,7 @@ Deno.serve(async (req) => {
   try {
     if (url.pathname.endsWith("/webhook")) return await webhook(req);
     const dados = await req.json().catch(() => ({}));
-    if (dados?.acao === "assinar") { if (!CHAVE) return erro("Pagamentos ainda não configurados.", 503); return await assinar(dados); }
+    if (dados?.acao === "assinar") { if (!CHAVE) return erro("Pagamentos ainda não configurados.", 503); return await assinar(dados, req); }
     if (dados?.acao === "convite") {
       const a = await convite(String(dados.token ?? ""));
       if (!a) return erro("Link de cadastro inválido.", 404);
