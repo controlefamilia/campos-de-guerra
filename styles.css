@@ -1309,6 +1309,9 @@ body.tela-transmissao:fullscreen .tv-botoes, :fullscreen .tv-botoes { opacity: 0
 .tv-time b { font: 400 22px/1 var(--titulo); letter-spacing: .06em; color: var(--cor); }
 .tv-pts { font: 400 clamp(40px, 4.2vw, 72px)/1 var(--titulo); }
 .tv-bx, .tv-ops { font-size: 13px; color: var(--texto-2); }
+.tv-top { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+.tv-top div { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.tv-top b { font-family: var(--titulo, inherit); }
 .tv-bx { color: var(--texto); font-weight: 600; }
 .tv-feed { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
 .tv-feed .rotulo { margin: 0 0 2px; }
