@@ -4,7 +4,7 @@
 
 const FORMATOS = {
   forfun: { nome: 'Forfun (jogo aberto)', curto: 'Forfun', txt: 'Qualquer jogador participa, sem equipe fixa. Placar por time na partida: baixas e objetivos.' },
-  torneio: { nome: 'Torneio (chaveamento)', curto: 'Torneio', txt: 'Equipes em chave sorteada: oitavas, quartas, semi e final. Quem vence avança até sobrar o campeão.' },
+  torneio: { nome: 'Torneio (chaveamento)', curto: 'Torneio', txt: 'Equipes em chave sorteada: oitavas, quartas, semi e final. Quem vence avança até sobrar o campeão. Os perdedores das semifinais disputam o 3º lugar.' },
   rei: { nome: 'Rei da Colina', curto: 'Rei da Colina', txt: 'Uma equipe fica na arena e enfrenta os desafiantes da fila. Quem vence continua; quem perde vai para o fim da fila.' },
   liga: { nome: 'Liga (pontos corridos)', curto: 'Liga', txt: 'Todos contra todos. Vitória, empate, derrota e objetivos somam pontos na tabela.' },
 };
@@ -14,7 +14,7 @@ const TELAS_FORMATO = {
   rei: ['Rei atual', 'Rei x desafiante', 'Fila de desafiantes', 'Mapa ao vivo', 'Recordes de sequência', 'Histórico de duelos', 'Destaques', 'Cronômetro', 'Campeão do dia', 'Visão geral'],
   liga: ['Classificação', 'Partida atual', 'Rodada atual', 'Próxima rodada', 'Mapa ao vivo', 'Ranking de operadores', 'Estatísticas por equipe', 'Cronômetro', 'Campeão', 'Visão geral'],
 };
-const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', rodada: 'Rodada', duelo: 'Duelo' };
+const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', terceiro: 'Disputa do 3º lugar', rodada: 'Rodada', duelo: 'Duelo' };
 // Relógio do confronto (duelo): tempo definido pelo Comando em formato_config.tempo_min
 const segConf = (c) => (c?.relogio_em ? Math.max(0, Math.floor(((c.pausado_em ? new Date(c.pausado_em) : new Date()) - new Date(c.relogio_em)) / 1000) - (c.segundos_pausados || 0)) : 0);
 const tempoConf = (f) => Number(f?.config?.tempo_min) || 0;
@@ -58,7 +58,9 @@ function calcFormato(f) {
   // Torneio: pódio
   const final = cs.find((c) => c.fase === 'final');
   const campeao = final?.vencedor || null, vice = final?.vencedor ? (final.vencedor === final.equipe_a ? final.equipe_b : final.equipe_a) : null;
-  const terceiros = cs.filter((c) => c.fase === 'semi' && c.vencedor).map((c) => (c.vencedor === c.equipe_a ? c.equipe_b : c.equipe_a));
+  // 3º lugar: quem vence a disputa do 3º; sem essa disputa (3 equipes ou chave antiga), os perdedores das semifinais
+  const disputa3 = cs.find((c) => c.fase === 'terceiro');
+  const terceiros = disputa3 ? (disputa3.vencedor ? [disputa3.vencedor] : []) : cs.filter((c) => c.fase === 'semi' && c.vencedor).map((c) => (c.vencedor === c.equipe_a ? c.equipe_b : c.equipe_a));
   return { eq, nome, cor, cs, atual, proximos, tabela, pts, rei: reiAtual, seq: reiAtual === rei ? seq : 0, recorde, vitorias, fila, campeao, vice, terceiros };
 }
 function rankingOperadores(registros = []) {
