@@ -2192,3 +2192,6 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 /* Escolha do time dentro da compra */
 .times-compra .tm-ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 p.times-compra { font-size: .8rem; margin: 6px 0; }
+/* Limites por classe: FPS e distância mínima lado a lado */
+.lim-grade .lim-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.campos-form.lim-grade { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }

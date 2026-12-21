@@ -31,7 +31,7 @@ async function jogoAoVivo(id) {
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
-    ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
+    ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}${lim[k.k + '_m'] ? ' (' + lim[k.k + '_m'] + ' m)' : ''}`).join(' · ');
       return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
     ${conduz ? '<details class="caixa jg-times-caixa"><summary><h2>Montar os times</h2><span class="vazio">Quem já entrou pela portaria: toque no time de cada um</span></summary><div id="times-jogo"><p class="carregando">Carregando…</p></div></details>' : ''}
     <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="formato-ao-vivo"></div><div id="jg-mapa"></div>`;
