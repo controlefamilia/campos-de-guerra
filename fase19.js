@@ -91,8 +91,9 @@ async function transmissaoPagina(id) {
     const pontos = (f) => regs.filter((r) => (r.tipo === 'ponto' || r.tipo === 'ocorrencia') && r.faccao === f).reduce((t, r) => t + (r.pontos || 0), 0);
     const baixas = (f) => regs.filter((r) => (r.acao_chave === 'baixa' || r.acao_chave === 'rendicao') && r.faccao === f).length;
     const status = { preparada: 'Aguardando início', em_andamento: 'Em andamento', pausada: 'Pausado', encerrada: 'Encerrado' }[p?.status] || 'Aguardando';
-    $('#tv-partida').innerHTML = p ? `<p class="rotulo">// ${esc(p.nome)} · ${status}</p><div class="tv-tempo" id="tv-tempo">--:--</div><p class="vazio">Tempo restante · ${p.duracao_min} min</p>` : '<p class="vazio">Nenhuma partida criada ainda.</p>';
+    $('#tv-partida').innerHTML = p ? `<p class="rotulo">// ${esc(p.nome)} · ${status}</p><div class="tv-tempo" id="tv-tempo">--:--</div><p class="vazio">${p.criterio === 'objetivo' ? `Rodada ${regs.filter((r) => r.acao_chave === 'objetivo').length + 1} · vence quem cumprir o objetivo mais vezes` : `Tempo restante · ${p.duracao_min} min`}</p>` : '<p class="vazio">Nenhuma partida criada ainda.</p>';
     $('#tv-placar').innerHTML = times.map((f) => `<div class="tv-time" style="--cor:${corDoTime(f, times)}"><b>${esc(f)}</b><span class="tv-pts">${pontos(f)}</span>
+      ${p?.criterio === 'objetivo' ? `<span class="tv-bx">${regs.filter((r) => r.acao_chave === 'objetivo' && r.faccao === f).length} obj.</span>` : ''}
       ${p?.conta_baixas ? `<span class="tv-bx">${baixas(f)} ${baixas(f) === 1 ? 'baixa' : 'baixas'}</span>` : ''}<span class="tv-ops">${base.operadores.filter((o) => o.faccao === f).length} em campo</span></div>`).join('')
       + (() => { const tot = new Map(); regs.filter((r) => r.operador && r.pontos && (r.tipo === 'ponto' || r.tipo === 'ocorrencia')).forEach((r) => { const k = (r.numero ? '#' + r.numero + ' ' : '') + r.operador; tot.set(k, (tot.get(k) || 0) + r.pontos); });
         const top = [...tot].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
