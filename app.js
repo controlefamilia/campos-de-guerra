@@ -650,6 +650,7 @@ async function painelCampo(id) {
         <label>Data e hora<input type="datetime-local" id="ne-data" required></label>
         <label>Preço (R$)<input type="number" id="ne-preco" min="0" step="0.01" required></label>
         <label>Limite de vagas<input type="number" id="ne-vagas" min="1" step="1" required></label>
+        <label>Times do jogo<select id="ne-times">${MODOS_TIME.map(([k, r]) => `<option value="${k}"${k === 'automatico' ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
       </div><button class="btn" type="submit">Criar jogo (rascunho)</button></form>
     </div>
     <div class="caixa" data-perm="campo.editar"><h2>Imagens do campo</h2><div id="imagens-campo"></div></div>
@@ -692,7 +693,7 @@ async function painelCampo(id) {
       const e = await q(sb.from('eventos').insert({
         campo_id: id, titulo: $('#ne-titulo').value.trim(), modalidade: $('#ne-mod').value,
         data_inicio: new Date($('#ne-data').value).toISOString(),
-        preco_centavos: Math.round(parseFloat($('#ne-preco').value) * 100), vagas: parseInt($('#ne-vagas').value, 10), created_by: user.id,
+        preco_centavos: Math.round(parseFloat($('#ne-preco').value) * 100), vagas: parseInt($('#ne-vagas').value, 10), escolha_time: $('#ne-times').value, created_by: user.id,
       }).select().single());
       aviso('Jogo criado como rascunho. Complete as regras e publique.'); ir('#/painel/evento/' + e.id);
     } catch (e) { falha(e); }
@@ -798,6 +799,7 @@ async function painelEvento(id) {
         <label>Preço (R$)<input type="number" id="e-preco" min="0" step="0.01" required value="${(e.preco_centavos / 100).toFixed(2)}"></label>
         <label>Limite de vagas<input type="number" id="e-vagas" min="1" step="1" required value="${e.vagas}"></label>
         <label>Máximo de ingressos por pessoa<input type="number" id="e-limite" min="1" max="20" step="1" required value="${e.limite_por_pessoa}"></label>
+        <label>Times do jogo<select id="e-times">${MODOS_TIME.map(([k, r]) => `<option value="${k}"${k === modoTime(e.escolha_time) ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
         <label>Status<select id="e-status">${Object.entries(STATUS_EVENTO).map(([k, v]) => `<option value="${k}"${k === e.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <p class="pix" id="e-aviso-cancelar" hidden><b>Ao salvar como Cancelado:</b> as reservas não pagas são canceladas, todos os inscritos recebem aviso e os ingressos pagos aparecem em Reembolsos pendentes para você registrar a devolução.</p>
@@ -845,7 +847,7 @@ async function painelEvento(id) {
     ev.preventDefault();
     try {
       await q(sb.from('eventos').update({ titulo: $('#e-titulo').value.trim(), modalidade: $('#e-mod').value, data_inicio: new Date($('#e-data').value).toISOString(),
-        preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), status: $('#e-status').value,
+        preco_centavos: Math.round(parseFloat($('#e-preco').value) * 100), vagas: parseInt($('#e-vagas').value, 10), limite_por_pessoa: parseInt($('#e-limite').value, 10), escolha_time: $('#e-times').value, status: $('#e-status').value,
         descricao: $('#e-desc').value.trim() || null, regras: $('#e-regras').value.trim() || null, data_fim: $('#e-fim').value ? new Date($('#e-fim').value).toISOString() : null, briefing: $('#e-briefing').value.trim() || null, checklist: $('#e-checklist').value.trim() || null, ...lerLimitesJogo() }).eq('id', id));
       aviso($('#e-status').value === 'cancelado' && e.status !== 'cancelado' ? 'Jogo cancelado. Inscritos avisados e reservas não pagas canceladas.' : 'Jogo salvo.'); rotear();
     } catch (err) { falha(err); }

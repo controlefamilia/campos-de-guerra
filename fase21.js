@@ -2,7 +2,8 @@
    Escolha online: o Comando cadastra os times (nome, vagas, cor) e o jogador escolhe num popup depois de pagar.
    Escolha no campo: a equipe do jogo cria os times e põe neles quem passou pela portaria. */
 
-const MODOS_TIME = [['online', 'Escolha de time online'], ['campo', 'Escolha de time no campo']];
+const MODOS_TIME = [['automatico', 'Automática'], ['online', 'Jogador escolhe'], ['campo', 'Equipe monta no campo']];
+const modoTime = (v) => (v === 'online' || v === 'automatico' ? v : 'campo');
 const PALETA_NOVO_TIME = ['#E5484D', '#3E8ED0', '#46A758', '#F5C542', '#A970FF', '#F76B15', '#E93D82', '#12A594'];
 
 /* Times do jogo
@@ -19,7 +20,7 @@ async function timesDoJogoPainel(e) {
     q(sb.rpc('pode_realocar', { p_evento: e.id })).catch(() => false), // trocar ou tirar de time: Comando e equipe do Comando
   ]);
   const reservados = (time) => membros.filter((m) => m.time_nome === time && !m.pago);
-  const modo = e.escolha_time === 'online' ? 'online' : 'campo';
+  const modo = modoTime(e.escolha_time);
   const dentro = (o) => o.checkin_em && !o.checkout_em;
   const semTime = ops.filter((o) => !o.jogo_faccao || !times.some((t) => t.nome === o.jogo_faccao));
   const aguardando = semTime.filter(dentro), foraAinda = semTime.filter((o) => !dentro(o));
@@ -34,7 +35,8 @@ async function timesDoJogoPainel(e) {
   const botoesTime = (o) => times.map((t) => { const cheio = t.vagas && t.ocupadas >= t.vagas;
     return `<button type="button" class="tm-por" style="--cor:${esc(t.cor)}" data-tm-por="${o.id}" data-nome="${esc(t.nome)}" ${cheio ? 'disabled title="Time completo"' : ''}>${esc(t.nome)}</button>`; }).join('');
   alvo.innerHTML = `${podeModo ? `<div class="jg-tipos tm-modos" role="tablist">${MODOS_TIME.map(([k, r]) => `<button type="button" data-tm-modo="${k}" class="${k === modo ? 'ativa' : ''}">${r}</button>`).join('')}</div>` : ''}
-    <p class="sub">${modo === 'online' ? 'O jogador escolhe o time logo ao reservar, no site e no app: reservado aparece em amarelo e, quando o pagamento é confirmado, fica no time de vez. Cancelado sai do time. Times completos ficam bloqueados. Para equilibrar o jogo, use "Mover" na linha de cada pessoa: quem é realocado recebe um aviso e não troca mais de time sozinho. Só o Comando e a equipe do campo trocam jogadores de time.'
+    <p class="sub">${modo === 'automatico' ? 'Na reserva, o sistema coloca cada jogador no time com menos gente, respeitando as vagas. O Comando e a equipe podem trocar com "Mover" e montar os times depois da portaria.'
+      : modo === 'online' ? 'O jogador escolhe o time logo ao reservar, no site e no app: reservado aparece em amarelo e, quando o pagamento é confirmado, fica no time de vez. Cancelado sai do time. Times completos ficam bloqueados. Para equilibrar o jogo, use "Mover" na linha de cada pessoa: quem é realocado recebe um aviso e não troca mais de time sozinho. Só o Comando e a equipe do campo trocam jogadores de time.'
       : 'Depois que a pessoa entra pela portaria, ela aparece em "Esperando time". Toque no time de cada uma: o número e a cor saem na hora e já valem para o mapa ao vivo. Para trocar alguém de time, use "Mover" na linha da pessoa.'}</p>
     ${times.length ? `<div class="tm-espera"><h3>Esperando time (${aguardando.length})</h3>
       ${aguardando.length ? aguardando.map((o) => `<div class="tm-linha-op">${fotoPessoa({ avatar_path: o.avatar_path, nome: o.nome }, 'mini')}<span class="pessoa-txt"><b>${nomeOp(o)}</b><span>${o.codigo ? '#' + o.codigo : ''}</span></span>
@@ -63,7 +65,7 @@ async function timesDoJogoPainel(e) {
     try {
       await q(sb.from('eventos').update({ escolha_time: b.dataset.tmModo }).eq('id', e.id));
       e.escolha_time = b.dataset.tmModo;
-      aviso(b.dataset.tmModo === 'online' ? 'Escolha de time online ligada. Confira os times e as vagas.' : 'Escolha de time no campo: a arbitragem monta os times depois da entrada.');
+      aviso(b.dataset.tmModo === 'automatico' ? 'Times automáticos: cada reserva entra no time com menos gente.' : b.dataset.tmModo === 'online' ? 'O jogador escolhe o time na compra. Confira os times e as vagas.' : 'Escolha de time no campo: a arbitragem monta os times depois da entrada.');
       recarregar();
     } catch (err) { falha(err); }
   }));

@@ -3,11 +3,14 @@
 /* ---------------- FPS e joules ---------------- */
 
 // Classes com limite próprio. Os limites do campo são medidos com BB de 0,20 g, como no cronógrafo da portaria.
+// Referência das regras usadas no Brasil (ROAS e manuais de SAR/MilSim): FPS com BB 0,20 g e distância mínima de disparo em metros.
 const CLASSES_FPS = [
-  { k: 'cqb', rot: 'CQB / indoor', ref: 350 },
-  { k: 'aeg', rot: 'Fuzil (AEG)', ref: 400 },
-  { k: 'dmr', rot: 'DMR', ref: 500 },
-  { k: 'sniper', rot: 'Sniper (ferrolho)', ref: 550 },
+  { k: 'pistola', rot: 'Pistola', ref: 350, dist: 0 },
+  { k: 'cqb', rot: 'CQB / indoor', ref: 350, dist: 0 },
+  { k: 'aeg', rot: 'Fuzil (AEG)', ref: 400, dist: 5 },
+  { k: 'suporte', rot: 'Suporte', ref: 400, dist: 15 },
+  { k: 'dmr', rot: 'DMR (só semi)', ref: 450, dist: 15 },
+  { k: 'sniper', rot: 'Sniper (ferrolho)', ref: 550, dist: 30 },
 ];
 const PESOS_BB = [0.12, 0.15, 0.20, 0.23, 0.25, 0.28, 0.30, 0.32, 0.36, 0.40, 0.43, 0.45, 0.48, 0.50];
 const PES_POR_METRO = 3.28084;
@@ -102,7 +105,8 @@ async function calculadoraPagina(consulta) {
 
 /* ---------------- Limites de FPS do campo (painel e página pública) ---------------- */
 
-const gradeLimites = (pre, lim) => `<div class="campos-form">${CLASSES_FPS.map((k) => `<label>${k.rot}<input type="number" min="100" max="800" step="1" inputmode="numeric" id="${pre}-lim-${k.k}" value="${lim?.[k.k] ?? ''}" placeholder="Ex.: ${k.ref}"></label>`).join('')}</div>`;
+const gradeLimites = (pre, lim) => `<div class="campos-form lim-grade">${CLASSES_FPS.map((k) => `<div class="lim-par"><label>${k.rot} (FPS)<input type="number" min="100" max="800" step="1" inputmode="numeric" id="${pre}-lim-${k.k}" value="${lim?.[k.k] ?? ''}" placeholder="Ex.: ${k.ref}"></label>
+  <label>Distância mínima (m)<input type="number" min="0" max="100" step="1" inputmode="numeric" id="${pre}-lim-${k.k}-m" value="${lim?.[k.k + '_m'] ?? ''}" placeholder="Ex.: ${k.dist}"></label></div>`).join('')}</div>`;
 function lerGradeLimites(pre) {
   const lim = {};
   for (const k of CLASSES_FPS) {
@@ -111,6 +115,12 @@ function lerGradeLimites(pre) {
     const n = Math.round(Number(v));
     if (!(n >= 100 && n <= 800)) throw new Error(`O limite de ${k.rot} precisa ficar entre 100 e 800 FPS.`);
     lim[k.k] = n;
+    const d = $(`#${pre}-lim-${k.k}-m`)?.value;
+    if (d !== '' && d != null) {
+      const m = Math.round(Number(d));
+      if (!(m >= 0 && m <= 100)) throw new Error(`A distância mínima de ${k.rot} precisa ficar entre 0 e 100 metros.`);
+      lim[k.k + '_m'] = m;
+    }
   }
   return lim;
 }
@@ -170,8 +180,8 @@ function blocoLimitesCampo(c, { titulo = 'Limites de FPS (padrão do campo)', no
   const lim = c.limites_fps || {};
   const tem = CLASSES_FPS.filter((k) => lim[k.k]);
   return `<div class="caixa"><div class="linha"><h2>${titulo}</h2><a class="btn sec mini" href="${link}">Testar minha réplica</a></div>${nota ? `<p class="vazio">${nota}</p>` : ''}
-    ${tem.length ? `<div class="tabela-box"><table><thead><tr><th>Classe</th><th>Limite (BB 0,20 g)</th><th>Energia</th></tr></thead><tbody>
-      ${tem.map((k) => `<tr><td>${k.rot}</td><td>${numBR(lim[k.k])} FPS</td><td>${numBR(joules(lim[k.k], 0.20), 2)} J</td></tr>`).join('')}</tbody></table></div>`
+    ${tem.length ? `<div class="tabela-box"><table><thead><tr><th>Classe</th><th>Limite (BB 0,20 g)</th><th>Energia</th><th>Distância mínima</th></tr></thead><tbody>
+      ${tem.map((k) => `<tr><td>${k.rot}</td><td>${numBR(lim[k.k])} FPS</td><td>${numBR(joules(lim[k.k], 0.20), 2)} J</td><td>${lim[k.k + '_m'] != null ? (lim[k.k + '_m'] ? lim[k.k + '_m'] + ' m' : 'livre') : '—'}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="vazio">O campo ainda não informou os limites. Confirme na portaria antes de jogar.</p>'}
     ${txtBbs(c.bbs_aceitas) ? `<p><b>BBs aceitas:</b> ${txtBbs(c.bbs_aceitas)}</p>` : ''}
     ${(c.classes_aceitas || []).length ? `<p><b>Classes aceitas:</b> ${esc(txtClasses(c.classes_aceitas))}</p>` : ''}</div>`;

@@ -4,7 +4,7 @@
 
 const FORMATOS = {
   forfun: { nome: 'Forfun (jogo aberto)', curto: 'Forfun', txt: 'Qualquer jogador participa, sem equipe fixa. Placar por time na partida: baixas e objetivos.' },
-  torneio: { nome: 'Torneio (chaveamento)', curto: 'Torneio', txt: 'Equipes em chave sorteada: oitavas, quartas, semi e final. Quem vence avança até sobrar o campeão.' },
+  torneio: { nome: 'Torneio (chaveamento)', curto: 'Torneio', txt: 'Equipes em chave sorteada: oitavas, quartas, semi e final. Quem vence avança até sobrar o campeão. Os perdedores das semifinais disputam o 3º lugar.' },
   rei: { nome: 'Rei da Colina', curto: 'Rei da Colina', txt: 'Uma equipe fica na arena e enfrenta os desafiantes da fila. Quem vence continua; quem perde vai para o fim da fila.' },
   liga: { nome: 'Liga (pontos corridos)', curto: 'Liga', txt: 'Todos contra todos. Vitória, empate, derrota e objetivos somam pontos na tabela.' },
 };
@@ -14,7 +14,7 @@ const TELAS_FORMATO = {
   rei: ['Rei atual', 'Rei x desafiante', 'Fila de desafiantes', 'Mapa ao vivo', 'Recordes de sequência', 'Histórico de duelos', 'Destaques', 'Cronômetro', 'Campeão do dia', 'Visão geral'],
   liga: ['Classificação', 'Partida atual', 'Rodada atual', 'Próxima rodada', 'Mapa ao vivo', 'Ranking de operadores', 'Estatísticas por equipe', 'Cronômetro', 'Campeão', 'Visão geral'],
 };
-const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', rodada: 'Rodada', duelo: 'Duelo' };
+const NOME_FASE = { '16avos': '16 avos', oitavas: 'Oitavas', quartas: 'Quartas', semi: 'Semifinal', final: 'Final', terceiro: 'Disputa do 3º lugar', rodada: 'Rodada', duelo: 'Duelo' };
 // Relógio do confronto (duelo): tempo definido pelo Comando em formato_config.tempo_min
 const segConf = (c) => (c?.relogio_em ? Math.max(0, Math.floor(((c.pausado_em ? new Date(c.pausado_em) : new Date()) - new Date(c.relogio_em)) / 1000) - (c.segundos_pausados || 0)) : 0);
 const tempoConf = (f) => Number(f?.config?.tempo_min) || 0;
@@ -58,7 +58,9 @@ function calcFormato(f) {
   // Torneio: pódio
   const final = cs.find((c) => c.fase === 'final');
   const campeao = final?.vencedor || null, vice = final?.vencedor ? (final.vencedor === final.equipe_a ? final.equipe_b : final.equipe_a) : null;
-  const terceiros = cs.filter((c) => c.fase === 'semi' && c.vencedor).map((c) => (c.vencedor === c.equipe_a ? c.equipe_b : c.equipe_a));
+  // 3º lugar: quem vence a disputa do 3º; sem essa disputa (3 equipes ou chave antiga), os perdedores das semifinais
+  const disputa3 = cs.find((c) => c.fase === 'terceiro');
+  const terceiros = disputa3 ? (disputa3.vencedor ? [disputa3.vencedor] : []) : cs.filter((c) => c.fase === 'semi' && c.vencedor).map((c) => (c.vencedor === c.equipe_a ? c.equipe_b : c.equipe_a));
   return { eq, nome, cor, cs, atual, proximos, tabela, pts, rei: reiAtual, seq: reiAtual === rei ? seq : 0, recorde, vitorias, fila, campeao, vice, terceiros };
 }
 function rankingOperadores(registros = []) {
@@ -184,7 +186,7 @@ function desenharTelas(primeira, soRelogio) {
   const baixas = (fc) => regs.filter((r) => r.acao_chave === 'baixa' && r.faccao === fc).length;
   const feed = (lista) => (lista.length ? lista.slice(0, 16).map((r) => `<div class="tv-ev" style="--cor:${r.faccao ? corDoTime(r.faccao, times) : 'var(--borda-forte)'}"><span class="tv-ev-min">${relogio(r.segundo)}</span>
     <span class="tv-ev-txt">${r.acao_chave === 'baixa' ? `Baixa${r.operador ? ' de ' + esc((r.numero ? '#' + r.numero + ' ' : '') + r.operador) : ''}${r.alvo ? ' em ' + esc(r.alvo) : ''}` : r.acao_chave === 'objetivo' ? 'Objetivo: ' + esc(r.objetivo || 'cumprido') : r.acao_chave === 'infracao' ? 'Infração: ' + esc(r.infracao || '') : esc(r.acao_rotulo || r.descricao || r.tipo)}${r.faccao ? ` <em>${esc(r.faccao)}</em>` : ''}</span></div>`).join('') : '<p class="vazio">Os acontecimentos aparecem aqui em tempo real.</p>');
-  const placarTimes = `<div class="tf-times">${times.map((fc) => `<div class="tv-time" style="--cor:${corDoTime(fc, times)}"><b>${esc(fc)}</b><span class="tv-pts">${pontos(fc)}</span><span class="tv-bx">${baixas(fc)} ${baixas(fc) === 1 ? 'baixa' : 'baixas'}</span><span class="tv-ops">${d.operadores.filter((o) => o.faccao === fc).length} em campo</span></div>`).join('') || '<p class="vazio">Os times aparecem quando a partida começar.</p>'}</div>`;
+  const placarTimes = `<div class="tf-times">${times.map((fc) => `<div class="tv-time" style="--cor:${corDoTime(fc, times)}"><b>${esc(fc)}</b><span class="tv-pts">${pontos(fc)}</span>${p?.criterio === 'objetivo' ? `<span class="tv-bx">${regs.filter((r) => r.acao_chave === 'objetivo' && r.faccao === fc).length} obj.</span>` : `<span class="tv-bx">${baixas(fc)} ${baixas(fc) === 1 ? 'baixa' : 'baixas'}</span>`}<span class="tv-ops">${d.operadores.filter((o) => o.faccao === fc).length} em campo</span></div>`).join('') || '<p class="vazio">Os times aparecem quando a partida começar.</p>'}</div>`;
   const mapa = '<div class="tf-mapa" data-mapa></div>';
   const geral = `<div class="tf-geral"><div class="tf-geral-mapa"><div class="tf-mapa" data-mapa></div></div><div class="tf-geral-lado"><div class="tf-relogio-vivo"></div>${placarTimesMini()}<div class="tv-feed"><p class="rotulo">// Objetivos</p>${feed(d.registros.filter((r) => r.acao_chave === 'objetivo')).replace(/<p class="vazio">[^<]*<\/p>/, '<p class="vazio">Nenhum objetivo cumprido ainda.</p>')}</div></div></div>`;
   const relogioVivo = '<div class="tf-relogio-vivo"></div>';

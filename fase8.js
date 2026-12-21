@@ -31,7 +31,7 @@ async function jogoAoVivo(id) {
   app.innerHTML = `<a class="voltar" href="#/painel/evento/${id}">← ${esc(e.titulo)}</a>
     <span class="chip">${esc(e.modalidade)}</span><h1>Jogo ao vivo</h1>
     <div class="meta">${esc(e.campo.nome)} · ${dataBR(e.data_inicio)}</div>
-    ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}`).join(' · ');
+    ${(() => { const lim = e.limites_fps || e.campo.limites_fps || {}; const t = CLASSES_FPS.filter((k) => lim[k.k]).map((k) => `${k.rot} ${numBR(lim[k.k])}${lim[k.k + '_m'] ? ' (' + lim[k.k + '_m'] + ' m)' : ''}`).join(' · ');
       return `<p class="vazio">Limites de FPS ${e.limites_fps ? 'deste jogo' : '(padrão do campo)'}: ${t ? esc(t) + ' FPS com BB 0,20 g' : 'não informados'}</p>`; })()}
     ${conduz ? '<details class="caixa jg-times-caixa"><summary><h2>Montar os times</h2><span class="vazio">Quem já entrou pela portaria: toque no time de cada um</span></summary><div id="times-jogo"><p class="carregando">Carregando…</p></div></details>' : ''}
     <div id="jg-partidas"></div><div class="jg-grade"><div class="caixa" id="jg-ao-vivo"></div><div id="jg-painel"></div></div><div id="formato-ao-vivo"></div><div id="jg-mapa"></div>`;
@@ -104,7 +104,8 @@ async function jogoAoVivo(id) {
       ${partidas.length ? `<div class="jg-abas" role="tablist">${partidas.map((p) => `<button type="button" role="tab" aria-selected="${atual?.id === p.id}" class="${atual?.id === p.id ? 'ativa' : ''}" data-partida="${p.id}">${esc(p.nome)} <span class="chip ${STATUS_PARTIDA[p.status][1]}">${STATUS_PARTIDA[p.status][0]}</span></button>`).join('')}</div>` : '<p class="vazio">Nenhuma partida criada. Crie a primeira para liberar o cronômetro.</p>'}
       ${conduz ? `<details${partidas.length ? '' : ' open'}><summary>Nova partida</summary><form id="jg-nova" class="campos-form">
         <label>Nome da partida<input id="jn-nome" required maxlength="80" value="Partida ${partidas.length + 1}"></label>
-        <label>Duração prevista (minutos)<input type="number" id="jn-dur" min="1" max="2880" required value="${regra.duracao_min}"></label>
+        <label>Como a partida termina<select id="jn-crit"><option value="tempo">Por tempo (placar por pontos)</option><option value="objetivo">Por objetivo (vence quem cumprir mais vezes)</option></select></label>
+        <label><span id="jn-dur-rot">Duração prevista (minutos)</span><input type="number" id="jn-dur" min="1" max="2880" required value="${regra.duracao_min}"></label>
         <label>Facções (separe por vírgula)<input id="jn-fac" required value="${esc(regra.faccoes.join(', '))}"></label>
         <label>Objetivos da partida (um por linha; os pontos depois do sinal de igual)<textarea id="jn-obj" rows="3" placeholder="Ex.: Resgatar o refém = 100">${esc((regra.acoes || []).filter((a) => a.chave === 'objetivo' || a.chave === 'missao').map((a) => `${a.rotulo} = ${a.pontos}`).join('\n'))}</textarea></label>
         <label class="inline"><input type="checkbox" id="jn-baixas"${MODOS_COM_BAIXA.includes(e.modalidade) ? ' checked' : ''}> Contar baixas no placar</label>
@@ -114,6 +115,12 @@ async function jogoAoVivo(id) {
         <button class="btn" type="submit">Criar partida</button></form>
         </details>` : ''}</div>`;
     $$('[data-partida]').forEach((b) => b.addEventListener('click', async () => { atual = partidas.find((p) => p.id === b.dataset.partida); await carregar(); desenhar(); }));
+    // Por objetivo: a rodada vai até um time cumprir o objetivo; cada objetivo vale 1 e o placar é quantas vezes cada time cumpriu
+    $('#jn-crit')?.addEventListener('change', (ev) => {
+      const obj = ev.target.value === 'objetivo';
+      $('#jn-dur-rot').textContent = obj ? 'Tempo máximo do jogo (minutos)' : 'Duração prevista (minutos)';
+      if (obj) { $('#jn-baixas').checked = false; $('#jn-pf').value = 0; $('#jn-pm').value = 0; $('#jn-obj').value = 'Cumprir o objetivo = 1'; }
+    });
     $('#jg-nova')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const faccoes = $('#jn-fac').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
@@ -124,7 +131,7 @@ async function jogoAoVivo(id) {
           const [nome, pts] = l.split('='); const n = parseInt(String(pts || '').trim(), 10);
           return { nome: nome.trim().slice(0, 120), pontos: Number.isFinite(n) ? n : pontosObj };
         }).filter((o) => o.nome);
-        const [nova] = await q(sb.from('partidas').insert({ evento_id: id, nome: $('#jn-nome').value.trim(), ordem: partidas.length + 1, modalidade: e.modalidade, duracao_min: +$('#jn-dur').value, faccoes,
+        const [nova] = await q(sb.from('partidas').insert({ evento_id: id, nome: $('#jn-nome').value.trim(), ordem: partidas.length + 1, modalidade: e.modalidade, duracao_min: +$('#jn-dur').value, faccoes, criterio: $('#jn-crit').value,
           acoes: objetivos.length ? (regra.acoes || []).filter((a) => !CHAVES_LANCAMENTO.includes(a.chave)) : regra.acoes, objetivos,
           conta_baixas: $('#jn-baixas').checked, pontos_baixa: Math.max(0, parseInt($('#jn-pb').value, 10) || 0),
           pontos_morte: Math.max(0, parseInt($('#jn-pm').value, 10) || 0), pontos_falha: Math.max(0, parseInt($('#jn-pf').value, 10) || 0) }).select());
@@ -134,6 +141,7 @@ async function jogoAoVivo(id) {
   };
 
   const placar = () => Object.fromEntries((atual.faccoes || []).map((f) => [f, registros.filter((r) => (r.tipo === 'ponto' || r.tipo === 'ocorrencia') && !r.anulado && r.faccao === f).reduce((t, r) => t + (r.pontos || 0), 0)]));
+  const objetivosDe = (f) => registros.filter((r) => r.acao_chave === 'objetivo' && !r.anulado && r.faccao === f).length;
   const baixasDe = (f) => registros.filter((r) => (r.acao_chave === 'baixa' || r.acao_chave === 'rendicao') && !r.anulado && r.faccao === f).length;
   // Pontos de cada jogador: lançamentos com autor vão para ele; os do time sem autor são divididos por igual entre quem está no time
   const porJogador = () => {
@@ -168,6 +176,7 @@ async function jogoAoVivo(id) {
         <p class="vazio" id="jg-resta"></p>
         <div class="acoes jg-controles">${botoes}</div></div>
       <div class="jg-placar">${(p.faccoes || []).map((f) => `<div class="caixa jg-faccao"><h3>${esc(f)}</h3><b class="jg-pontos">${pl[f]}</b>
+        ${p.criterio === 'objetivo' ? `<span class="jg-baixas">${objetivosDe(f)} ${objetivosDe(f) === 1 ? 'objetivo cumprido' : 'objetivos cumpridos'}</span>` : ''}
         ${p.conta_baixas ? `<span class="jg-baixas">${baixasDe(f)} ${baixasDe(f) === 1 ? 'baixa' : 'baixas'}</span>` : ''}
         ${conduz && (p.status === 'em_andamento' || p.status === 'pausada') ? `<div class="acoes">${(p.acoes || []).filter((a) => !(p.objetivos || []).length || !CHAVES_LANCAMENTO.includes(a.chave)).map((a) => `<button class="btn sec mini" type="button" data-ponto="${esc(a.chave)}" data-faccao="${esc(f)}">${esc(a.rotulo)} ${a.pontos > 0 ? '+' : ''}${a.pontos}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>
       ${(() => { const lista = porJogador(); return lista.length ? `<details class="caixa jg-jogadores"><summary><h2>Pontos por jogador</h2><span class="vazio">o time é a soma dos jogadores</span></summary>
@@ -272,6 +281,8 @@ async function jogoAoVivo(id) {
     const s = segundosDaPartida(atual), total = atual.duracao_min * 60, resta = total - s;
     t.textContent = relogio(s);
     const r = $('#jg-resta');
+    const rodada = registros.filter((x) => x.acao_chave === 'objetivo' && !x.anulado).length + 1;
+    if (r && atual.criterio === 'objetivo') { r.textContent = atual.status === 'encerrada' ? 'Partida por objetivo encerrada: vence quem cumpriu o objetivo mais vezes.' : `Rodada ${rodada} · a rodada vai até um time cumprir o objetivo. Vence quem cumprir mais vezes${atual.duracao_min ? ` (tempo máximo ${atual.duracao_min} min)` : ''}.`; t.classList.toggle('estourado', resta < 0 && atual.status !== 'encerrada'); return; }
     if (r) r.textContent = atual.status === 'preparada' ? `Duração prevista: ${atual.duracao_min} min.` : resta >= 0 ? `Faltam ${relogio(resta)} do tempo previsto (${atual.duracao_min} min).` : `Tempo previsto estourado em ${relogio(-resta)}.`;
     t.classList.toggle('estourado', resta < 0 && atual.status !== 'encerrada');
   };
