@@ -2189,3 +2189,6 @@ body { background-image: url('assets/textura.svg'); background-size: 1024px 1024
 .trava-ic { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--painel-2); border: 1px solid var(--borda-forte); }
 .fm-tipos .adm-papel.travado { opacity: .55; }
 .fm-tipos .adm-papel.travado small.trava-tag { color: var(--caqui-claro); font-weight: 700; }
+/* Escolha do time dentro da compra */
+.times-compra .tm-ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+p.times-compra { font-size: .8rem; margin: 6px 0; }

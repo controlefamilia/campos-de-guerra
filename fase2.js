@@ -128,6 +128,17 @@ async function evento(id) {
   });
   const form = $('#comprar');
   if (!form) return;
+  // Times do jogo: o Comando define se é automático, se o jogador escolhe aqui ou se a equipe monta no campo
+  const modoT = (await q(sb.from('eventos').select('escolha_time').eq('id', id).maybeSingle()).catch(() => null))?.escolha_time;
+  const timesC = modoT === 'online' ? await q(sb.rpc('times_do_jogo', { p_evento: id })).catch(() => []) : [];
+  const caixaOp = $('.operadores-compra', form);
+  if (modoT === 'online' && timesC.length) {
+    caixaOp.insertAdjacentHTML('afterend', `<div class="grupo-radio times-compra"><b>Escolha seu time</b>${timesC.map((t) => { const cheio = t.vagas && t.ocupadas >= t.vagas;
+      return `<label class="inline"><input type="radio" name="time-compra" value="${t.id}"${cheio ? ' disabled' : ''}> <span><i class="tm-ponto" style="background:${esc(t.cor)}"></i>${esc(t.nome)} <span class="vazio">${t.ocupadas}${t.vagas ? '/' + t.vagas : ''}${cheio ? ' · completo' : ''}</span></span></label>`; }).join('')}
+      <span class="vazio">Vale para todos desta compra. O Comando pode reorganizar os times para equilibrar o jogo.</span></div>`);
+  } else if (modoT === 'automatico' || modoT === 'campo' || modoT === 'nenhuma') {
+    caixaOp.insertAdjacentHTML('afterend', `<p class="vazio times-compra">${modoT === 'automatico' ? 'Times automáticos: você entra no time com menos gente. O Comando pode reorganizar depois.' : 'Os times deste jogo são montados pela equipe do campo, depois da entrada pela portaria.'}</p>`);
+  }
   const precoAtual = () => { const r = $('input[name=lote]:checked'); return r ? +r.dataset.preco : e.preco_centavos; };
   const maxOp = Math.max(1, Math.min(limite, livres));
   const ops = [{ id: user.id, nome: perfil?.nome || 'Você', eu: true }];
@@ -173,6 +184,8 @@ async function evento(id) {
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (!ops.length) return aviso('Adicione ao menos um operador.', true);
+    const timeSel = $('input[name=time-compra]:checked', form)?.value;
+    if ($('input[name=time-compra]', form) && !timeSel) return aviso('Escolha o seu time.', true);
     const botao = $('button[type=submit]', form); botao.disabled = true;
     const precoSel = Number($('input[name=lote]:checked')?.dataset.preco ?? precoBase);
     rastrear('iniciar_compra', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length });
@@ -180,7 +193,12 @@ async function evento(id) {
       const metodo = $('input[name=metodo]:checked')?.value;
       const forma = online ? (metodo === 'dinheiro' ? 'dinheiro' : 'pix') : $('input[name=forma]:checked').value;
       if (online && metodo !== 'dinheiro') { try { sessionStorage.setItem('pagar-agora', JSON.stringify({ evento: id, metodo, em: Date.now() })); } catch { /* segue */ } }
-      await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: forma, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
+      const novos = await q(sb.rpc('comprar_ingressos', { p_evento: id, p_forma: forma, p_titulares: ops.map((o) => o.id), p_lote: $('input[name=lote]:checked')?.value || null }));
+      if (timeSel) {
+        let falhou = '';
+        for (const ing of novos || []) { try { await q(sb.rpc('escolher_time', { p_ingresso: ing.id, p_time: timeSel })); } catch (err) { falhou = err.message; } }
+        if (falhou) aviso(falhou + ' Escolha outro time em Meus ingressos.', true);
+      }
       rastrear('reservar', { id, nome: e.titulo, centavos: precoSel * ops.length, qtd: ops.length, transacao: id + ':' + Date.now() });
       aviso(ops.length > 1 ? 'Vagas reservadas. Veja o pagamento em Meus ingressos.' : 'Vaga reservada. Veja o pagamento em Meus ingressos.');
       ir('#/ingressos');
