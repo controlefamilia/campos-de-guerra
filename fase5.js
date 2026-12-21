@@ -58,7 +58,7 @@ async function carreiraBloco(seletor, nickname) {
     <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}">${medalhaIcone(m.raridade, m.nome)}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
     ${c.extrato ? `<details><summary>Extrato de pontos</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Jogo</th><th>Motivo</th><th>Pontos</th></tr></thead><tbody>
       ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${esc(l.motivo || '')}${l.libera_em && new Date(l.libera_em) > new Date() ? ` <span class="chip alerta">libera em ${diaBR(l.libera_em)}</span>` : ''}</td><td>${l.xp > 0 ? '+' : ''}${num(l.xp)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
-      <p class="vazio">Pontos só nascem de presença registrada na portaria, resultado publicado e compras pelo site, e liberam depois do prazo de contestação. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
+      <p class="vazio">A patente sobe só com pontos de jogo: presença registrada na portaria, resultado publicado, objetivos, fair play, destaque e campeonato. Compras pelo site contam só para o saldo de trocas. Os pontos liberam depois do prazo de contestação. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
 }
 
 async function hallPage() {
@@ -107,7 +107,7 @@ async function gamificacao() {
   ]);
   const r = regras.find((x) => x.ativa) || regras[0];
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Gamificação</h1>
-    <div class="caixa"><h2>Pontos do site</h2><p class="vazio">Desde a conta única, XP e pontos da loja são a mesma conta: o acumulado define a patente e o saldo vale para trocas. As regras de quanto cada coisa vale ficam em <a href="#/painel/pontos">Pontos e loja de trocas</a>.</p></div>
+    <div class="caixa"><h2>Pontos do site</h2><p class="vazio">Desde a conta única, XP e pontos da loja são a mesma conta: os pontos de jogo definem a patente, e o saldo (pontos de jogo e compras pelo site) vale para trocas. As regras de quanto cada coisa vale ficam em <a href="#/painel/pontos">Pontos e loja de trocas</a>.</p></div>
     <details class="caixa"><summary><h2>Regras antigas de XP</h2><span class="vazio">só histórico</span></summary><h3>Regras de XP <span class="vazio">versão ${r.versao}</span></h3>
       <p class="sub">Os valores do documento são propostas: ajuste como quiser. Salvar cria uma nova versão; a anterior fica guardada. XP nunca vem de compra ou de dinheiro.</p>
       <form id="gm-xp"><div class="campos-form">${PESOS_XP.map(([k, rot]) => `<label>${rot} (XP)<input type="number" min="0" max="9999" step="1" data-peso="${k}" value="${r.pesos[k] ?? 0}" required></label>`).join('')}
