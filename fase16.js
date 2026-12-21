@@ -5,6 +5,40 @@
    - Admin Master: preços, benefícios e cotas de patrocínio (com link de pagamento), e a lista de assinaturas. */
 
 let cicloPlanos = 'mensal';
+
+// O que cada pacote do dono de campo libera, com a explicação que abre ao tocar no item.
+// "de" = primeiro plano que tem o recurso (cabo < sargento < capitao). A mesma lista alimenta as travas por plano.
+const ORDEM_PLANO = { cabo: 1, sargento: 2, capitao: 3 };
+const RECURSOS_CAMPO = [
+  { de: 'cabo', t: 'Página do campo no site e no app', x: 'O seu campo ganha uma página própria com fotos, endereço com mapa, regras, contato e as avaliações dos jogadores. Ela aparece nas buscas do site e do Google e tem um link curto para mandar no WhatsApp e no Instagram.' },
+  { de: 'cabo', t: 'Agenda de jogos publicada', x: 'Você cria cada jogo com data, horário, modalidade, vagas, valor e regras. O jogo aparece na agenda do site e do app, e quem segue o seu campo recebe aviso de jogo novo.' },
+  { de: 'cabo', t: 'Venda de ingressos online', x: 'O jogador reserva pelo site ou pelo app e paga pela chave Pix do campo, enviando o comprovante, ou paga na portaria. A equipe confirma o pagamento no painel e o ingresso com QR Code chega para o jogador.' },
+  { de: 'cabo', t: 'Portaria automática com QR Code', x: 'Cada ingresso tem um QR Code. Na entrada, a equipe lê o código pelo celular e o sistema confere na hora se está pago, se o termo foi aceito e se o menor de idade tem responsável. Funciona até sem internet e sincroniza quando o sinal volta.' },
+  { de: 'cabo', t: 'Termo de responsabilidade digital', x: 'O jogador aceita o termo do seu campo pelo celular antes do jogo. Fica registrado com data e hora, sem papel e sem fila na entrada.' },
+  { de: 'cabo', t: 'Cronagem de réplicas', x: 'A equipe registra a medição de cada réplica antes do jogo, ligada ao jogador. Fica o histórico de quem cronou e com qual resultado.' },
+  { de: 'cabo', t: 'Jogo ao vivo no formato Forfun', x: 'Para qualquer tipo de jogo: SAR, MilSim, CQB, Speedsoft e outros. Cronômetro, lados (Alfa, Bravo), objetivos da missão, mapa e registro de cada lance pelo celular do árbitro.' },
+  { de: 'cabo', t: 'Pontos por jogador e soma do time', x: 'Cada jogo já vem com a pontuação pronta: +1 por baixa, objetivo cumprido e missão concluída, e −1 por morte, falha de objetivo e infração. Cada ponto vai para o jogador que fez, e o lado soma os pontos dos seus jogadores. Os objetivos da missão podem ter valores próprios.' },
+  { de: 'cabo', t: 'Resultados e pontos no site', x: 'No fim, o resultado fica publicado com os pontos de cada jogador e de cada lado. Os jogadores ganham pontos no site, sobem de patente e trocam por prêmios, o que traz eles de volta ao seu campo.' },
+  { de: 'cabo', t: 'Advertências, expulsões e ocorrências', x: 'Registre advertências e expulsões por jogador, com motivo. O bloqueio vale para novas compras no seu campo. As ocorrências durante o jogo podem ter foto.' },
+  { de: 'cabo', t: 'Usuários para a equipe', x: 'Logins para você e para a sua equipe (portaria, árbitros, financeiro), cada um só com as permissões que você escolher. Se precisar de mais, cada usuário extra custa R$ 29,90 por mês.', usuarios: true },
+  { de: 'sargento', t: 'Pagamento online automático', x: 'O jogador paga o ingresso por Pix, débito ou crédito dentro do site ou do app. O dinheiro cai direto na conta Asaas do campo e o ingresso é liberado sozinho, sem conferir comprovante. Para ligar, é só colar a chave de API do Asaas do campo.' },
+  { de: 'sargento', t: 'Financeiro completo', x: 'Lance receitas e despesas, cadastre as despesas fixas (aluguel, luz, funcionários) e veja o lucro e a margem de cada mês em gráficos. As vendas de ingresso entram sozinhas, sem digitar.' },
+  { de: 'sargento', t: 'Modalidade Rei da Colina', x: 'Uma equipe fica na arena e enfrenta a fila de desafiantes. O sistema sorteia a fila, marca o tempo de cada duelo com aviso no fim, conta as coroas e trata o empate: as duas saem e entram as próximas.' },
+  { de: 'sargento', t: 'Modalidade Liga (pontos corridos)', x: 'Todos contra todos. O sistema monta as rodadas e a tabela: vitória 3, empate 1, derrota 0, com desempate pelo saldo de pontos de jogo.' },
+  { de: 'capitao', t: 'Modalidade Torneio (chave)', x: 'Mata-mata com chave sorteada: oitavas, quartas, semifinal e final. Quem vence avança sozinho na chave até sair o campeão.' },
+  { de: 'capitao', t: 'Aluguel de equipamento', x: 'Cadastre réplicas, coletes e acessórios com estoque. O jogador reserva e paga online antes do jogo, a equipe libera na hora e o sistema controla a devolução no prazo que você definir. Os aluguéis entram sozinhos no financeiro.' },
+  { de: 'capitao', t: 'Transmissão ao vivo na TV ou projetor', x: 'Mostre na TV ou projetor do próprio evento o placar, o cronômetro, o mapa com os jogadores, a fila do Rei da Colina e a chave do torneio, atualizados ao vivo.' },
+  { de: 'capitao', t: 'Fidelidade e campanhas', x: 'Crie campanhas para os jogadores voltarem: a cada tantos jogos, um benefício no seu campo, entregue pelo próprio sistema.' },
+  { de: 'capitao', t: 'Até 3 campos na mesma conta', x: 'Se você tem mais de uma unidade, administre até 3 campos com o mesmo login, cada um com a sua página, jogos e equipe.' },
+  { de: 'capitao', t: 'Suporte prioritário no WhatsApp', x: 'Atendimento na frente da fila pelo WhatsApp da nossa equipe, inclusive em dia de evento.' },
+];
+const VALE_TODOS = [
+  { t: '7 dias grátis com tudo liberado', x: 'Cadastre-se como Comando com CPF ou CNPJ e use o sistema completo por 7 dias, sem cartão. No fim, você escolhe o plano e continua de onde parou: nada se perde.' },
+  { t: 'Plano anual com 2 meses grátis', x: 'No anual você paga 10 meses e usa 12. A cobrança vem uma vez por ano.' },
+  { t: 'Troque de plano quando quiser', x: 'Subiu o movimento? Troque de pacote pelo painel a qualquer momento. O novo pacote vale assim que o primeiro pagamento dele cair, e a assinatura anterior para de ser cobrada na mesma hora.' },
+  { t: 'Nada trava no meio do jogo', x: 'Se você trocar para um plano menor, os ingressos já vendidos e os aluguéis em andamento continuam valendo. Só as vendas novas seguem o plano novo.' },
+];
+const itemPlano = (r, usuarios) => `<details class="pl3-item"><summary><span>${esc(r.usuarios && usuarios ? `${usuarios} usuários para a equipe` : r.t)}</span></summary><p>${esc(r.x)}</p></details>`;
 const ROT_FORMA = { pix: 'Pix Automático', cartao: 'cartão de crédito recorrente', boleto: 'boleto no WhatsApp' };
 async function formasAtivas() {
   const l = await q(sb.from('formas_pagamento_planos').select('forma, ativo').order('ordem')).catch(() => []);
@@ -54,25 +88,76 @@ async function planosPagina(consulta) {
       <button class="btn grande" type="button" data-assinar="${p.codigo}">Assinar ${cicloPlanos === 'anual' ? 'anual' : 'mensal'}</button>
       <ul class="plano-lista">${p.beneficios.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></article>`;
   };
-  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', `Escolha o plano, pague com ${listaFormas(formas)} e receba o acesso por e-mail.`)}
+  const anterior = { sargento: 'Cabo', capitao: 'Sargento' };
+  const cartaoCampo = (p) => {
+    const v = precoCiclo(p, cicloPlanos), eco = p.preco_mensal_centavos * 12 - v, meus = RECURSOS_CAMPO.filter((r) => r.de === p.codigo || (r.usuarios && p.codigo !== 'cabo'));
+    return `<article class="pl3${p.destaque ? ' destaque' : ''}" id="plano-${p.codigo}">
+      ${p.destaque ? '<span class="pl3-selo">Mais escolhido</span>' : ''}
+      <h3>${esc(p.nome)}</h3><p class="pl3-sub">${esc(p.subtitulo || '')}</p>
+      <p class="pl3-preco"><b>${brlInteiro(v)}</b><span>${cicloPlanos === 'anual' ? '/ano' : '/mês'}</span></p>
+      <p class="pl3-nota">${cicloPlanos === 'anual' ? `Equivale a ${brl(Math.round(v / 12))} por mês · economia de ${brlInteiro(eco)}` : `Ou ${brlInteiro(precoCiclo(p, 'anual'))} por ano, com ${p.meses_gratis_anual} meses grátis`}</p>
+      <p class="pl3-usu"><b>${p.usuarios_inclusos} usuários</b> · usuário extra ${extra ? brl(extra.preco_mensal_centavos) : 'R$ 29,90'}/mês</p>
+      <div class="pl3-botoes"><a class="btn" href="#/teste-gratis?plano=${p.codigo}">Testar grátis</a><button class="btn sec" type="button" data-assinar="${p.codigo}">Assinar</button></div>
+      <p class="pl3-titulo">${anterior[p.codigo] ? `Tudo do ${anterior[p.codigo]}, mais:` : 'O que vem no plano:'} <small>toque para ver a explicação</small></p>
+      <div class="pl3-lista">${meus.map((r) => itemPlano(r, p.usuarios_inclusos)).join('')}</div></article>`;
+  };
+  const tabelaComparar = () => `<div class="tabela-box pl3-comparar"><table class="manter-tabela"><thead><tr><th>Recurso</th>${comando.map((p) => `<th class="num">${esc(p.nome)}</th>`).join('')}</tr></thead><tbody>
+    <tr><td>Usuários</td>${comando.map((p) => `<td class="num">${p.usuarios_inclusos}</td>`).join('')}</tr>
+    ${RECURSOS_CAMPO.filter((r) => !r.usuarios).map((r) => `<tr><td>${esc(r.t)}</td>${comando.map((p) => `<td class="num">${(ORDEM_PLANO[p.codigo] || 9) >= ORDEM_PLANO[r.de] ? '<span class="pl3-sim" aria-label="Sim">✓</span>' : '<span class="pl3-nao" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
+    <tr><td>Preço por mês</td>${comando.map((p) => `<td class="num"><b>${brlInteiro(p.preco_mensal_centavos)}</b></td>`).join('')}</tr></tbody></table></div>`;
+  app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', `Teste 7 dias grátis, sem cartão. Depois, pague com ${listaFormas(formas)}.`)}
+    <p class="planos-conversar"><a href="#falar" id="ir-falar">Prefere conversar antes de assinar? Fale com a nossa equipe</a></p>
     <div class="planos-chave" role="group" aria-label="Forma de cobrança">
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
       <button type="button" class="${cicloPlanos === 'anual' ? 'ativa' : ''}" data-ciclo="anual" aria-pressed="${cicloPlanos === 'anual'}">Anual${gratis ? ` <small>${gratis} meses grátis</small>` : ''}</button></div>
-    <section class="planos-bloco" id="comando"><p class="rotulo">// Para donos de campo</p><h2>Plano Comando</h2>
-      <div class="planos-grade um">${comando.map(cartao).join('')}</div></section>
+    <section class="planos-bloco" id="comando"><p class="rotulo">// Para donos de campo</p><h2>Escolha o pacote do seu campo</h2>
+      <p class="vazio planos-intro">Os três pacotes vendem ingressos online e têm portaria automática; o pagamento online automático começa no Sargento. Toque em cada item para ver o que ele faz.</p>
+      <div class="pl3-grade">${comando.map(cartaoCampo).join('')}</div>
+      <div class="caixa pl3-todos"><h3>Vale para todos os pacotes</h3><div class="pl3-lista">${VALE_TODOS.map((r) => itemPlano(r)).join('')}</div></div>
+      <details class="caixa pl3-cmp"><summary>Comparar os pacotes lado a lado</summary>${tabelaComparar()}</details></section>
     ${eventos.length ? `<section class="planos-bloco" id="eventos"><p class="rotulo">// Campeonatos e eventos</p><h2>Vai fazer um campeonato ou evento?</h2>
       <p class="vazio planos-intro">Use o sistema só para o seu evento: ingressos, portaria, ao vivo e financeiro, com a nossa equipe junto no dia.</p>
       <div class="planos-grade um">${eventos.map(cartaoEvento).join('')}</div></section>` : ''}
     <section class="planos-bloco" id="lojistas"><p class="rotulo">// Para lojistas</p><h2>Planos para lojas</h2>
       <div class="planos-grade">${lojas.map(cartao).join('')}</div></section>
+    <section class="caixa planos-falar" id="falar"><p class="rotulo">// Prefere conversar antes?</p><h2>Fale com a nossa equipe</h2>
+      <p class="vazio">Deixe seu contato e a gente chama você no WhatsApp para mostrar o sistema funcionando no seu campo.</p>
+      <form id="int-form" class="campos-form" novalidate>
+        <label>Seu nome<input id="int-nome" required maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
+        <label>WhatsApp com DDD<input id="int-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000" value="${esc(perfil?.telefone || '')}"></label>
+        <label>Cidade<input id="int-cidade" maxlength="80" value="${esc(perfil?.cidade || '')}"></label>
+        <label>Estado (UF)<input id="int-uf" maxlength="2" placeholder="MG" autocapitalize="characters" value="${esc(perfil?.uf || '')}"></label>
+        <label>Nome do campo ou evento<input id="int-campo" maxlength="120"></label>
+        <label>Jogos por mês<select id="int-jogos"><option value="">Escolha</option><option>Ainda não tenho campo</option><option>1 a 2 por mês</option><option>3 a 4 por mês</option><option>5 ou mais por mês</option><option>Só eventos e campeonatos</option></select></label>
+        <label class="int-largo">Quer contar algo? (opcional)<textarea id="int-msg" maxlength="600" rows="2"></textarea></label>
+        <button class="btn" type="submit">Quero falar com a equipe</button>
+      </form>
+      <p class="vazio int-lgpd">Usamos esses dados só para entrar em contato sobre os planos. <a href="#/privacidade">Privacidade</a></p></section>
     <section class="caixa planos-como"><h2>Como funciona</h2><ol class="passos">
+      <li><b>Teste 7 dias grátis:</b> crie a sua conta, informe o CPF ou CNPJ e use tudo, sem cartão.</li>
       <li><b>Escolha o plano</b> e a forma de cobrança: mensal, ou anual com ${gratis} meses grátis.</li>
       <li><b>Escolha como pagar:</b> ${listaFormas(formas)}. A cobrança se repete sozinha, sem você precisar lembrar.</li>
-      <li><b>Receba o acesso por e-mail</b> assim que o pagamento for confirmado e faça o seu cadastro.</li>
+      <li><b>Acesso na hora:</b> quem já está no teste continua usando assim que o pagamento é confirmado. Quem assina direto recebe o cadastro por e-mail.</li>
       <li><b>Renovação automática:</b> no mensal, a cobrança chega todo mês. No anual, só no ano seguinte.</li></ol>
       <p class="vazio">Dúvidas antes de assinar? <a href="#/privacidade">Política de privacidade</a> · <a href="#/termos">Termos de uso</a> · <a href="#/cancelamento">Cancelamento</a></p></section>`;
   $$('[data-ciclo]').forEach((b) => b.addEventListener('click', () => { cicloPlanos = b.dataset.ciclo; const y = window.scrollY; planosPagina(consulta).then(() => window.scrollTo(0, y)); }));
+  $('#int-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.currentTarget, bt = $('[type=submit]', f);
+    if ($('#int-nome', f).value.trim().length < 2) { $('#int-nome', f).focus(); return aviso('Informe o seu nome.', true); }
+    if ($('#int-fone', f).value.replace(/\D/g, '').length < 10) { $('#int-fone', f).focus(); return aviso('Informe um WhatsApp com DDD.', true); }
+    bt.disabled = true; bt.textContent = 'Enviando…';
+    try {
+      const o = typeof origemDaVisita === 'function' ? origemDaVisita() : {};
+      await q(sb.rpc('registrar_interesse', { p: { nome: $('#int-nome', f).value, whatsapp: $('#int-fone', f).value, cidade: $('#int-cidade', f).value, uf: $('#int-uf', f).value,
+        campo_nome: $('#int-campo', f).value, jogos_mes: $('#int-jogos', f).value, mensagem: $('#int-msg', f).value, email: user?.email || '',
+        sessao: (() => { try { return sessionStorage.getItem('cb_sessao') || ''; } catch { return ''; } })(), origem: o.origem || '', utm_campaign: o.utm_campaign || '' } }));
+      $('#falar').innerHTML = '<p class="rotulo">// Contato recebido</p><h2>Obrigado! Em breve falamos com você</h2><p class="vazio">Nossa equipe vai chamar você no WhatsApp informado. Se preferir, já pode assinar o plano acima.</p>';
+      if (typeof rastrear === 'function') rastrear('interessado');
+    } catch (e) { bt.disabled = false; bt.textContent = 'Quero falar com a equipe'; aviso(e.message, true); }
+  });
   $$('[data-assinar]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/assinar/${b.dataset.assinar}${b.dataset.assinar === 'evento' ? '' : `?ciclo=${cicloPlanos}`}`; }));
+  $('#ir-falar').addEventListener('click', (e) => { e.preventDefault(); $('#falar').scrollIntoView({ behavior: 'smooth' }); });
   const alvo = new URLSearchParams(consulta || '').get('para');
   if (alvo === 'lojistas' || alvo === 'eventos') setTimeout(() => $('#' + alvo)?.scrollIntoView({ behavior: 'smooth' }), 60);
 }
@@ -90,6 +175,7 @@ async function checkoutPagina(codigo, consulta) {
   const foto = p.publico === 'loja' ? FOTOS_CAPA.lojas : FOTOS_CAPA.operadores;
   const forma = (k, ic, t, d, marcado) => `<label class="co-forma"><input type="radio" name="co-forma" value="${k}"${marcado ? ' checked' : ''}>
       <span class="co-forma-ic"><i class="ck-ic ${ic}" aria-hidden="true"></i></span><span class="co-forma-txt"><b>${t}</b><small>${d}</small></span></label>`;
+  const minhaOrgCo = user && p.publico === 'comando' ? await q(sb.rpc('minha_org_resumo')).catch(() => null) : null;
   app.innerHTML = `<section class="co">
     <aside class="co-foto">
       <img src="${fotoBanco(foto.base, 1000)}" alt="" style="object-position:${foto.pos || '50% 40%'}" decoding="async" fetchpriority="high">
@@ -112,8 +198,8 @@ async function checkoutPagina(codigo, consulta) {
         <h2>${unico ? 'Finalize sua compra' : 'Finalize sua assinatura'}</h2>
         <div class="co-grade">
           <label class="co-largo">Nome completo ou razão social<input id="co-nome" required minlength="3" maxlength="120" autocomplete="name" value="${esc(perfil?.nome || '')}"></label>
-          <label>CPF ou CNPJ<input id="co-doc" required inputmode="numeric" maxlength="18" placeholder="Só números"></label>
-          <label>WhatsApp com DDD<input id="co-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000"></label>
+          <label>CPF ou CNPJ<input id="co-doc" required inputmode="numeric" maxlength="18" placeholder="Só números" value="${esc(minhaOrgCo?.documento || '')}"></label>
+          <label>WhatsApp com DDD<input id="co-fone" required inputmode="tel" maxlength="20" autocomplete="tel" placeholder="34 99999-0000" value="${esc(perfil?.telefone || '')}"></label>
           <label class="co-largo">E-mail (o acesso chega por aqui)<input type="email" id="co-email" required maxlength="120" autocomplete="email" value="${esc(user?.email || '')}"></label>
         </div>
         <p class="co-titulo">Forma de pagamento · ${unico ? 'pagamento único' : ciclo === 'anual' ? 'renova todo ano' : 'cobrança automática todo mês'}</p>
@@ -202,7 +288,7 @@ async function planosAdmin() {
   const linha = (p) => `<tr><td data-rot="Plano"><b>${esc(p.nome)}</b><br><small class="vazio">${PUBLICO_PLANO[p.publico]}${p.ativo ? '' : ' · desativado'}</small></td>
     <td data-rot="Mensal">${p.cobranca === 'unica' ? `${brl(p.preco_mensal_centavos)}<br><small class="vazio">único · ${p.meses_validade || 1} meses</small>` : `${brl(p.preco_mensal_centavos)}${p.publico === 'adicional' ? '<br><small class="vazio">por usuário · mensal ou 1 mês</small>' : ''}`}${p.usuarios_inclusos && p.publico !== 'adicional' ? `<br><small class="vazio">${p.usuarios_inclusos} usuários</small>` : ''}</td>
     <td data-rot="Anual">${p.cobranca === 'recorrente' ? `${brl(precoCiclo(p, 'anual'))}<br><small class="vazio">${p.meses_gratis_anual} meses grátis</small>` : '<span class="vazio">—</span>'}</td>
-    <td><div class="acoes"><button class="btn sec mini" type="button" data-pl-editar="${p.codigo}">Editar</button>${p.publico === 'patrocinio' ? `<button class="btn mini" type="button" data-pl-link="${p.codigo}">Gerar link de pagamento</button>` : ''}</div></td></tr>`;
+    <td><div class="acoes">${['comando', 'evento', 'loja'].includes(p.publico) ? `<label class="chave-liga pl-chave"><input type="checkbox" data-pl-ativo="${p.codigo}"${p.ativo ? ' checked' : ''}><span class="chave-trilho" aria-hidden="true"></span><span><b>No site</b><small>${p.ativo ? 'Ligado' : 'Desligado'}</small></span></label>` : ''}<button class="btn sec mini" type="button" data-pl-editar="${p.codigo}">Editar</button>${p.publico === 'patrocinio' ? `<button class="btn mini" type="button" data-pl-link="${p.codigo}">Gerar link de pagamento</button>` : ''}</div></td></tr>`;
   const ativas = assin.filter((a) => a.status === 'ativa');
   // Recorrente: só o que se repete (mensal e anual); evento e usuário extra de 1 mês são pagamento único
   const mrr = ativas.filter((a) => a.ciclo !== 'unico').reduce((t, a) => t + (a.ciclo === 'anual' ? Math.round(a.valor_centavos / 12) : a.valor_centavos), 0);
@@ -230,6 +316,10 @@ async function planosAdmin() {
     catch (e) { c.checked = !c.checked; falha(e); }
   }));
   $$('[data-pl-editar]').forEach((b) => b.addEventListener('click', () => editarPlano(planos.find((p) => p.codigo === b.dataset.plEditar))));
+  $$('[data-pl-ativo]').forEach((c) => c.addEventListener('change', async () => {
+    try { await q(sb.from('planos_venda').update({ ativo: c.checked, atualizado_em: new Date().toISOString() }).eq('codigo', c.dataset.plAtivo)); c.closest('label').querySelector('small').textContent = c.checked ? 'Ligado' : 'Desligado'; aviso(c.checked ? 'Plano ligado: aparece no site.' : 'Plano desligado: saiu do site.'); }
+    catch (e) { c.checked = !c.checked; falha(e); }
+  }));
   $('#pl-nova-cota').addEventListener('click', () => editarPlano({ publico: 'patrocinio', nome: '', preco_mensal_centavos: 0, meses_gratis_anual: 2, beneficios: [], ativo: true, ordem: 50 }));
   $$('[data-pl-link]').forEach((b) => b.addEventListener('click', () => { const p = planos.find((x) => x.codigo === b.dataset.plLink);
     formCobrancaAsaas({ origem: 'avulsa', categoria: 'patrocinio', descricao: `Patrocínio ${p.nome} · Airsoft Base Brasil`, valor_centavos: p.preco_mensal_centavos, aoCriar: planosAdmin }); }));
@@ -285,22 +375,25 @@ async function planoUsuariosPainel(alvo) {
   const preco = extra?.preco_mensal_centavos || 2990;
   alvo.innerHTML = comLimite.map((o) => {
     const semLimite = o.limite == null, cheio = !semLimite && o.usados >= o.limite, pct = semLimite ? 0 : Math.min(100, Math.round(o.usados / o.limite * 100));
-    const selo = o.vitalicio ? '<span class="chip ok">Plano vitalício · cortesia</span>' : o.gratis_ate && !o.pago_ate ? `<span class="chip ok">Grátis até ${diaPlano(o.gratis_ate)}</span>` : o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${diaPlano(o.pago_ate)}</span>` : '';
+    const selo = o.vitalicio ? '<span class="chip ok">Plano vitalício · cortesia</span>' : o.gratis_ate && !o.pago_ate ? `<span class="chip alerta">Teste grátis até ${diaPlano(o.gratis_ate)}</span>` : o.pago_ate ? `<span class="chip ${cheio ? 'alerta' : 'ok'}">Válido até ${diaPlano(o.pago_ate)}</span>` : '';
     const extras = (o.extras || []).map((x) => `<li><span>${x.quantidade} usuário${x.quantidade > 1 ? 's' : ''} · ${x.ciclo === 'unico' ? 'só por 1 mês' : 'todo mês'}</span>
       <span class="vazio">${x.status === 'aguardando' ? 'aguardando pagamento' : x.status === 'cancelada' ? `cancelado · vale até ${diaPlano(x.pago_ate)}` : `ativo até ${diaPlano(x.pago_ate)}`}</span>
       ${x.ciclo === 'mensal' && x.status !== 'cancelada' ? `<button class="btn sec mini" type="button" data-cancelar-extra="${x.id}">Cancelar</button>` : ''}</li>`).join('');
-    return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || (o.vitalicio || o.gratis_ate ? 'Cortesia' : 'Plano'))} · ${esc(o.nome)}</h2></div>${selo}</div>
+    return `<div class="caixa plano-usuarios-caixa"><div class="linha"><div><p class="rotulo">// Plano e usuários</p><h2>${esc(o.plano_nome || (o.vitalicio ? 'Cortesia' : o.gratis_ate && !o.pago_ate ? 'Teste grátis' : 'Plano'))} · ${esc(o.nome)}</h2></div>${selo}</div>
       ${semLimite ? `<div class="pu-uso"><b>${o.usados}</b><span>usuários em uso (Comando e equipe) · sem limite</span></div>`
         : `<div class="pu-uso"><b>${o.usados} de ${o.limite}</b><span>usuários em uso (Comando e equipe)</span><i style="--pct:${pct}%" class="${cheio ? 'cheio' : ''}"></i></div>`}
       ${extras ? `<ul class="pu-extras">${extras}</ul>` : ''}
-      ${semLimite ? (o.gratis_ate && !o.vitalicio && !o.pago_ate ? `<p class="vazio">A cortesia vale até ${diaPlano(o.gratis_ate)}. Para continuar depois disso, assine o plano Comando em <a href="${RAIZ}#/planos">Planos</a>.</p>` : '')
+      ${semLimite ? (o.gratis_ate && !o.vitalicio && !o.pago_ate ? `<p class="vazio">O teste grátis vale até ${diaPlano(o.gratis_ate)}, com tudo liberado. Para continuar depois disso, escolha o seu pacote: o acesso não para e nada se perde.</p><div class="acoes"><a class="btn mini" href="${RAIZ}#/planos">Escolher meu plano</a></div>` : '')
       : o.pode_comprar ? `<form class="pu-form" data-org="${o.id}">
         <label>Usuários extras<select name="qtd">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
         <label>Por quanto tempo<select name="modo"><option value="mensal">Fixo todo mês</option><option value="mes">Só por 1 mês</option></select></label>
         <label>Pagamento<select name="forma">${formas.map((f) => `<option value="${f}">${{ pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto' }[f]}</option>`).join('')}</select></label>
         <button class="btn" type="submit">Contratar · <span data-total>${brl(preco)}</span></button></form>
       <p class="vazio">${brl(preco)} por usuário. "Fixo todo mês" entra na cobrança mensal até você cancelar; "Só por 1 mês" é um pagamento único para cobrir um evento.</p>`
-      : '<p class="vazio">Para contratar usuários extras, fale com o suporte.</p>'}</div>`;
+      : '<p class="vazio">Para contratar usuários extras, fale com o suporte.</p>'}
+      ${o.titular && o.pago_ate && !o.vitalicio ? `<details class="pu-troca"><summary>Trocar de pacote</summary>
+        <p class="vazio">O novo pacote vale assim que o primeiro pagamento dele cair. Na mesma hora a assinatura atual é cancelada no Asaas, para não cobrar duas vezes. O valor já pago do pacote atual não vira crédito.</p>
+        <div class="acoes">${['cabo', 'sargento', 'capitao'].filter((c) => c !== o.plano).map((c) => `<a class="btn sec mini" href="${RAIZ}#/assinar/${c}?ciclo=mensal">${(ORDEM_PLANO[c] || 0) > (ORDEM_PLANO[o.plano] || 0) ? 'Subir para' : 'Mudar para'} ${esc(NOME_PLANO[c] || c)}</a>`).join('')}</div></details>` : ''}</div>`;
   }).join('');
   $$('.pu-form', alvo).forEach((f) => {
     const total = () => { $('[data-total]', f).textContent = brl(preco * +f.qtd.value); };
@@ -323,4 +416,90 @@ async function planoUsuariosPainel(alvo) {
       catch (e) { b.disabled = false; aviso(e.message, true); }
     });
   });
+}
+
+/* ---------------- Teste grátis de 7 dias (dono de campo) ---------------- */
+async function testeGratisPagina(consulta) {
+  tituloPagina('Teste grátis de 7 dias');
+  const plano = new URLSearchParams(consulta || '').get('plano') || '';
+  const topo = `${capaPagina('campos', 'Teste grátis', '7 dias com o sistema completo, sem cartão', 'Use tudo o que o plano Capitão tem. No fim, você escolhe o pacote e continua de onde parou.')}`;
+  if (!user) {
+    sessionStorage.setItem('voltar', `#/teste-gratis${plano ? '?plano=' + plano : ''}`);
+    app.innerHTML = `${topo}<section class="caixa tg-caixa"><h2>Primeiro, entre na sua conta</h2>
+      <p class="vazio">O teste fica ligado ao seu login. Se ainda não tem conta, crie em 1 minuto e volte para esta página.</p>
+      <div class="pl3-botoes"><a class="btn" href="#/cadastro">Criar minha conta</a><a class="btn sec" href="#/entrar">Já tenho conta</a></div></section>`;
+    return;
+  }
+  const minha = await q(sb.rpc('minha_org_resumo')).catch(() => null);
+  if (minha) {
+    app.innerHTML = `${topo}<section class="caixa tg-caixa"><h2>Você já tem uma conta de Comando</h2>
+      <p class="vazio">${esc(minha.nome)}${minha.plano === 'teste' && minha.gratis_ate ? ` · teste grátis até ${String(minha.gratis_ate).split('-').reverse().join('/')}` : ''}. Abra o painel da equipe para continuar.</p>
+      <div class="pl3-botoes"><a class="btn" href="${RAIZ}equipe/">Abrir o painel</a><a class="btn sec" href="#/planos">Ver os planos</a></div></section>`;
+    return;
+  }
+  app.innerHTML = `${topo}<section class="caixa tg-caixa"><h2>Dados do seu campo</h2>
+    <p class="vazio">Pedimos o CPF ou CNPJ só para garantir um teste por campo. Não há cobrança nenhuma nos 7 dias.</p>
+    <form id="tg-form" class="campos-form" novalidate>
+      <label>Nome do campo ou da empresa<input id="tg-nome" required maxlength="120" placeholder="Ex.: Arena Tática Cerrado"></label>
+      <label>CPF ou CNPJ<input id="tg-doc" required inputmode="numeric" maxlength="18" placeholder="Só os números"></label>
+      <label>WhatsApp com DDD<input id="tg-fone" required inputmode="tel" maxlength="20" value="${esc(perfil?.telefone || '')}"></label>
+      <label>Cidade<input id="tg-cidade" maxlength="80" value="${esc(perfil?.cidade || '')}"></label>
+      <label>Estado (UF)<input id="tg-uf" maxlength="2" autocapitalize="characters" value="${esc(perfil?.uf || '')}"></label>
+      <button class="btn" type="submit">Começar os 7 dias grátis</button>
+    </form>
+    <p class="vazio int-lgpd">Ao começar, você aceita os <a href="#/termos">Termos de uso</a> e a <a href="#/privacidade">Política de privacidade</a>.</p></section>
+    <section class="caixa tg-caixa"><h3>Como funciona</h3><div class="pl3-lista">${[
+      { t: 'Hoje: tudo liberado', x: 'Sua conta já nasce com tudo do plano Capitão: página do campo, ingressos online, portaria, jogo ao vivo, financeiro, modalidades e aluguel.' },
+      { t: 'Durante os 7 dias', x: 'Cadastre o campo, crie um jogo, convide a equipe e teste a portaria. Nossa equipe pode falar com você pelo WhatsApp para ajudar.' },
+      { t: 'No fim do teste', x: 'O painel mostra os pacotes. Escolha Cabo, Sargento ou Capitão e pague por Pix, cartão ou boleto. O acesso volta na hora, com tudo o que você já fez.' },
+    ].map((r) => itemPlano(r)).join('')}</div></section>`;
+  $('#tg-doc').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/[^\d./-]/g, ''); });
+  $('#tg-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const bt = $('#tg-form [type=submit]'), doc = $('#tg-doc').value.replace(/\D/g, '');
+    if ($('#tg-nome').value.trim().length < 3) { $('#tg-nome').focus(); return aviso('Informe o nome do campo ou da empresa.', true); }
+    if (doc.length !== 11 && doc.length !== 14) { $('#tg-doc').focus(); return aviso('Informe o CPF (11 números) ou o CNPJ (14 números).', true); }
+    bt.disabled = true; bt.textContent = 'Criando…';
+    try {
+      const r = await q(sb.rpc('iniciar_teste_gratis', { p: { negocio: $('#tg-nome').value, documento: doc, telefone: $('#tg-fone').value, cidade: $('#tg-cidade').value, uf: $('#tg-uf').value, plano } }));
+      if (typeof rastrear === 'function') rastrear('interessado');
+      app.innerHTML = `${topo}<section class="caixa tg-caixa"><h2>Pronto! Seu teste vai até ${String(r.ate).split('-').reverse().join('/')}</h2>
+        <p class="vazio">Agora abra o painel da equipe e cadastre o seu campo. Ele já entra no site.</p>
+        <div class="pl3-botoes"><a class="btn" href="${RAIZ}equipe/">Abrir o painel</a><a class="btn sec" href="#/planos">Ver os planos</a></div></section>`;
+    } catch (e) { bt.disabled = false; bt.textContent = 'Começar os 7 dias grátis'; aviso(e.message, true); }
+  });
+}
+
+/* ---------------- Travas por plano (Cabo, Sargento, Capitão) ---------------- */
+const RECURSO_PLANO = { financeiro: ['sargento', 'O financeiro completo'], pagamento_online: ['sargento', 'O pagamento online automático'], rei: ['sargento', 'A modalidade Rei da Colina'], liga: ['sargento', 'A modalidade Liga'],
+  torneio: ['capitao', 'A modalidade Torneio'], aluguel: ['capitao', 'O aluguel de equipamento'], transmissao: ['capitao', 'A transmissão na TV ou projetor'], fidelidade: ['capitao', 'Fidelidade e campanhas'] };
+const NOME_PLANO = { cabo: 'Cabo', sargento: 'Sargento', capitao: 'Capitão' };
+const cachePlanoCampo = {};
+async function planoDoCampo(campoId) {
+  const c = cachePlanoCampo[campoId];
+  if (c && Date.now() - c.em < 60000) return c.plano;
+  const plano = await q(sb.rpc('plano_do_campo', { p_campo: campoId })).catch(() => 'capitao');
+  cachePlanoCampo[campoId] = { plano: plano || 'capitao', em: Date.now() };
+  return plano || 'capitao';
+}
+async function planoDoEvento(eventoId) {
+  const e = await q(sb.from('eventos').select('campo_id').eq('id', eventoId).maybeSingle()).catch(() => null);
+  return e?.campo_id ? planoDoCampo(e.campo_id) : 'capitao';
+}
+const temRecurso = (plano, rec) => (ORDEM_PLANO[plano] || 3) >= (ORDEM_PLANO[RECURSO_PLANO[rec]?.[0]] || 1);
+const avisoPlano = (rec, plano) => `<div class="caixa trava-plano"><span class="trava-ic" aria-hidden="true"><i class="ck-ic cadeado"></i></span>
+  <div><b>${RECURSO_PLANO[rec][1]} faz parte do plano ${NOME_PLANO[RECURSO_PLANO[rec][0]]}</b><p class="vazio">O seu campo está no plano ${NOME_PLANO[plano] || plano}. Passe para o plano ${NOME_PLANO[RECURSO_PLANO[rec][0]]} para liberar.${user && perfil?.papel === 'gerente' ? '' : ' Fale com o Comando do campo.'}</p>
+  <div class="acoes"><a class="btn mini" href="${RAIZ}#/planos" target="_blank" rel="noopener">Ver os planos</a></div></div></div>`;
+// Telas inteiras que dependem do plano: mostra o aviso no lugar da tela
+async function travaPlano(caminho) {
+  if (typeof ehAdmin === 'function' && ehAdmin()) return false;
+  const ID = '([0-9a-f-]{36})';
+  let m, plano, rec;
+  if ((m = caminho.match(new RegExp(`^/painel/campo/${ID}/financeiro$`)))) { rec = 'financeiro'; plano = await planoDoCampo(m[1]); }
+  else if ((m = caminho.match(new RegExp(`^/painel/campo/${ID}/aluguel$`)))) { rec = 'aluguel'; plano = await planoDoCampo(m[1]); }
+  else if ((m = caminho.match(new RegExp(`^/painel/evento/${ID}/(financeiro|transmissao)$`)))) { rec = m[2]; plano = await planoDoEvento(m[1]); }
+  else return false;
+  if (temRecurso(plano, rec)) return false;
+  app.innerHTML = `<a class="voltar" href="javascript:history.back()">← Voltar</a>${avisoPlano(rec, plano)}`;
+  return true;
 }

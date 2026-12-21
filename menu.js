@@ -87,7 +87,7 @@ function menusLaterais() {
     { ic: 'financeiro', rot: 'Financeiro', sub: [{ rot: 'Recebimentos (Asaas)', href: '#/painel/recebimentos' }, { rot: 'Planos e assinaturas', href: '#/painel/planos' }, { rot: 'Receita da plataforma', href: '#/painel/plataforma' }, { rot: 'Financeiro dos campos', href: '#/painel/financeiro' }] },
     { ic: 'seguranca', rot: 'Chamados de suporte', href: '#/painel/chamados' },
     { ic: 'comunidade', rot: 'Comunidade', sub: [{ rot: 'Moderação', href: '#/painel/moderacao' }, { rot: 'Gamificação e temporadas', href: '#/painel/gamificacao' }, { rot: 'Pontos e loja de trocas', href: '#/painel/pontos' }] },
-    { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
+    { ic: 'comercial', rot: 'Comercial', sub: [{ rot: 'Patrocínio, lojas e fidelidade', href: '#/painel/parceiros' }, { rot: 'Espaços de patrocínio', href: '#/painel/anuncios' }, { rot: 'Acessos ao site', href: '#/painel/acessos' }, { rot: 'Testes grátis', href: '#/painel/testes' }, { rot: 'Interessados (donos de campo)', href: '#/painel/interessados' }, { rot: 'Métricas da plataforma', href: '#/painel/metricas' }, { rot: 'Marketing e rastreio', href: '#/painel/marketing' }] },
     { ic: 'comercial', rot: 'Lojas', sub: [{ rot: 'Vitrine, pacotes e lojas', href: '#/painel/vitrine' }] },
     { ic: 'historico', rot: 'Histórico de ações', href: '#/painel/historico' },
     { ic: 'seguranca', rot: 'Segurança da conta', href: '#/painel/seguranca' },
@@ -314,7 +314,7 @@ async function inicio() {
         ${recurso('operador', 'Central do Operador', 'Nickname, skin, patente e histórico. O perfil nasce privado.')}
         ${recurso('unidade', 'Unidades e squads', 'Monte a equipe, organize os squads e convide por nickname ou link.')}
         ${recurso('evento', 'Resultados oficiais', 'Súmula publicada pelo campo e relatório pós-operação.')}
-        ${recurso('hall', 'XP, patentes e Hall', 'Presença e resultado viram XP, patente e conquistas.')}
+        ${recurso('hall', 'Pontos, patentes e Hall', 'Presença e resultado viram pontos, patente e conquistas.')}
         ${recurso('beneficio', 'Benefícios', 'Fidelidade com benefício garantido para quem cumpre a meta. Sem sorteio.')}
       </div>
     </section>

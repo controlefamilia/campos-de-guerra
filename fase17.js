@@ -24,6 +24,11 @@ async function recebimentoAsaas(campoId) {
       <label>Chave de API do Asaas do campo<input type="password" id="ra-chave" required minlength="30" autocomplete="new-password" spellcheck="false" placeholder="Cole aqui a chave (começa com $aact_)"></label>
       <div class="acoes"><button class="btn" type="submit">${trocar ? 'Trocar a chave' : 'Conectar o Asaas do campo'}</button>${trocar ? '<button class="btn sec" type="button" id="ra-cancelar">Cancelar</button>' : ''}</div>
       <p class="ra-seguro"><i class="ck-ic cadeado" aria-hidden="true"></i>A chave é guardada criptografada. Ninguém da plataforma consegue ver, e ela nunca aparece de novo na tela.</p></form>`;
+  if (st.liberado === false && !(typeof ehAdmin === 'function' && ehAdmin())) {
+    box.innerHTML = `<h2>Recebimento automático (Asaas)</h2>${avisoPlano('pagamento_online', await planoDoCampo(campoId))}
+      <p class="vazio">No plano atual, o jogador paga pela chave Pix do campo e envia o comprovante, ou paga na portaria. A equipe confirma o pagamento no painel.</p>`;
+    return;
+  }
   if (!st.conectado) {
     box.innerHTML = `<h2>Recebimento automático (Asaas)</h2>
       <p>Receba o Pix dos ingressos <b>direto na conta Asaas do campo</b>, sem passar pela plataforma. Quando o Pix cai, o ingresso é liberado sozinho e o operador recebe o QR Code por e-mail. Ninguém precisa conferir comprovante.</p>
@@ -38,6 +43,7 @@ async function recebimentoAsaas(campoId) {
       <div class="ra-conta"><span class="chip ok">Conectado</span> <b>${esc(st.conta_nome || 'Conta Asaas do campo')}</b>${st.conta_documento ? ` · ${esc(st.conta_documento)}` : ''}
         ${teste ? ' <span class="chip alerta">Sandbox (teste, sem dinheiro real)</span>' : ' <span class="chip">Produção</span>'}
         <span class="vazio">${st.aviso_ligado ? 'Aviso automático de pagamento ligado.' : 'Aviso automático não ligou: a liberação acontece quando o operador abre a tela de pagamento.'}</span></div>
+
       <fieldset class="aa-forma"><legend>Como o campo recebe o Pix dos ingressos</legend>
         <label class="inline"><input type="radio" name="ra-modo" value="auto"${st.automatico ? ' checked' : ''}> <span><b>Automático pelo Asaas.</b> O operador paga o Pix gerado pelo site e o ingresso é liberado sozinho.</span></label>
         <label class="inline"><input type="radio" name="ra-modo" value="manual"${st.automatico ? '' : ' checked'}> <span><b>Manual.</b> O operador paga na chave Pix do campo, manda o comprovante, e a equipe confirma.</span></label></fieldset>
@@ -83,29 +89,31 @@ async function recebimentoAsaas(campoId) {
    O operador paga ingresso + "Taxa Administrativa do Site" (o que o Asaas desconta daquela forma de pagamento).
    O total cai na conta do campo; depois do desconto do Asaas, o campo fica com o valor do ingresso. */
 const TAXAS_ONLINE = { pix: { fixo: 215, pct: 0, nome: 'Pix' }, debito: { fixo: 35, pct: 0.0189, nome: 'Cartão de débito' }, credito: { fixo: 49, pct: 0.0299, nome: 'Cartão de crédito' } };
-function comTaxa(centavos, metodo) {
+// Taxa da plataforma por ingresso, dentro da Taxa Administrativa do Site. Desligada por enquanto.
+const TAXA_PLATAFORMA = 0;
+function comTaxa(centavos, metodo, qtd = 1) {
   const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix;
-  const total = Math.ceil((centavos + t.fixo) / (1 - t.pct));
+  const total = Math.ceil((centavos + t.fixo + TAXA_PLATAFORMA * Math.max(1, qtd)) / (1 - t.pct));
   return { ingressos: centavos, taxa: total - centavos, total };
 }
-const contaTaxa = (centavos, metodo, qtd = 1) => { const c = comTaxa(centavos, metodo);
+const contaTaxa = (centavos, metodo, qtd = 1) => { const c = comTaxa(centavos, metodo, qtd);
   return `<div class="conta-taxa"><span>${qtd > 1 ? qtd + ' ingressos' : 'Ingresso'}</span><b>${brl(c.ingressos)}</b><span>Taxa Administrativa do Site</span><b>${brl(c.taxa)}</b>
     <span class="conta-total">Total a pagar</span><b class="conta-total">${brl(c.total)}</b></div>`; };
 // Botões das três formas, com o total de cada uma
-const opcoesPagamentoOnline = (ingressoId, centavos, evento = '') => `<div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => {
-  const c = comTaxa(centavos, k);
-  return `<button type="button" class="pag-opcao" data-pagar-online="${ingressoId}" data-metodo="${k}" data-centavos="${centavos}" data-evento="${evento}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`;
+const opcoesPagamentoOnline = (ingressoId, centavos, evento = '', qtd = 1) => `<div class="pag-opcoes">${Object.entries(TAXAS_ONLINE).map(([k, t]) => {
+  const c = comTaxa(centavos, k, qtd);
+  return `<button type="button" class="pag-opcao" data-pagar-online="${ingressoId}" data-metodo="${k}" data-centavos="${centavos}" data-qtd="${qtd}" data-evento="${evento}"><b>${t.nome}</b><span>${brl(c.total)}</span><small>taxa ${brl(c.taxa)}</small></button>`;
 }).join('')}</div>`;
 function ligarPagamentoOnline(raiz = document) {
-  $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo)));
+  $$('[data-pagar-online]', raiz).forEach((b) => b.addEventListener('click', () => pagarOnline(b.dataset.pagarOnline, Number(b.dataset.centavos), b.dataset.metodo, Number(b.dataset.qtd || 1))));
 }
 
 let pixAutoTimer = null, CPF_PAGANTE = ''; // CPF só na memória desta aba (não fica gravado no aparelho)
 const pixAutomatico = (ingressoId, centavos) => pagarOnline(ingressoId, centavos, 'pix');
-async function pagarOnline(ingressoId, centavos, metodo = 'pix') {
+async function pagarOnline(ingressoId, centavos, metodo = 'pix', qtd = 1) {
   clearTimeout(pixAutoTimer);
-  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix, conta = comTaxa(centavos, metodo);
-  const m = abrirModal(`<h2>${t.nome} · ${brl(conta.total)}</h2>${contaTaxa(centavos, metodo)}<div id="pa-corpo"><p class="vazio">Preparando o pagamento…</p></div>`);
+  const t = TAXAS_ONLINE[metodo] || TAXAS_ONLINE.pix, conta = comTaxa(centavos, metodo, qtd);
+  const m = abrirModal(`<h2>${t.nome} · ${brl(conta.total)}</h2>${contaTaxa(centavos, metodo, qtd)}<div id="pa-corpo"><p class="vazio">Preparando o pagamento…</p></div>`);
   const corpo = $('#pa-corpo', m);
   const esperar = () => {
     const conferir = async () => {
@@ -170,6 +178,7 @@ async function bloqueadoPorPagamento(caminho) {
 }
 
 function telaBloqueio(p) {
+  if (p.teste) return telaFimTeste(p);
   const loja = p.tipo === 'loja';
   const link = p.token ? `/#/pagar/${p.token}` : '/#/planos';
   const venc = p.vencimento ? String(p.vencimento).split('-').reverse().join('/') : '';
@@ -186,4 +195,20 @@ function telaBloqueio(p) {
       <p class="bloqueio-ajuda">${p.cancelada ? '' : 'Já pagou? Pode levar alguns minutos para o banco confirmar. '}Dúvidas: <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p>
     </div></section>`;
   tituloPagina?.(p.cancelada ? 'Assinatura cancelada' : 'Pagamento pendente');
+}
+
+
+// Fim do teste grátis: o painel trava e mostra os pacotes. Pagou, libera na hora com tudo o que já foi feito.
+async function telaFimTeste(p) {
+  app.innerHTML = `<section class="bloqueio"><div class="bloqueio-cartao fim-teste"><span class="bloqueio-ic" aria-hidden="true"><i class="ck-ic cadeado"></i></span>
+    <p class="bloqueio-olho">Comando · ${esc(p.nome)}</p><h1>Seu teste grátis terminou</h1>
+    <p>Gostou? Escolha o pacote do seu campo para continuar. Tudo o que você cadastrou continua aqui: o painel libera assim que o pagamento for confirmado.</p>
+    <div id="ft-planos" class="ft-planos"><p class="vazio">Carregando os pacotes…</p></div>
+    <p class="bloqueio-ajuda">Quer conversar antes? <a href="${RAIZ}#/planos" target="_blank" rel="noopener">Veja os detalhes de cada pacote</a> ou escreva para <a href="mailto:contato@airsoftbasebrasil.com.br">contato@airsoftbasebrasil.com.br</a></p></div></section>`;
+  tituloPagina?.('Escolha o seu plano');
+  try {
+    const planos = await q(sb.from('planos_venda').select('codigo, nome, subtitulo, preco_mensal_centavos, usuarios_inclusos, destaque').eq('publico', 'comando').eq('ativo', true).order('ordem'));
+    $('#ft-planos').innerHTML = planos.map((x) => `<div class="ft-plano${x.destaque ? ' destaque' : ''}"><b>${esc(x.nome)}</b><span>${brl(x.preco_mensal_centavos)}/mês · ${x.usuarios_inclusos} usuários</span>
+      <small>${esc(x.subtitulo || '')}</small><a class="btn mini${x.destaque ? '' : ' sec'}" href="${RAIZ}#/assinar/${x.codigo}?ciclo=mensal">Escolher ${esc(x.nome)}</a></div>`).join('');
+  } catch { $('#ft-planos').innerHTML = `<a class="btn" href="${RAIZ}#/planos">Ver os planos</a>`; }
 }

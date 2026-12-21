@@ -12,6 +12,7 @@ function menuAdminMaster() {
     { ic: 'painel', rot: 'Dashboard', href: '#/' },
     { titulo: 'Pessoas e acessos' },
     { ic: 'usuarios', rot: 'Cadastro e acessos', href: '#/painel/usuarios', sub: [{ rot: 'Comandos', href: '#/painel/usuarios?tipo=gerente' }, { rot: 'Suporte do site', href: '#/painel/usuarios?tipo=suporte' }, { rot: 'Lojistas', href: '#/painel/usuarios?tipo=lojista' }, { rot: 'Operadores', href: '#/painel/usuarios?tipo=cliente' }, { rot: 'Admins', href: '#/painel/usuarios?tipo=admin' }] },
+    { ic: 'metricas', rot: 'Interessados e acessos', sub: [{ rot: 'Testes grátis', href: '#/painel/testes' }, { rot: 'Interessados (donos de campo)', href: '#/painel/interessados' }, { rot: 'Acessos ao site', href: '#/painel/acessos' }] },
     { ic: 'org', rot: 'Comandos e campos', href: '#/painel/comandos' },
     { ic: 'usuarios', rot: 'Equipes dos campos', href: '#/painel/equipes-campos' },
     { titulo: 'Campos e jogos' },
@@ -476,7 +477,7 @@ async function fichaUsuarioAdmin(id) {
   if (!exigirLogin()) return;
   if (!ehAdmin()) return negado('Apenas o Admin Master abre a ficha completa.');
   const de = new URLSearchParams(hashAtual().split('?')[1] || '').get('de');
-  const f = await q(sb.rpc('admin_ficha', { p_user: id }));
+  const [f, at] = await Promise.all([q(sb.rpc('admin_ficha', { p_user: id })), q(sb.rpc('admin_usuario_atividade', { p_user: id })).catch(() => null)]);
   const p = f?.perfil;
   if (!p) return negado('Pessoa não encontrada.');
   const eu = p.id === user.id, s = f.suporte;
@@ -489,6 +490,18 @@ async function fichaUsuarioAdmin(id) {
   blocos.push(`<div class="caixa"><h2>Dados e acesso</h2>
     <div class="adm-cred"><span>E-mail</span><b>${esc(p.email || '—')}</b><span>WhatsApp</span><b>${esc(p.telefone || '—')}</b><span>Cadastro</span><b>${dataBR(p.created_at)}</b></div>
     ${eu ? '<p class="vazio">Esta é a sua conta.</p>' : `<div class="acoes"><button class="btn sec mini" type="button" id="fx-nova-senha">Gerar senha provisória</button><button class="btn sec mini" type="button" id="fx-encerrar">Encerrar sessões</button></div>`}</div>`);
+  if (at) {
+    const qd = (d) => (d ? dataBR(d) : '—'), orig = at.primeira?.origem;
+    const nomeOrig = orig ? (typeof NOME_ORIGEM !== 'undefined' && NOME_ORIGEM[orig]) || orig : 'Sem registro';
+    blocos.push(`<div class="caixa"><h2>Atividade</h2>
+      <div class="adm-cred"><span>Último login</span><b>${qd(at.ultimo_login)}</b><span>Último acesso ao site</span><b>${qd(at.ultimo_acesso)}</b>
+        <span>Visitas em 30 dias</span><b>${at.visitas_30d} (${at.paginas_30d} páginas)</b><span>Primeira origem registrada</span><b>${esc(nomeOrig)}${at.primeira?.campanha ? ` · campanha ${esc(at.primeira.campanha)}` : ''}</b>
+        <span>Aparelho</span><b>${esc({ celular: 'Celular', computador: 'Computador', tablet: 'Tablet' }[at.aparelho] || '—')}${at.usa_app ? ' · usa o app instalado' : ''}</b><span>Cidade aproximada</span><b>${esc(at.cidade || '—')}</b>
+        <span>Ingressos</span><b>${at.ingressos} (${at.ingressos_pagos} pagos, ${at.presencas} presenças)</b><span>Aluguéis</span><b>${at.alugueis}</b>
+        ${at.interesse ? `<span>Interesse em plano</span><b><a href="#/painel/interessados">${esc(({ novo: 'Novo', contatado: 'Contatado', negociando: 'Negociando', cliente: 'Virou cliente', perdido: 'Não quis' })[at.interesse.status] || at.interesse.status)}</a></b>` : ''}</div>
+      ${(at.ultimas || []).length ? `<h3>Últimas páginas</h3><ul class="adm-ligs fx-paginas">${at.ultimas.map((u) => `<li><span>${esc(u.pagina)}</span><span class="vazio">${dataBR(u.quando)}</span></li>`).join('')}</ul>` : ''}
+      <p class="vazio">O registro de acessos começou em 20/12/2026: antes disso não há último acesso nem origem.</p></div>`);
+  }
   const dataISO = (d) => (d ? String(d).slice(0, 10) : '');
   const sit = (cortesia, ate, bloq, status) => (bloq ? '<span class="chip alerta">Bloqueado</span>' : cortesia ? `<span class="chip">Cortesia até ${String(ate).slice(0, 10).split('-').reverse().join('/')}</span>` : `<span class="chip">${status === 'ativa' ? 'Plano pago' : esc(status || '')}</span>`);
   if (ehCmd) blocos.push(`<div class="caixa"><h2>Plano do Comando</h2>

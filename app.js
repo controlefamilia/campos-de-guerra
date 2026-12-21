@@ -685,7 +685,7 @@ async function painelCampo(id) {
   if (perms.includes('sancoes.gerenciar') && typeof sancoesDoCampo === 'function') sancoesDoCampo(id, perms).catch(falha);
   if (perms.includes('campo.editar')) { imagensDoCampo(c); ligarClassesCampo().catch(() => {}); }
   app.insertAdjacentHTML('beforeend', '<div id="estoque-campo"></div><div id="fidelidade-campo"></div>'); estoqueDoCampo(id, perms).catch(falha);
-  if (perms.includes('fidelidade.gerenciar')) campanhasPainel('#fidelidade-campo', id).catch(falha);
+  if (perms.includes('fidelidade.gerenciar')) planoDoCampo(id).then((pl) => (temRecurso(pl, 'fidelidade') || ehAdmin() ? campanhasPainel('#fidelidade-campo', id) : ($('#fidelidade-campo').innerHTML = avisoPlano('fidelidade', pl)))).catch(falha);
   $('#novo-evento')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
@@ -1465,7 +1465,7 @@ async function jogoPorNome(cs, js) {
 
 const ID = '([0-9a-f-]{36})';
 const rotas = AREA === 'site' ? [
-  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/assinar\/([a-z_]+)(?:\?(.*))?$/, checkoutPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/app$/, baixarApp], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
+  [/^\/?$/, inicio], [/^\/eventos$/, eventosPagina], [/^\/campos(?:\?(.*))?$/, campos], [/^\/airsoft\/([a-z]{2})(?:\/([a-z0-9-]+))?\/?$/, airsoftLocal], [/^\/pagar\/([0-9a-f-]{36})$/, pagar], [/^\/planos(?:\?(.*))?$/, planosPagina], [/^\/teste-gratis(?:\?(.*))?$/, (...x) => testeGratisPagina(...x)], [/^\/assinar\/([a-z_]+)(?:\?(.*))?$/, checkoutPagina], [/^\/ativar\/([0-9a-f-]{36})$/, ativarPlano], [/^\/guia$/, guiaPagina], [/^\/app$/, baixarApp], [/^\/calculadora(?:\?(.*))?$/, calculadoraPagina], [new RegExp(`^/campo/${ID}$`), campo], [new RegExp(`^/evento/${ID}$`), evento],
   [/^\/entrar$/, entrar], [/^\/cadastro$/, cadastro], [/^\/ingressos$/, ingressos], [/^\/alugueis$/, (...x) => meusAlugueis(...x)], [/^\/alugar$/, (...x) => alugarEscolherCampo(...x)], [new RegExp(`^/alugar/${ID}$`), (...x) => alugarNoCampo(...x)], [/^\/senha$/, senha],
   [/^\/operador$/, operadorComVinculo], [/^\/operadores$/, operadores], [/^\/operador\/([^/]+)$/, perfilOperador], [/^\/comparar\/([^/]+)\/([^/]+)$/, comparar],
   [new RegExp(`^/resultado/${ID}$`), resultadoPublico], [new RegExp(`^/aar/${ID}$`), aar],
@@ -1476,7 +1476,7 @@ const rotas = AREA === 'site' ? [
 ] : [
   [/^\/?$/, painel], [/^\/painel$/, painel], [/^\/entrar$/, entrar], [/^\/senha$/, senha], [/^\/painel\/seguranca$/, seguranca],
   [/^\/recuperar$/, recuperar], [new RegExp(`^/painel/campo/${ID}/financeiro$`), financeiro], [new RegExp(`^/painel/evento/${ID}/financeiro$`), financeiroEvento],
-  ...(AREA === 'admin' ? [[/^\/painel\/comandos$/, (...x) => comandosAdmin(...x)], [/^\/painel\/equipes-campos(?:\?.*)?$/, (...x) => equipesCamposAdmin(...x)], [/^\/painel\/operadores$/, (...x) => operadoresAdmin(...x)], [/^\/painel\/unidades$/, (...x) => unidadesAdmin(...x)], [/^\/painel\/lojistas$/, (...x) => lojistasAdmin(...x)], [/^\/painel\/campos$/, (...x) => camposAdmin(...x)], [/^\/painel\/jogos$/, (...x) => jogosAdmin(...x)], [/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios(?:\?.*)?$/, (...x) => usuariosAdmin(...x)], [/^\/painel\/usuarios-antigo$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}(?:\\?.*)?$`), (...x) => fichaUsuarioAdmin(...x)], [new RegExp(`^/painel/usuario/${ID}/permissoes$`), usuarioPermissoes], [/^\/painel\/suporte-time$/, (...x) => timeSuporteAdmin(...x)], [/^\/painel\/suporte$/, (...x) => painelSuporte(...x)], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
+  ...(AREA === 'admin' ? [[/^\/painel\/comandos$/, (...x) => comandosAdmin(...x)], [/^\/painel\/equipes-campos(?:\?.*)?$/, (...x) => equipesCamposAdmin(...x)], [/^\/painel\/operadores$/, (...x) => operadoresAdmin(...x)], [/^\/painel\/unidades$/, (...x) => unidadesAdmin(...x)], [/^\/painel\/lojistas$/, (...x) => lojistasAdmin(...x)], [/^\/painel\/campos$/, (...x) => camposAdmin(...x)], [/^\/painel\/jogos$/, (...x) => jogosAdmin(...x)], [/^\/painel\/recebimentos$/, recebimentos], [/^\/painel\/planos$/, planosAdmin], [/^\/painel\/usuarios(?:\?.*)?$/, (...x) => usuariosAdmin(...x)], [/^\/painel\/usuarios-antigo$/, usuarios], [/^\/painel\/organizacoes$/, organizacoes], [new RegExp(`^/painel/usuario/${ID}(?:\\?.*)?$`), (...x) => fichaUsuarioAdmin(...x)], [new RegExp(`^/painel/usuario/${ID}/permissoes$`), usuarioPermissoes], [/^\/painel\/suporte-time$/, (...x) => timeSuporteAdmin(...x)], [/^\/painel\/suporte$/, (...x) => painelSuporte(...x)], [/^\/painel\/financeiro$/, financeiroGeral], [/^\/painel\/historico$/, historico], [/^\/painel\/moderacao$/, moderacao], [/^\/painel\/gamificacao$/, gamificacao], [/^\/painel\/parceiros$/, parceirosAdmin], [/^\/painel\/metricas$/, metricas], [/^\/painel\/acessos(?:\?(.*))?$/, (...x) => acessosAdmin(...x)], [/^\/painel\/interessados$/, (...x) => interessadosAdmin(...x)], [/^\/painel\/testes$/, (...x) => testesAdmin(...x)], [/^\/painel\/plataforma$/, plataforma], [/^\/painel\/anuncios$/, anuncios], [/^\/painel\/pontos$/, pontosAdmin], [/^\/painel\/backup$/, backupPagina], [/^\/painel\/marketing$/, marketingAdmin], [/^\/painel\/vitrine$/, vitrineAdmin], [/^\/painel\/menores$/, menoresAdmin]] : []),
   [/^\/painel\/chamados$/, chamados],
   [new RegExp(`^/painel/campo/${ID}$`), painelCampo], [new RegExp(`^/painel/evento/${ID}$`), painelEvento], [new RegExp(`^/painel/evento/${ID}/qr$`), leitor], [new RegExp(`^/painel/evento/${ID}/resultados$`), resultadosEvento], [new RegExp(`^/painel/evento/${ID}/jogo$`), jogoAoVivo], [new RegExp(`^/painel/evento/${ID}/transmissao$`), (...x) => (typeof transmissaoFormato === 'function' ? transmissaoFormato(...x) : transmissaoPagina(...x))], [new RegExp(`^/painel/campo/${ID}/aluguel$`), (...x) => lojaAluguel(...x)],
 ];
@@ -1507,6 +1507,7 @@ async function rotear() {
   }
   if (typeof portaApp === 'function' && portaApp(caminho)) return;
   if (user && (AREA === 'equipe' || /^\/minha-loja/.test(caminho)) && typeof bloqueadoPorPagamento === 'function' && await bloqueadoPorPagamento(caminho)) return;
+  if (user && AREA === 'equipe' && typeof travaPlano === 'function' && await travaPlano(caminho)) return;
   // Endereço com parâmetros de campanha (?utm_..., ?fbclid...) abre a mesma página
   const semParametros = caminho.split('?')[0] || '/';
   for (const [re, fn] of rotas) {
@@ -1519,7 +1520,7 @@ async function rotear() {
     for (const [n, nav] of ROTAS_EM_CURSO) if (nav !== atual && n !== nomeRota) ROTAS_VELHAS.add(n);
     ROTAS_VELHAS.delete(nomeRota); ROTAS_EM_CURSO.set(nomeRota, atual);
     const fimRota = () => { if (ROTAS_EM_CURSO.get(nomeRota) === atual) ROTAS_EM_CURSO.delete(nomeRota); else if (nomeRota !== ROTA_FN) ROTAS_VELHAS.delete(nomeRota); };
-    try { await fn(...m.slice(1)); fimRota(); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
+    try { await fn(...m.slice(1)); fimRota(); if (atual === navegacao && !mesmaTela && typeof registrarAcesso === 'function') registrarAcesso(caminho); if (atual === navegacao) { rotear.carregando = false; if (typeof organizarSecoes === 'function') organizarSecoes(caminho); } }
     catch (err) { fimRota(); if (atual === navegacao) rotear.carregando = false; const rede = typeof ehFalhaDeRede === 'function' && ehFalhaDeRede(err); if (rede) marcarOffline(); if (atual === navegacao) app.innerHTML = `<div class="caixa"><h2>${rede ? 'Sem conexão com o servidor' : 'Não foi possível carregar'}</h2><p>${rede ? 'Esta tela precisa de internet. A portaria e o jogo ao vivo funcionam offline depois de abertos uma vez com conexão.' : esc(err.message || 'Erro inesperado.')}</p><a class="btn sec" href="#/">Voltar ao início</a></div>`; }
     window.scrollTo(0, mesmaTela ? yAntes : 0);
     return;

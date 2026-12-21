@@ -87,6 +87,7 @@ function ligarFerramentas() {
 
 // nome: pagina | ver_evento | iniciar_compra | reservar | cadastro | ver_produto | clique_loja
 const MKT_NOMES = {
+  interessado: { ga: 'generate_lead', meta: 'Lead', tt: 'SubmitForm' },
   ver_evento: { ga: 'view_item', meta: 'ViewContent', tt: 'ViewContent' },
   iniciar_compra: { ga: 'begin_checkout', meta: 'InitiateCheckout', tt: 'InitiateCheckout' },
   reservar: { ga: 'purchase', meta: 'Purchase', tt: 'CompletePayment' },
@@ -156,4 +157,52 @@ async function marketingAdmin() {
     try { await q(sb.from('config_marketing').update(dados).eq('id', 1)); aviso('Códigos salvos. Eles valem para quem abrir o site a partir de agora.'); rotear(); }
     catch (err) { falha(/check/i.test(err.message || '') ? new Error('Algum código está em formato inválido. Confira os exemplos de cada campo.') : err); }
   });
+}
+
+/* ---------------- Registro próprio de acessos (painel Acessos do Admin) ---------------- */
+// Anônimo: código aleatório da aba (some ao fechar), sem IP e sem nome. O "visitante" fixo só existe com o aceite de cookies.
+const ACESSO = { origem: null, onde: null };
+function codigoAleatorio() { const a = new Uint8Array(12); crypto.getRandomValues(a); return [...a].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20); }
+function lerSessao(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+function gravarSessao(k, v) { try { sessionStorage.setItem(k, v); } catch { /* sem armazenamento */ } }
+function origemDaVisita() {
+  if (ACESSO.origem) return ACESSO.origem;
+  const salva = lerSessao('cb_origem');
+  if (salva) { try { return (ACESSO.origem = JSON.parse(salva)); } catch { /* refaz abaixo */ } }
+  const p = new URLSearchParams(location.search);
+  let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch { /* sem referência */ }
+  if (ref && (ref === location.hostname.replace(/^www\./, '') || /airsoftbasebrasil\.com\.br$/.test(ref))) ref = '';
+  const nomes = [[/instagram/, 'instagram'], [/facebook|fb\.|fbclid/, 'facebook'], [/whatsapp|wa\.me/, 'whatsapp'], [/google\./, 'google'], [/bing\./, 'bing'], [/youtube|youtu\.be/, 'youtube'], [/tiktok/, 'tiktok'], [/t\.co$|twitter|x\.com/, 'x']];
+  const nome = (t) => (nomes.find(([re]) => re.test(t)) || [])[1];
+  const fonte = (p.get('utm_source') || '').toLowerCase().slice(0, 80);
+  let origem = fonte ? (nome(fonte) || fonte) : ref ? (nome(ref) || ref) : p.get('fbclid') ? 'facebook' : p.get('gclid') ? 'google anúncio' : '';
+  if (!origem && typeof MODO_APP !== 'undefined' && MODO_APP) origem = 'aplicativo';
+  ACESSO.origem = { origem: origem || 'direto', utm_source: fonte, utm_medium: (p.get('utm_medium') || '').slice(0, 80), utm_campaign: (p.get('utm_campaign') || '').slice(0, 120), referencia: ref };
+  gravarSessao('cb_origem', JSON.stringify(ACESSO.origem));
+  // Primeira origem conhecida do aparelho (só com aceite de cookies): vai para a ficha quando a pessoa cria a conta
+  if (consentimento() === 'tudo') { try { if (!localStorage.getItem('cb_origem1')) localStorage.setItem('cb_origem1', JSON.stringify(ACESSO.origem)); } catch { /* sem armazenamento */ } }
+  return ACESSO.origem;
+}
+async function ondeEsta() {
+  if (ACESSO.onde) return ACESSO.onde;
+  const salvo = lerSessao('cb_onde');
+  if (salvo) { try { return (ACESSO.onde = JSON.parse(salvo)); } catch { /* busca de novo */ } }
+  try { const r = await fetch('/api/onde', { cache: 'no-store', signal: AbortSignal.timeout(2500) }); ACESSO.onde = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : {}; }
+  catch { ACESSO.onde = {}; }
+  gravarSessao('cb_onde', JSON.stringify(ACESSO.onde));
+  return ACESSO.onde;
+}
+async function registrarAcesso(caminho) {
+  try {
+    if (AREA === 'admin' || (typeof ehAdmin === 'function' && ehAdmin()) || !navigator.onLine) return;
+    let sessao = lerSessao('cb_sessao'); if (!sessao) { sessao = codigoAleatorio(); gravarSessao('cb_sessao', sessao); }
+    let visitante = null;
+    if (consentimento() === 'tudo') { try { visitante = localStorage.getItem('cb_visitante'); if (!visitante) { visitante = codigoAleatorio(); localStorage.setItem('cb_visitante', visitante); } } catch { /* sem armazenamento */ } }
+    const larg = Math.min(screen.width || innerWidth, innerWidth);
+    const dispositivo = /iPad|Tablet/i.test(navigator.userAgent) || (/Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent)) ? 'tablet' : /Mobi|iPhone|Android/i.test(navigator.userAgent) || larg < 700 ? 'celular' : 'computador';
+    // Endereço sem códigos e sem parâmetros: /campo/<código> vira /campo/:id
+    const pagina = String(caminho || '/').split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id').slice(0, 200) || '/';
+    const o = origemDaVisita(), onde = await ondeEsta();
+    await sb.rpc('registrar_acesso', { p: { sessao, visitante, area: AREA, pagina, rota: ROTA_FN || null, ...o, dispositivo, app: typeof MODO_APP !== 'undefined' ? !!MODO_APP : false, cidade: onde.cidade || null, uf: onde.uf || null, pais: onde.pais || null } });
+  } catch { /* nunca atrapalha a navegação */ }
 }

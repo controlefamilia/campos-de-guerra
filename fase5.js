@@ -1,6 +1,6 @@
 /* Fase 5: XP, patentes, conquistas, temporadas, Hall dos Operadores e painel de gamificação do Admin Master. */
 
-const TIPOS_HALL = { xp: ['XP de carreira', 'XP'], pontos: ['Pontos da temporada', 'Pontos'], objetivos: ['Objetivos', 'Objetivos'],
+const TIPOS_HALL = { xp: ['Pontos de carreira', 'Pontos'], pontos: ['Pontos da temporada', 'Pontos'], objetivos: ['Objetivos', 'Objetivos'],
   especialistas: ['Especialistas (reanimações e ações)', 'Ações'], presenca: ['Presença', 'Jogos'], equipes: ['Unidades', 'Média'] };
 const RARIDADE = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária' };
 const PESOS_XP = [['presenca', 'Participação confirmada'], ['vitoria', 'Vitória'], ['eliminacao', 'Eliminação verificada'], ['objetivo', 'Objetivo confirmado'], ['reanimacao', 'Reanimação simulada'], ['especialista', 'Ação de especialista'], ['fair_play', 'Fair play']];
@@ -52,13 +52,13 @@ async function carreiraBloco(seletor, nickname) {
   const piso = c.piso || 0, teto = c.proxima?.xp_minimo, pct = teto ? Math.min(100, Math.round(((c.xp - piso) / (teto - piso)) * 100)) : 100;
   const selo = await insignia(c.patente || 'Recruta');
   if (!$(seletor)) return;
-  alvo.innerHTML = `<div class="caixa"><div class="linha"><h2 class="com-insignia">${selo} ${esc(c.patente || 'Recruta')}</h2><span class="preco">${num(c.xp)} XP</span></div>
+  alvo.innerHTML = `<div class="caixa"><div class="linha"><h2 class="com-insignia">${selo} ${esc(c.patente || 'Recruta')}</h2><span class="preco">${num(c.xp)} pontos</span></div>
     <div class="barra-xp" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso para a próxima patente"><i style="width:${pct}%"></i></div>
-    <p class="vazio">${c.proxima ? `Faltam ${num(teto - c.xp)} XP para ${esc(c.proxima.nome)}.` : 'Patente máxima alcançada.'} Patente é simbólica: não dá autoridade nem vantagem em jogo.</p>
+    <p class="vazio">${c.proxima ? `Faltam ${num(teto - c.xp)} pontos para ${esc(c.proxima.nome)}.` : 'Patente máxima alcançada.'} Patente é simbólica: não dá autoridade nem vantagem em jogo.</p>
     <h3>Conquistas</h3>${c.conquistas.length ? `<div class="grade">${c.conquistas.map((m) => `<div class="medalha ${m.raridade}">${medalhaIcone(m.raridade, m.nome)}<b>${esc(m.nome)}</b><span>${esc(m.descricao)}</span><span class="vazio">${RARIDADE[m.raridade]} · ${diaBR(m.em)}</span></div>`).join('')}</div>` : '<p class="vazio">Nenhuma conquista ainda.</p>'}
-    ${c.extrato ? `<details><summary>Extrato de XP</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Jogo</th><th>Motivo</th><th>XP</th></tr></thead><tbody>
-      ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${l.motivo === 'ajuste' ? 'Ajuste por retificação ou nova regra' : 'Presença e resultado'} <span class="vazio">regra v${l.regra}</span></td><td>${sinal(l.xp * 100).replace(/R\$\s?/, '').replace(/,00/, '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
-      <p class="vazio">XP só nasce de presença registrada na portaria e de súmula publicada. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
+    ${c.extrato ? `<details><summary>Extrato de pontos</summary>${c.extrato.length ? `<div class="tabela-box"><table><thead><tr><th>Data</th><th>Jogo</th><th>Motivo</th><th>Pontos</th></tr></thead><tbody>
+      ${c.extrato.map((l) => `<tr><td>${dataBR(l.em)}</td><td>${esc(l.evento || '')}</td><td>${esc(l.motivo || '')}${l.libera_em && new Date(l.libera_em) > new Date() ? ` <span class="chip alerta">libera em ${diaBR(l.libera_em)}</span>` : ''}</td><td>${l.xp > 0 ? '+' : ''}${num(l.xp)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem lançamentos.</p>'}
+      <p class="vazio">A patente sobe só com pontos de jogo: presença registrada na portaria, resultado publicado, objetivos, fair play, destaque e campeonato. Compras pelo site contam só para o saldo de trocas. Os pontos liberam depois do prazo de contestação. Correções entram como ajuste, nunca apagando o histórico.</p></details>` : ''}</div>`;
 }
 
 async function hallPage() {
@@ -107,14 +107,15 @@ async function gamificacao() {
   ]);
   const r = regras.find((x) => x.ativa) || regras[0];
   app.innerHTML = `<a class="voltar" href="#/painel">← Painel</a><h1>Gamificação</h1>
-    <div class="caixa"><h2>Regras de XP <span class="vazio">versão ${r.versao} em vigor</span></h2>
+    <div class="caixa"><h2>Pontos do site</h2><p class="vazio">Desde a conta única, XP e pontos da loja são a mesma conta: os pontos de jogo definem a patente, e o saldo (pontos de jogo e compras pelo site) vale para trocas. As regras de quanto cada coisa vale ficam em <a href="#/painel/pontos">Pontos e loja de trocas</a>.</p></div>
+    <details class="caixa"><summary><h2>Regras antigas de XP</h2><span class="vazio">só histórico</span></summary><h3>Regras de XP <span class="vazio">versão ${r.versao}</span></h3>
       <p class="sub">Os valores do documento são propostas: ajuste como quiser. Salvar cria uma nova versão; a anterior fica guardada. XP nunca vem de compra ou de dinheiro.</p>
       <form id="gm-xp"><div class="campos-form">${PESOS_XP.map(([k, rot]) => `<label>${rot} (XP)<input type="number" min="0" max="9999" step="1" data-peso="${k}" value="${r.pesos[k] ?? 0}" required></label>`).join('')}
         ${LIMITES_XP.map(([k, rot]) => `<label>${rot}<input type="number" min="0" max="999" step="1" data-lim="${k}" value="${r.limites[k] ?? 0}" required></label>`).join('')}
         <label>Teto de XP por jogo<input type="number" min="1" max="100000" step="1" id="gm-teto" value="${r.limite_por_evento}" required></label></div>
         <p class="vazio">Objetivo e ação de especialista são colunas separadas na súmula: oriente quem lança a não anotar o mesmo feito nas duas. Fair play não pontua para quem teve penalidade.</p>
-        <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os jogos com a regra em vigor</button></div></form></div>
-    <div class="caixa"><h2>Patentes</h2><div class="tabela-box"><table><thead><tr><th>Ordem</th><th>Nome</th><th>XP mínimo</th><th></th></tr></thead><tbody>
+        <div class="acoes"><button class="btn" type="submit">Salvar como nova versão</button><button class="btn sec" type="button" id="gm-recalc">Recalcular o XP de todos os jogos com a regra em vigor</button></div></form></details>
+    <div class="caixa"><h2>Patentes</h2><div class="tabela-box"><table><thead><tr><th>Ordem</th><th>Nome</th><th>Pontos mínimos</th><th></th></tr></thead><tbody>
       ${patentes.map((p) => `<tr><td>${p.ordem}</td><td><input data-pt-nome="${p.ordem}" value="${esc(p.nome)}" maxlength="40" aria-label="Nome da patente ${p.ordem}"></td><td><input type="number" min="0" step="1" data-pt-xp="${p.ordem}" value="${p.xp_minimo}" aria-label="XP mínimo da patente ${p.ordem}"></td><td><button class="btn sec mini" type="button" data-pt-salvar="${p.ordem}">Salvar</button></td></tr>`).join('')}</tbody></table></div></div>
     <div class="caixa"><h2>Temporadas</h2>${temporadas.length ? temporadas.map((t) => `<div class="item-linha"><div><b>${esc(t.nome)}</b> <span class="chip ${t.status === 'ativa' ? 'ok' : t.status === 'encerrada' ? 'cinza' : 'alerta'}">${t.status}</span>
         <p class="vazio">${diaBR(t.inicio)} a ${diaBR(t.fim)} · mínimo ${t.min_partidas} partidas · vitória ${t.pontos.vitoria}, empate ${t.pontos.empate}, objetivo ${t.pontos.objetivo} (até ${t.pontos.limite_objetivos} por partida), fair play ${t.pontos.fair_play}</p></div>

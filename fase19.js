@@ -89,13 +89,19 @@ async function transmissaoPagina(id) {
     const p = partidaAtual(), times = p?.faccoes || [];
     const regs = base.registros.filter((r) => !p || r.partida_id === p.id);
     const pontos = (f) => regs.filter((r) => (r.tipo === 'ponto' || r.tipo === 'ocorrencia') && r.faccao === f).reduce((t, r) => t + (r.pontos || 0), 0);
-    const baixas = (f) => regs.filter((r) => r.acao_chave === 'baixa' && r.faccao === f).length;
+    const baixas = (f) => regs.filter((r) => (r.acao_chave === 'baixa' || r.acao_chave === 'rendicao') && r.faccao === f).length;
     const status = { preparada: 'Aguardando início', em_andamento: 'Em andamento', pausada: 'Pausado', encerrada: 'Encerrado' }[p?.status] || 'Aguardando';
     $('#tv-partida').innerHTML = p ? `<p class="rotulo">// ${esc(p.nome)} · ${status}</p><div class="tv-tempo" id="tv-tempo">--:--</div><p class="vazio">Tempo restante · ${p.duracao_min} min</p>` : '<p class="vazio">Nenhuma partida criada ainda.</p>';
     $('#tv-placar').innerHTML = times.map((f) => `<div class="tv-time" style="--cor:${corDoTime(f, times)}"><b>${esc(f)}</b><span class="tv-pts">${pontos(f)}</span>
-      ${p?.conta_baixas ? `<span class="tv-bx">${baixas(f)} ${baixas(f) === 1 ? 'baixa' : 'baixas'}</span>` : ''}<span class="tv-ops">${base.operadores.filter((o) => o.faccao === f).length} em campo</span></div>`).join('');
-    const icone = (r) => r.acao_chave === 'baixa' ? '✕' : r.acao_chave === 'objetivo' ? '★' : r.acao_chave === 'infracao' ? '!' : r.tipo === 'inicio' || r.tipo === 'retomada' ? '▶' : r.tipo === 'pausa' ? '❚❚' : r.tipo === 'fim' ? '■' : '•';
-    const texto = (r) => r.acao_chave === 'baixa' ? `Baixa${r.operador ? ' de ' + esc((r.numero ? '#' + r.numero + ' ' : '') + r.operador) : ''}${r.alvo ? ' em ' + esc(r.alvo) : ''}`
+      ${p?.conta_baixas ? `<span class="tv-bx">${baixas(f)} ${baixas(f) === 1 ? 'baixa' : 'baixas'}</span>` : ''}<span class="tv-ops">${base.operadores.filter((o) => o.faccao === f).length} em campo</span></div>`).join('')
+      + (() => { const tot = new Map(); regs.filter((r) => r.operador && r.pontos && (r.tipo === 'ponto' || r.tipo === 'ocorrencia')).forEach((r) => { const k = (r.numero ? '#' + r.numero + ' ' : '') + r.operador; tot.set(k, (tot.get(k) || 0) + r.pontos); });
+        const top = [...tot].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        return top.length ? `<div class="tv-top"><p class="rotulo">// Destaques em pontos</p>${top.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}</b></div>`).join('')}</div>` : ''; })();
+    const icone = (r) => r.acao_chave === 'baixa' || r.acao_chave === 'rendicao' ? '✕' : r.acao_chave === 'morte' ? '↓' : r.acao_chave === 'falha' ? '✗' : r.acao_chave === 'objetivo' ? '★' : r.acao_chave === 'infracao' ? '!' : r.tipo === 'inicio' || r.tipo === 'retomada' ? '▶' : r.tipo === 'pausa' ? '❚❚' : r.tipo === 'fim' ? '■' : '•';
+    const texto = (r) => r.acao_chave === 'rendicao' ? `Rendição${r.operador ? ' por ' + esc((r.numero ? '#' + r.numero + ' ' : '') + r.operador) : ''}${r.alvo ? ' de ' + esc(r.alvo) : ''}`
+      : r.acao_chave === 'morte' ? `${esc(r.acao_rotulo || 'Baixa sofrida')}${r.operador ? ': ' + esc(r.operador) : ''}`
+      : r.acao_chave === 'falha' ? `Falha${r.objetivo ? ': ' + esc(r.objetivo) : ' de missão'}`
+      : r.acao_chave === 'baixa' ? `${r.descricao === 'Granada' ? 'Granada' : 'Baixa'}${r.operador ? ' de ' + esc((r.numero ? '#' + r.numero + ' ' : '') + r.operador) : ''}${r.alvo ? ' em ' + esc(r.alvo) : ''}`
       : r.acao_chave === 'objetivo' ? `Objetivo: ${esc(r.objetivo || 'cumprido')}${r.operador ? ' · ' + esc(r.operador) : ''}`
       : r.acao_chave === 'infracao' ? `Infração: ${esc(r.infracao || '')}${r.operador ? ' · ' + esc(r.operador) : ''}`
       : r.tipo === 'inicio' ? 'Início da partida' : r.tipo === 'pausa' ? 'Jogo pausado' : r.tipo === 'retomada' ? 'Jogo retomado' : r.tipo === 'fim' ? 'Fim da partida'
