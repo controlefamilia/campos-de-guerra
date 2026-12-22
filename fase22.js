@@ -377,7 +377,7 @@ const ABAS_PESSOAS = {
   admin: { rot: 'Admins', um: 'Admin Master', txt: 'Acesso total à plataforma. Cadastre só quem for de total confiança.' },
 };
 
-const PLANOS_LOJA = { basico: 'Loja Recruta', pro: 'Loja Tenente', premium: 'Loja Cabo', master: 'Loja Coronel' };
+const PLANOS_LOJA = { basico: 'Loja Bronze', premium: 'Loja Prata', pro: 'Loja Ouro', master: 'Loja Diamante' };
 const campoCortesia = (id, valor = '2099-01-01') => `<label>Cortesia até<input type="date" id="${id}" required value="${valor}" min="${new Date().toISOString().slice(0, 10)}"></label>`;
 function formCadastro(tipo) {
   const extra = tipo === 'gerente' ? `<div class="adm-passo"><span class="adm-n">2</span><div><h3>Cortesia do Comando</h3><div class="campos-form">

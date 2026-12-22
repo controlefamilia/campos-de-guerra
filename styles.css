@@ -2195,3 +2195,9 @@ p.times-compra { font-size: .8rem; margin: 6px 0; }
 /* Limites por classe: FPS e distância mínima lado a lado */
 .lim-grade .lim-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .campos-form.lim-grade { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+/* Planos: chamada do teste grátis do Comando */
+.planos-teste { display: flex; align-items: center; justify-content: space-between; gap: 14px; max-width: 880px; margin: 0 auto 14px; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(201,186,140,.35); background: rgba(110,122,70,.18); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.planos-teste b { display: block; font-size: 14px; color: var(--caqui-claro); }
+.planos-teste span { font-size: 12px; opacity: .85; }
+.planos-teste .btn { white-space: nowrap; }
+@media (max-width: 640px) { .planos-teste { flex-direction: column; align-items: stretch; text-align: center; } }
