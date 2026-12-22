@@ -106,6 +106,8 @@ async function planosPagina(consulta) {
     ${RECURSOS_CAMPO.filter((r) => !r.usuarios).map((r) => `<tr><td>${esc(r.t)}</td>${comando.map((p) => `<td class="num">${(ORDEM_PLANO[p.codigo] || 9) >= ORDEM_PLANO[r.de] ? '<span class="pl3-sim" aria-label="Sim">✓</span>' : '<span class="pl3-nao" aria-label="Não">—</span>'}</td>`).join('')}</tr>`).join('')}
     <tr><td>Preço por mês</td>${comando.map((p) => `<td class="num"><b>${brlInteiro(p.preco_mensal_centavos)}</b></td>`).join('')}</tr></tbody></table></div>`;
   app.innerHTML = `${capaPagina('campos', 'Planos', 'Leve o seu campo ou a sua loja para o Airsoft Base Brasil', `Teste 7 dias grátis, sem cartão. Depois, pague com ${listaFormas(formas)}.`)}
+    <div class="planos-teste"><div><b>Dono de campo: teste 7 dias grátis</b><span>Cadastre o seu Comando e use o sistema completo, sem cartão. No fim, escolha o pacote e continue de onde parou.</span></div>
+      <a class="btn" href="#/teste-gratis">Começar teste grátis</a></div>
     <p class="planos-conversar"><a href="#falar" id="ir-falar">Prefere conversar antes de assinar? Fale com a nossa equipe</a></p>
     <div class="planos-chave" role="group" aria-label="Forma de cobrança">
       <button type="button" class="${cicloPlanos === 'mensal' ? 'ativa' : ''}" data-ciclo="mensal" aria-pressed="${cicloPlanos === 'mensal'}">Mensal</button>
