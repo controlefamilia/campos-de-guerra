@@ -1044,7 +1044,7 @@ function termosDeUso() {
     ]),
     secao('Reserva, pagamento e ingresso', [
       'A reserva só garante a vaga dentro do prazo indicado. Reservas via Pix não pagas no prazo são canceladas automaticamente e a vaga volta a ficar disponível.',
-      'O pagamento é feito diretamente ao organizador do campo, por Pix na chave informada ou em dinheiro na portaria. A plataforma não guarda dados de cartão nem processa pagamentos.',
+      'O pagamento é feito diretamente ao organizador do campo, por Pix na chave informada (ou Pix e cartão, quando o campo usa pagamento automático). Pagamento em dinheiro, só na portaria do evento. A plataforma não guarda dados de cartão nem processa pagamentos.',
       'O ingresso é liberado depois que o organizador confirma o pagamento. Cada QR Code vale para uma única entrada; prints repetidos são recusados na portaria.',
       'Há limite de ingressos por pessoa em cada jogo.',
     ]),

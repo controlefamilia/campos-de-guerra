@@ -55,6 +55,8 @@ async function evento(id) {
   let compra;
   if (passou || e.status === 'encerrado') compra = '<p><span class="chip cinza">Jogo encerrado</span> Este jogo já aconteceu e fica aqui como histórico.</p>';
   else if (e.status !== 'publicado') compra = '<p><span class="chip vermelho">Vendas encerradas</span></p>';
+  // Venda pelo site e app vai até 1 hora antes do jogo; depois disso, só na portaria
+  else if (new Date(e.data_inicio).getTime() - 3600e3 <= Date.now()) compra = '<p><span class="chip alerta">Venda online encerrada</span></p><p>Olá, você não consegue mais comprar online. Adquira seu ingresso na portaria do jogo.</p>';
   else if (!user) compra = livres <= 0 ? '<p><span class="chip vermelho">Vagas esgotadas</span></p><button class="btn" id="entrar-comprar" type="button">Entrar na lista de espera</button>'
     : `${aVenda.length > 1 ? `<div class="lotes-ver">${aVenda.map((l) => `<span class="chip">${esc(l.nome)} · ${brl(l.preco_centavos)}</span>`).join('')}</div>` : ''}${ativos.length && !aVenda.length ? '<p><span class="chip vermelho">Vendas fechadas no momento</span></p>' : '<button class="btn grande" id="entrar-comprar" type="button">Comprar ingresso</button>'}`;
   else if (ehAdmin()) compra = '<p><span class="chip alerta">Conta Admin</span> A conta Admin Master não compra ingressos. Para jogar, saia e entre com a sua conta de jogador.</p>';
@@ -77,10 +79,10 @@ async function evento(id) {
         <label class="inline"><input type="radio" name="metodo" value="pix" checked> Pix</label>
         <label class="inline"><input type="radio" name="metodo" value="debito"> Cartão de débito</label>
         <label class="inline"><input type="radio" name="metodo" value="credito"> Cartão de crédito</label>
-        <label class="inline"><input type="radio" name="metodo" value="dinheiro"> Dinheiro (pague na portaria, sem taxa)</label></div>
+        <span class="vazio">Pagamento em dinheiro só na portaria do evento.</span></div>
         <div id="conta-compra"></div>`
-      : `<label class="inline"><input type="radio" name="forma" value="pix" checked> Pix (pague agora, o organizador confirma)</label>
-      <label class="inline"><input type="radio" name="forma" value="dinheiro"> Dinheiro (pague na portaria)</label>`}
+      : `<div class="grupo-radio"><b>Pagamento</b><label class="inline"><input type="radio" name="forma" value="pix" checked> Pix (pague agora, o organizador confirma)</label>
+      <span class="vazio">Pagamento em dinheiro só na portaria do evento.</span></div>`}
       <p class="total-compra">Total: <b id="total"></b></p>
       <label class="inline"><input type="checkbox" id="aceite-compra" required> <span>Li e aceito o <a href="#/termos" target="_blank">termo de responsabilidade</a> e a <a href="#/cancelamento" target="_blank">política de cancelamento</a>, e confirmo que os participantes conhecem e aceitam o termo; menores de idade só com o responsável legal cadastrado no site</span></label>
       <button class="btn grande" type="submit">Garantir ${'vaga'}</button>
